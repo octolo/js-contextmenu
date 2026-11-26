@@ -31,7 +31,7 @@
   border: var(--jscm-border-width) solid var(--jscm-border);
   border-radius: var(--jscm-radius);
   box-shadow: var(--jscm-shadow);
-  color: var(--jscm-color);
+  color: var(--jscm-item-color, var(--jscm-color));
   font-size: var(--jscm-font-size);
 }
 
@@ -79,7 +79,7 @@
   max-width: calc(var(--jscm-width) - 2 * var(--jscm-border-width));
   margin: 0;
   padding: var(--jscm-item-pad-block) var(--jscm-item-pad-inline);
-  color: var(--jscm-color);
+  color: var(--jscm-item-color, var(--jscm-color));
   text-align: left;
   white-space: nowrap;
   overflow: hidden;
@@ -89,8 +89,8 @@
 
 .jscm-context-menu .jscm-item.jscm-is-active,
 .jscm-context-menu .jscm-item:not(.jscm-has-sub-menu):not(.jscm-is-disabled):hover {
-  background-color: var(--jscm-hover-bg);
-  color: var(--jscm-hover-color);
+  background-color: var(--jscm-item-hover-bg, var(--jscm-hover-bg));
+  color: var(--jscm-item-hover-color, var(--jscm-hover-color));
 }
 
 .jscm-context-menu .jscm-item:focus-visible {
@@ -121,6 +121,32 @@
   text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.jscm-context-menu .jscm-badge {
+  display: block;
+  flex: 0 1 auto;
+  max-width: 35%;
+  min-width: 1.4em;
+  margin-left: 0.5rem;
+  padding: 0.15em 0.45em;
+  border-radius: 999px;
+  background-color: #b42318;
+  color: #ffffff;
+  font-size: 0.75em;
+  line-height: 1.2;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jscm-context-menu .jscm-badge-dot {
+  flex: 0 0 0.6rem;
+  width: 0.6rem;
+  min-width: 0.6rem;
+  height: 0.6rem;
+  padding: 0;
 }
 
 .jscm-context-menu .jscm-item.jscm-is-disabled {
@@ -158,11 +184,21 @@
   flex: 1 1 auto;
   min-width: 0;
   margin: 0;
+  font-weight: var(--jscm-label-weight, inherit);
+  font-style: var(--jscm-label-style, inherit);
+  text-decoration: var(--jscm-label-decoration, none);
   line-height: 1.25;
   cursor: pointer;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.jscm-context-menu[data-jscm-wrap-labels="true"] .jscm-item > .jscm-label {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
 }
 
 .jscm-context-menu .jscm-item > .jscm-label .jscm-file-input {

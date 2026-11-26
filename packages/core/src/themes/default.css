@@ -21,7 +21,7 @@
 
 .jscm-context-menu[data-jscm-theme="default"] .jscm-item.jscm-is-active,
 .jscm-context-menu[data-jscm-theme="default"] .jscm-item:not(.jscm-has-sub-menu):not(.jscm-is-disabled):hover {
-  background-color: var(--jscm-hover-bg);
-  color: var(--jscm-hover-color);
+  background-color: var(--jscm-item-hover-bg, var(--jscm-hover-bg));
+  color: var(--jscm-item-hover-color, var(--jscm-hover-color));
   box-shadow: none;
 }

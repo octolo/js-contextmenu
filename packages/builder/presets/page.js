@@ -23,6 +23,7 @@ const titles = {
   complete: "Complete",
   long: "Long menu",
   simple: "Simple",
+  styled: "Styled menu",
   icons: "Icons"
 };
 
@@ -45,13 +46,22 @@ globalThis.JSContextMenuBuilder.createContextMenuBuilder(builderRoot, preset, {
   structureTitleHref: "./index.html",
   previewHint:
     presetName === "complete"
-      ? "Right-click to open. Use the arrow keys, Enter and Escape. “All actions” shows a scrollable submenu."
+      ? "Right-click to open. Use the arrow keys, Enter and Escape. Try “Wrap long labels” and the scrollable submenu."
       : presetName === "long"
       ? "Right-click to open. Scroll the menu or navigate with the arrow keys, Home and End."
       : presetName === "icons"
       ? "Right-click here. Unicode needs no CSS; Material and Font Awesome are loaded by this page."
       : undefined,
   showShortcuts: presetName === "complete",
+  ...(presetName === "styled" ? {
+    colorScheme: "light",
+    itemStyle: {
+      bold: true,
+      color: "#8a3600",
+      hoverBackground: "#ffe3c2",
+      hoverColor: "#8a3600"
+    }
+  } : {}),
   themes,
   theme: selectedTheme,
   onThemeChange: applyTheme

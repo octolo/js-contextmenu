@@ -52,7 +52,8 @@ var JSContextMenuBuilder = (() => {
           checked: item.checked,
           ...item.icon !== void 0 ? { icon: cloneIcon(item.icon) } : {},
           ...item.disabled !== void 0 ? { disabled: item.disabled } : {},
-          ...item.shortcut !== void 0 ? { shortcut: item.shortcut } : {}
+          ...item.shortcut !== void 0 ? { shortcut: item.shortcut } : {},
+          ...item.badge !== void 0 ? { badge: { ...item.badge } } : {}
         };
       }
       if (item.type === "radio") {
@@ -64,7 +65,8 @@ var JSContextMenuBuilder = (() => {
           radioGroup: item.radioGroup,
           ...item.icon !== void 0 ? { icon: cloneIcon(item.icon) } : {},
           ...item.disabled !== void 0 ? { disabled: item.disabled } : {},
-          ...item.shortcut !== void 0 ? { shortcut: item.shortcut } : {}
+          ...item.shortcut !== void 0 ? { shortcut: item.shortcut } : {},
+          ...item.badge !== void 0 ? { badge: { ...item.badge } } : {}
         };
       }
       return {
@@ -73,6 +75,7 @@ var JSContextMenuBuilder = (() => {
         ...item.icon !== void 0 ? { icon: cloneIcon(item.icon) } : {},
         ...item.disabled !== void 0 ? { disabled: item.disabled } : {},
         ...item.shortcut !== void 0 ? { shortcut: item.shortcut } : {},
+        ...item.badge !== void 0 ? { badge: { ...item.badge } } : {},
         ...item.input !== void 0 ? { input: item.input } : {},
         ...item.subMenu ? { subMenu: cloneItems(item.subMenu) } : {}
       };
@@ -98,6 +101,7 @@ var JSContextMenuBuilder = (() => {
         if (icon2 !== void 0) out2.icon = icon2;
         if (item.disabled) out2.disabled = true;
         if (item.shortcut) out2.shortcut = item.shortcut;
+        if (item.badge !== void 0) out2.badge = { ...item.badge };
         return out2;
       }
       if (item.type === "radio") {
@@ -111,6 +115,7 @@ var JSContextMenuBuilder = (() => {
         if (icon2 !== void 0) out2.icon = icon2;
         if (item.disabled) out2.disabled = true;
         if (item.shortcut) out2.shortcut = item.shortcut;
+        if (item.badge !== void 0) out2.badge = { ...item.badge };
         return out2;
       }
       const out = { label: item.label };
@@ -118,6 +123,7 @@ var JSContextMenuBuilder = (() => {
       if (icon !== void 0) out.icon = icon;
       if (item.disabled) out.disabled = true;
       if (item.shortcut) out.shortcut = item.shortcut;
+      if (item.badge !== void 0) out.badge = { ...item.badge };
       if (item.input) out.input = true;
       if (item.subMenu && item.subMenu.length > 0) out.subMenu = toPublic(item.subMenu);
       return out;
@@ -302,6 +308,24 @@ var JSContextMenuBuilder = (() => {
       return `<label><input type="radio" name="colorScheme" value="${scheme.value}"${checked}> ${scheme.label}</label>`;
     }).join("");
   }
+  function itemStyleControls(style) {
+    const checked = (value) => value ? " checked" : "";
+    const color = (value) => escapeText(value ?? "");
+    return `<fieldset data-item-style>
+    <legend>Item style</legend>
+    <div class="jscmb-style-flags">
+      <label><input type="checkbox" name="bold"${checked(style.bold)}> Bold</label>
+      <label><input type="checkbox" name="italic"${checked(style.italic)}> Italic</label>
+      <label><input type="checkbox" name="underline"${checked(style.underline)}> Underline</label>
+    </div>
+    <div class="jscmb-theme-controls">
+      <label>Text color<input type="text" name="color" value="${color(style.color)}" placeholder="Theme default"></label>
+      <label>Hover background<input type="text" name="hoverBackground" value="${color(style.hoverBackground)}" placeholder="Theme default"></label>
+      <label>Hover text color<input type="text" name="hoverColor" value="${color(style.hoverColor)}" placeholder="Theme default"></label>
+    </div>
+    <small>Use CSS colors and ensure sufficient contrast in each color scheme.</small>
+  </fieldset>`;
+  }
   function shell(options, name, appearance) {
     const themes = options.themes?.length ? options.themes : DEFAULT_THEMES;
     const hint = escapeText(
@@ -324,6 +348,10 @@ var JSContextMenuBuilder = (() => {
         <label>Theme<select name="theme" data-theme>${themeOptions(themes, appearance.theme)}</select></label>
         <label>Size<select name="size" data-size>${sizeOptions(appearance.size)}</select></label>
       </div>
+      <div class="jscmb-style-flags jscmb-wrap-control">
+        <label><input type="checkbox" name="wrapLabels" data-wrap-labels${options.wrapLabels ? " checked" : ""}> Wrap long labels</label>
+      </div>
+      ${itemStyleControls(options.itemStyle ?? {})}
     </div>
     <div class="jscmb-preview-bar jscmb-notes">
       <p>The left panel edits the structure. The preview applies the theme (Default / Line), color scheme and size. The JSON configuration is at the bottom of the page.</p>
@@ -345,6 +373,10 @@ var JSContextMenuBuilder = (() => {
     <summary>Configuration JSON</summary>
     <pre class="jscmb-json" data-json></pre>
   </details>
+  <details>
+    <summary>Menu options JSON</summary>
+    <pre class="jscmb-json" data-options-json></pre>
+  </details>
   <dialog class="jscmb-dialog" data-dialog>
     <form method="dialog" data-editor>
       <h2 data-editor-title>Item</h2>
@@ -358,6 +390,14 @@ var JSContextMenuBuilder = (() => {
         <label>Symbol (Unicode / text)<input name="iconText" type="text" placeholder="\u2605 or content_copy"></label>
         <label>CSS class (optional)<input name="iconClass" type="text" placeholder="material-symbols-outlined or fa-solid fa-star"></label>
         <label>Displayed shortcut<input name="shortcut" type="text" placeholder="\u2318S"></label>
+        <label class="jscmb-badge-toggle"><input name="badgeEnabled" type="checkbox"> Notification badge</label>
+        <fieldset class="jscmb-badge-fields" data-badge-fields disabled>
+          <legend>Notification badge</legend>
+          <label>Text or number (empty for a dot)<input name="badgeText" type="text"></label>
+          <label>Text color<input name="badgeColor" type="text" placeholder="Default"></label>
+          <label>Background color<input name="badgeBackgroundColor" type="text" placeholder="Default"></label>
+          <label>Accessible description (optional)<input name="badgeAriaLabel" type="text"></label>
+        </fieldset>
         <div class="jscmb-checks">
           <label><input name="disabled" type="checkbox"> Disabled</label>
           <label data-file-input-field><input name="input" type="checkbox"> File picker</label>
@@ -381,7 +421,8 @@ var JSContextMenuBuilder = (() => {
         label: item.label,
         ...item.icon ? { icon: item.icon } : {},
         ...item.disabled ? { disabled: true } : {},
-        ...item.shortcut ? { shortcut: item.shortcut } : {}
+        ...item.shortcut ? { shortcut: item.shortcut } : {},
+        ...item.badge ? { badge: { ...item.badge } } : {}
       };
       if (item.type === "checkbox") {
         return {
@@ -429,16 +470,21 @@ var JSContextMenuBuilder = (() => {
     let theme = normalizeTheme(options.theme);
     let size = normalizeSize(options.size);
     let colorScheme = normalizeScheme(options.colorScheme);
+    let wrapLabels = options.wrapLabels ?? false;
+    let itemStyle = { ...options.itemStyle };
     const title = options.structureTitle || "Menu";
     container.innerHTML = shell(options, title, { theme, size, colorScheme });
     const root = query(container, ".jscmb");
     const treeHost = query(container, "[data-tree]");
     const preview = query(container, "[data-preview]");
     const jsonOut = query(container, "[data-json]");
+    const optionsJson = query(container, "[data-options-json]");
+    const styleControls = query(container, "[data-item-style]");
     const formJson = query(container, "[data-form-json]");
     const log = query(container, "[data-log]");
     const themeSelectEl = query(container, "[data-theme]");
     const sizeSelectEl = query(container, "[data-size]");
+    const wrapLabelsEl = query(container, "[data-wrap-labels]");
     const dialogEl = query(container, "[data-dialog]");
     const formEl = query(container, "[data-editor]");
     const deleteBtn = query(container, "[data-delete]");
@@ -449,10 +495,14 @@ var JSContextMenuBuilder = (() => {
     if (!(themeSelectEl instanceof HTMLSelectElement) || !(sizeSelectEl instanceof HTMLSelectElement)) {
       throw new TypeError("Missing theme controls");
     }
+    if (!(wrapLabelsEl instanceof HTMLInputElement)) {
+      throw new TypeError("Missing label wrapping control");
+    }
     const dialog = dialogEl;
     const form = formEl;
     const themeSelect = themeSelectEl;
     const sizeSelect = sizeSelectEl;
+    const wrapLabelsInput = wrapLabelsEl;
     function applyDocumentScheme() {
       if (colorScheme === "auto") {
         delete document.documentElement.dataset.jscmColorScheme;
@@ -480,10 +530,14 @@ var JSContextMenuBuilder = (() => {
       const publicItems = toPublic(items);
       const json = JSON.stringify(publicItems, null, 2);
       jsonOut.textContent = json;
+      emitOptions();
       formJson.textContent = json;
       container.dispatchEvent(
         new CustomEvent("contextmenubuilder:change", { detail: publicItems })
       );
+    }
+    function emitOptions() {
+      optionsJson.textContent = JSON.stringify({ itemStyle, wrapLabels }, null, 2);
     }
     function bindPreview() {
       menu?.destroy();
@@ -492,6 +546,8 @@ var JSContextMenuBuilder = (() => {
         theme: theme === "line" ? "line" : "default",
         size,
         colorScheme,
+        itemStyle,
+        wrapLabels,
         ...options.showShortcuts !== void 0 ? { showShortcuts: options.showShortcuts } : {}
       });
       menu.attach(
@@ -533,6 +589,41 @@ var JSContextMenuBuilder = (() => {
       menu?.setColorScheme(colorScheme);
       emitAppearance();
     }
+    function setWrapLabels(next) {
+      wrapLabels = next;
+      wrapLabelsInput.checked = next;
+      emitOptions();
+      bindPreview();
+      options.onWrapLabelsChange?.(next);
+      container.dispatchEvent(
+        new CustomEvent("contextmenubuilder:wraplabelschange", { detail: next })
+      );
+    }
+    function updateItemStyle() {
+      const values = {};
+      for (const input of styleControls.querySelectorAll("input")) {
+        if (!(input instanceof HTMLInputElement)) continue;
+        if (input.name === "bold" || input.name === "italic" || input.name === "underline") {
+          if (input.checked) values[input.name] = true;
+        } else if (input.name === "color" || input.name === "hoverBackground" || input.name === "hoverColor") {
+          const value = input.value.trim();
+          const valid = !value || CSS.supports("color", value);
+          input.setCustomValidity(valid ? "" : "Enter a valid CSS color.");
+          if (!valid) {
+            input.reportValidity();
+            return;
+          }
+          if (value) values[input.name] = value;
+        }
+      }
+      itemStyle = values;
+      emitOptions();
+      bindPreview();
+      options.onItemStyleChange?.({ ...itemStyle });
+      container.dispatchEvent(
+        new CustomEvent("contextmenubuilder:itemstylechange", { detail: { ...itemStyle } })
+      );
+    }
     function openEditor(item) {
       editingId = item?.id ?? null;
       const labelInput = form.elements.namedItem("label");
@@ -540,6 +631,11 @@ var JSContextMenuBuilder = (() => {
       const iconTextInput = form.elements.namedItem("iconText");
       const iconClassInput = form.elements.namedItem("iconClass");
       const shortcutInput = form.elements.namedItem("shortcut");
+      const badgeEnabled = form.elements.namedItem("badgeEnabled");
+      const badgeText = form.elements.namedItem("badgeText");
+      const badgeColor = form.elements.namedItem("badgeColor");
+      const badgeBackgroundColor = form.elements.namedItem("badgeBackgroundColor");
+      const badgeAriaLabel = form.elements.namedItem("badgeAriaLabel");
       const disabledInput = form.elements.namedItem("disabled");
       const fileInput = form.elements.namedItem("input");
       const checkedInput = form.elements.namedItem("checked");
@@ -549,6 +645,11 @@ var JSContextMenuBuilder = (() => {
       if (!(iconTextInput instanceof HTMLInputElement)) return;
       if (!(iconClassInput instanceof HTMLInputElement)) return;
       if (!(shortcutInput instanceof HTMLInputElement)) return;
+      if (!(badgeEnabled instanceof HTMLInputElement)) return;
+      if (!(badgeText instanceof HTMLInputElement)) return;
+      if (!(badgeColor instanceof HTMLInputElement)) return;
+      if (!(badgeBackgroundColor instanceof HTMLInputElement)) return;
+      if (!(badgeAriaLabel instanceof HTMLInputElement)) return;
       if (!(disabledInput instanceof HTMLInputElement)) return;
       if (!(fileInput instanceof HTMLInputElement)) return;
       if (!(checkedInput instanceof HTMLInputElement)) return;
@@ -560,6 +661,14 @@ var JSContextMenuBuilder = (() => {
       iconTextInput.value = iconFields.text || (item ? "" : "\u25CF");
       iconClassInput.value = iconFields.className;
       shortcutInput.value = item?.shortcut ?? "";
+      badgeEnabled.checked = item?.badge !== void 0;
+      badgeText.value = item?.badge?.text === void 0 ? "" : String(item.badge.text);
+      badgeColor.value = item?.badge?.color ?? "";
+      badgeBackgroundColor.value = item?.badge?.backgroundColor ?? "";
+      badgeAriaLabel.value = item?.badge?.ariaLabel ?? "";
+      badgeColor.setCustomValidity("");
+      badgeBackgroundColor.setCustomValidity("");
+      syncBadgeFields(badgeEnabled.checked);
       disabledInput.checked = Boolean(item?.disabled);
       fileInput.checked = Boolean(item && item.type === void 0 && item.input);
       checkedInput.checked = (item?.type === "checkbox" || item?.type === "radio") && item.checked;
@@ -569,6 +678,41 @@ var JSContextMenuBuilder = (() => {
       dialog.showModal();
       labelInput.focus();
       labelInput.select();
+    }
+    function syncBadgeFields(enabled) {
+      const fields = query(container, "[data-badge-fields]");
+      if (!(fields instanceof HTMLFieldSetElement)) {
+        throw new TypeError("Missing badge controls");
+      }
+      fields.disabled = !enabled;
+    }
+    function readBadge(data, existing) {
+      if (data.get("badgeEnabled") !== "on") return void 0;
+      const text = String(data.get("badgeText") ?? "").trim();
+      const color = String(data.get("badgeColor") ?? "").trim();
+      const backgroundColor = String(data.get("badgeBackgroundColor") ?? "").trim();
+      const ariaLabel = String(data.get("badgeAriaLabel") ?? "").trim();
+      const originalText = existing?.text;
+      return {
+        ...text ? { text: originalText !== void 0 && String(originalText) === text ? originalText : text } : {},
+        ...color ? { color } : {},
+        ...backgroundColor ? { backgroundColor } : {},
+        ...ariaLabel ? { ariaLabel } : {}
+      };
+    }
+    function validateBadgeColors() {
+      for (const name of ["badgeColor", "badgeBackgroundColor"]) {
+        const input = form.elements.namedItem(name);
+        if (!(input instanceof HTMLInputElement)) throw new TypeError(`Missing ${name}`);
+        const value = input.value.trim();
+        const valid = !value || CSS.supports("color", value);
+        input.setCustomValidity(valid ? "" : "Enter a valid CSS color.");
+        if (!valid) {
+          input.reportValidity();
+          return false;
+        }
+      }
+      return true;
     }
     function syncEditorTypeFields(type) {
       const checkedField = query(container, "[data-checked-field]");
@@ -587,6 +731,7 @@ var JSContextMenuBuilder = (() => {
       }
       event.preventDefault();
       const data = new FormData(form);
+      if (data.get("badgeEnabled") === "on" && !validateBadgeColors()) return;
       const label = String(data.get("label") ?? "").trim() || "Untitled";
       const icon = writeIcon(
         String(data.get("iconText") ?? ""),
@@ -599,13 +744,15 @@ var JSContextMenuBuilder = (() => {
       const checked = data.get("checked") === "on";
       const radioGroup = String(data.get("radioGroup") ?? "").trim() || "default";
       const existing = editingId ? findItem(items, editingId)?.item : void 0;
+      const badge = readBadge(data, existing?.type === "separator" ? void 0 : existing?.badge);
       const id = existing?.id ?? emptyItem(label).id;
       const base = {
         id,
         label,
         ...icon !== void 0 ? { icon } : {},
         ...disabled ? { disabled: true } : {},
-        ...shortcut ? { shortcut } : {}
+        ...shortcut ? { shortcut } : {},
+        ...badge !== void 0 ? { badge } : {}
       };
       let updated;
       if (itemType === "checkbox") {
@@ -639,6 +786,18 @@ var JSContextMenuBuilder = (() => {
     root.addEventListener("change", (event) => {
       const target = event.target;
       if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return;
+      if (target === wrapLabelsInput) {
+        setWrapLabels(wrapLabelsInput.checked);
+        return;
+      }
+      if (target instanceof HTMLInputElement && target.name === "badgeEnabled") {
+        syncBadgeFields(target.checked);
+        return;
+      }
+      if (styleControls.contains(target)) {
+        updateItemStyle();
+        return;
+      }
       if (target.name === "colorScheme") {
         setColorScheme(normalizeScheme(target.value));
         return;
@@ -656,6 +815,12 @@ var JSContextMenuBuilder = (() => {
         return;
       }
       if (target === sizeSelect) setSize(normalizeSize(sizeSelect.value));
+    });
+    form.addEventListener("input", (event) => {
+      const target = event.target;
+      if (target instanceof HTMLInputElement && (target.name === "badgeColor" || target.name === "badgeBackgroundColor")) {
+        target.setCustomValidity("");
+      }
     });
     container.addEventListener("click", (event) => {
       if (!(event.target instanceof Element)) return;
@@ -718,6 +883,8 @@ var JSContextMenuBuilder = (() => {
     redraw();
     return {
       getItems: () => toPublic(items),
+      getItemStyle: () => ({ ...itemStyle }),
+      getWrapLabels: () => wrapLabels,
       setItems(next) {
         items = cloneItems(next);
         redraw();
@@ -725,6 +892,7 @@ var JSContextMenuBuilder = (() => {
       setTheme,
       setSize,
       setColorScheme,
+      setWrapLabels,
       destroy() {
         menu?.destroy();
         menu = null;

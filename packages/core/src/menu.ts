@@ -11,10 +11,50 @@ import type {
   ContextMenu,
   ContextMenuClassNames,
   ContextMenuOptions,
+  MenuBadge,
   MenuItem,
+  MenuItemStyle,
   MenuSize,
   MenuTheme
 } from "./types.ts";
+
+function validateColor(value: string | undefined, name: string): void {
+  if (value !== undefined && !CSS.supports("color", value)) {
+    throw new TypeError(`Invalid CSS color for ${name}: ${value}`);
+  }
+}
+
+function applyItemStyle(element: HTMLElement, style: MenuItemStyle): void {
+  const colors = [
+    ["--jscm-item-color", style.color],
+    ["--jscm-item-hover-bg", style.hoverBackground],
+    ["--jscm-item-hover-color", style.hoverColor]
+  ] as const;
+  for (const [property, value] of colors) {
+    validateColor(value, property);
+  }
+  for (const [property, value] of colors) {
+    if (value !== undefined) element.style.setProperty(property, value);
+  }
+  if (style.bold) element.style.setProperty("--jscm-label-weight", "bold");
+  if (style.italic) element.style.setProperty("--jscm-label-style", "italic");
+  if (style.underline) element.style.setProperty("--jscm-label-decoration", "underline");
+}
+
+function createBadge(badge: MenuBadge): HTMLElement {
+  validateColor(badge.color, "badge.color");
+  validateColor(badge.backgroundColor, "badge.backgroundColor");
+  const element = document.createElement("span");
+  const text = badge.text === undefined ? "" : String(badge.text);
+  element.className = text ? "jscm-badge" : "jscm-badge jscm-badge-dot";
+  element.textContent = text;
+  element.setAttribute("role", "img");
+  element.setAttribute("aria-label", badge.ariaLabel ?? (text ? `Notification: ${text}` : "Notification"));
+  if (text) element.title = text;
+  if (badge.color !== undefined) element.style.color = badge.color;
+  if (badge.backgroundColor !== undefined) element.style.backgroundColor = badge.backgroundColor;
+  return element;
+}
 
 function normalizeItems(
   result: MenuItem[] | { items: MenuItem[]; data?: unknown }
@@ -28,6 +68,7 @@ class ContextMenuImpl implements ContextMenu {
   readonly #classes: ContextMenuClassNames;
   readonly #iconClass: string;
   readonly #showShortcuts: boolean;
+  readonly #wrapLabels: boolean;
   readonly #closeOnMouseLeave: boolean;
   #theme: MenuTheme;
   #size: MenuSize;
@@ -46,11 +87,13 @@ class ContextMenuImpl implements ContextMenu {
     this.#classes = mergeClassNames(options.classNames);
     this.#iconClass = options.iconClass ?? "";
     this.#showShortcuts = options.showShortcuts ?? false;
+    this.#wrapLabels = options.wrapLabels ?? false;
     this.#closeOnMouseLeave = options.closeOnMouseLeave !== false;
     this.#theme = options.theme ?? "default";
     this.#size = options.size ?? "normal";
     this.#colorScheme = options.colorScheme ?? "auto";
     this.element = document.createElement("ul");
+    if (options.itemStyle) applyItemStyle(this.element, options.itemStyle);
     this.element.className = this.#classes.root;
     this.element.setAttribute("role", "menu");
     this.element.tabIndex = -1;
@@ -97,6 +140,7 @@ class ContextMenuImpl implements ContextMenu {
     node.classList.remove("small", "large");
     if (this.#size === "small" || this.#size === "large") node.classList.add(this.#size);
     node.dataset.jscmTheme = this.#theme;
+    if (this.#wrapLabels) node.dataset.jscmWrapLabels = "true";
     if (this.#colorScheme === "auto") delete node.dataset.jscmColorScheme;
     else node.dataset.jscmColorScheme = this.#colorScheme;
   }
@@ -274,10 +318,9 @@ class ContextMenuImpl implements ContextMenu {
   }
 
   #render(items: MenuItem[]): void {
+    const nodes = items.map((item) => this.#createItem(item));
     this.element.innerHTML = "";
-    for (const item of items) {
-      this.element.appendChild(this.#createItem(item));
-    }
+    for (const node of nodes) this.element.appendChild(node);
   }
 
   #createItem(item: MenuItem): HTMLLIElement {
@@ -331,6 +374,7 @@ class ContextMenuImpl implements ContextMenu {
     const label = document.createElement("label");
     label.className = this.#classes.label;
     label.textContent = item.label;
+    const badge = item.badge ? createBadge(item.badge) : null;
 
     const shortcut =
       this.#showShortcuts && item.shortcut
@@ -365,6 +409,7 @@ class ContextMenuImpl implements ContextMenu {
       }
 
       li.appendChild(label);
+      if (badge) li.appendChild(badge);
       if (shortcut) li.appendChild(shortcut);
       li.appendChild(indicator);
       li.appendChild(sub);
@@ -441,6 +486,7 @@ class ContextMenuImpl implements ContextMenu {
     }
 
     li.appendChild(label);
+    if (badge) li.appendChild(badge);
     if (shortcut) li.appendChild(shortcut);
     li.addEventListener("keydown", (event) => this.#onItemKeyDown(event, li));
     return li;

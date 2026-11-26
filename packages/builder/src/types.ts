@@ -2,6 +2,7 @@ import type {
   ColorScheme,
   MenuActionItem,
   MenuCheckboxItem,
+  MenuItemStyle,
   MenuSize,
   MenuTheme,
   PublicMenuActionItem,
@@ -48,6 +49,8 @@ export interface ContextMenuBuilderOptions {
   structureTitleHref?: string;
   previewHint?: string;
   showShortcuts?: boolean;
+  wrapLabels?: boolean;
+  itemStyle?: MenuItemStyle;
   themes?: ContextMenuBuilderTheme[];
   theme?: MenuTheme | string;
   size?: MenuSize;
@@ -55,14 +58,19 @@ export interface ContextMenuBuilderOptions {
   onThemeChange?: (theme: string) => void;
   onColorSchemeChange?: (scheme: ColorScheme) => void;
   onSizeChange?: (size: MenuSize) => void;
+  onItemStyleChange?: (style: MenuItemStyle) => void;
+  onWrapLabelsChange?: (wrap: boolean) => void;
 }
 
 export interface ContextMenuBuilder {
   getItems(): PublicMenuItem[];
+  getItemStyle(): MenuItemStyle;
+  getWrapLabels(): boolean;
   setItems(items: PublicMenuItem[]): void;
   setTheme(theme: MenuTheme | string): void;
   setSize(size: MenuSize): void;
   setColorScheme(scheme: ColorScheme): void;
+  setWrapLabels(wrap: boolean): void;
   destroy(): void;
 }
 
@@ -70,6 +78,7 @@ export type {
   ColorScheme,
   MenuActionItem,
   MenuCheckboxItem,
+  MenuItemStyle,
   MenuSize,
   MenuTheme,
   PublicMenuActionItem,

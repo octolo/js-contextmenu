@@ -13,7 +13,11 @@ class FakeElement extends EventTarget {
     contains: (value) => this.classList.values.has(value)
   };
   dataset = {};
-  style = {};
+  style = {
+    setProperty(name, value) {
+      this[name] = value;
+    }
+  };
   hidden = false;
   children = [];
   attributes = new Map();
@@ -129,6 +133,7 @@ const previousGlobals = {
   HTMLUListElement: globalThis.HTMLUListElement,
   MouseEvent: globalThis.MouseEvent,
   PointerEvent: globalThis.PointerEvent,
+  CSS: globalThis.CSS,
   window: globalThis.window
 };
 
@@ -143,6 +148,9 @@ beforeEach(() => {
   globalThis.HTMLLIElement = FakeElement;
   globalThis.HTMLUListElement = FakeElement;
   globalThis.MouseEvent = FakeMouseEvent;
+  globalThis.CSS = {
+    supports: (_property, value) => value !== "not-a-color"
+  };
   globalThis.window = { innerWidth: 1000, innerHeight: 800 };
 });
 
@@ -156,6 +164,125 @@ after(() => {
 });
 
 describe("context menu event bindings", () => {
+  it("enables label wrapping for root and nested menus only when requested", () => {
+    const defaultMenu = createContextMenu();
+    assert.equal(defaultMenu.element.dataset.jscmWrapLabels, undefined);
+    defaultMenu.destroy();
+
+    const menu = createContextMenu({ wrapLabels: true, showShortcuts: true });
+    const longLabel = "An exceptionally long label that should wrap without truncation";
+    menu.open(new FakeMouseEvent("contextmenu", { cancelable: true }), [
+      {
+        label: longLabel,
+        badge: { text: 2 },
+        shortcut: "Ctrl+Shift+R",
+        subMenu: [{ label: "UnbrokenWord".repeat(12) }]
+      }
+    ]);
+
+    const parent = menu.element.children[0];
+    const submenu = parent.querySelector(":scope > .jscm-sub-menu");
+    assert.equal(menu.element.dataset.jscmWrapLabels, "true");
+    assert.equal(submenu.dataset.jscmWrapLabels, "true");
+    assert.equal(parent.querySelector(".jscm-label").textContent, longLabel);
+    assert.equal(parent.querySelector(".jscm-badge").textContent, "2");
+    assert.equal(parent.querySelector(".jscm-shortcut").textContent, "Ctrl+Shift+R");
+    menu.setTheme("line");
+    assert.equal(menu.element.dataset.jscmWrapLabels, "true");
+    menu.destroy();
+  });
+
+  it("renders dots and text badges on items and submenus", () => {
+    const menu = createContextMenu({ showShortcuts: true });
+    menu.open(new FakeMouseEvent("contextmenu", { cancelable: true }), [
+      { label: "Inbox", badge: { text: 0, color: "white", backgroundColor: "red" }, shortcut: "I" },
+      {
+        label: "More",
+        badge: { ariaLabel: "New updates", backgroundColor: "green" },
+        subMenu: [{ type: "checkbox", label: "Alerts", checked: false, badge: { text: "New" } }]
+      },
+      { label: "Plain" }
+    ]);
+
+    const [inbox, parent, plain] = menu.element.children;
+    const count = inbox.querySelector(".jscm-badge");
+    assert.equal(count.textContent, "0");
+    assert.equal(count.getAttribute("aria-label"), "Notification: 0");
+    assert.equal(count.style.color, "white");
+    assert.equal(count.style.backgroundColor, "red");
+    assert.equal(inbox.querySelector(".jscm-shortcut").textContent, "I");
+    const dot = parent.querySelector(".jscm-badge");
+    assert.equal(dot.className, "jscm-badge jscm-badge-dot");
+    assert.equal(dot.getAttribute("aria-label"), "New updates");
+    const submenu = parent.querySelector(":scope > .jscm-sub-menu");
+    const nestedBadge = submenu.children[0].querySelector(".jscm-badge");
+    assert.equal(nestedBadge.textContent, "New");
+    assert.equal(nestedBadge.getAttribute("aria-label"), "Notification: New");
+    assert.equal(plain.querySelector(".jscm-badge"), null);
+    menu.destroy();
+  });
+
+  it("rejects invalid badge colors without replacing an open menu", () => {
+    const menu = createContextMenu();
+    menu.open(new FakeMouseEvent("contextmenu", { cancelable: true }), [
+      { label: "Existing" }
+    ]);
+    const existing = menu.element.children[0];
+    assert.throws(
+      () => menu.open(new FakeMouseEvent("contextmenu", { cancelable: true }), [
+        { label: "Bad", badge: { backgroundColor: "not-a-color" } }
+      ]),
+      /Invalid CSS color for badge.backgroundColor/
+    );
+    assert.equal(menu.element.children[0], existing);
+    menu.destroy();
+  });
+
+  it("keeps item styling available to submenus across appearance changes", () => {
+    const menu = createContextMenu({
+      itemStyle: {
+        bold: true,
+        italic: true,
+        underline: true,
+        color: "#8a3600",
+        hoverBackground: "#ffe3c2",
+        hoverColor: "#8a3600"
+      }
+    });
+    menu.open(new FakeMouseEvent("contextmenu", { cancelable: true }), [
+      { label: "Parent", subMenu: [{ label: "Child" }] }
+    ]);
+
+    assert.equal(menu.element.style["--jscm-label-weight"], "bold");
+    assert.equal(menu.element.style["--jscm-label-style"], "italic");
+    assert.equal(menu.element.style["--jscm-label-decoration"], "underline");
+    assert.equal(menu.element.style["--jscm-item-color"], "#8a3600");
+    assert.equal(menu.element.style["--jscm-item-hover-bg"], "#ffe3c2");
+    assert.equal(menu.element.style["--jscm-item-hover-color"], "#8a3600");
+    const subMenu = menu.element.children[0].querySelector(":scope > .jscm-sub-menu");
+    assert.equal(subMenu.style["--jscm-item-color"], undefined);
+    assert.equal(subMenu.parentElement.parentElement, menu.element);
+    menu.setTheme("line");
+    menu.setColorScheme("dark");
+    assert.equal(menu.element.style["--jscm-item-color"], "#8a3600");
+    assert.equal(menu.element.style["--jscm-item-hover-bg"], "#ffe3c2");
+    menu.destroy();
+  });
+
+  it("preserves theme defaults and rejects invalid configured colors", () => {
+    const menu = createContextMenu({ itemStyle: { bold: false } });
+    assert.equal(menu.element.style["--jscm-label-weight"], undefined);
+    assert.equal(menu.element.style["--jscm-item-color"], undefined);
+    menu.destroy();
+
+    const count = fakeDocument.body.children.length;
+    assert.throws(
+      () => createContextMenu({ itemStyle: { hoverBackground: "not-a-color" } }),
+      /Invalid CSS color/
+    );
+    assert.equal(fakeDocument.body.children.length, count);
+  });
+
   it("keeps other attachments' document close listeners when one is detached", () => {
     const menu = createContextMenu({ closeOnMouseLeave: false });
     const firstTarget = new FakeElement();

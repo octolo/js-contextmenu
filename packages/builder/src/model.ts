@@ -31,7 +31,8 @@ export function cloneItems(items: PublicMenuItem[]): EditableItem[] {
         checked: item.checked,
         ...(item.icon !== undefined ? { icon: cloneIcon(item.icon) } : {}),
         ...(item.disabled !== undefined ? { disabled: item.disabled } : {}),
-        ...(item.shortcut !== undefined ? { shortcut: item.shortcut } : {})
+        ...(item.shortcut !== undefined ? { shortcut: item.shortcut } : {}),
+        ...(item.badge !== undefined ? { badge: { ...item.badge } } : {})
       };
     }
     if (item.type === "radio") {
@@ -43,7 +44,8 @@ export function cloneItems(items: PublicMenuItem[]): EditableItem[] {
         radioGroup: item.radioGroup,
         ...(item.icon !== undefined ? { icon: cloneIcon(item.icon) } : {}),
         ...(item.disabled !== undefined ? { disabled: item.disabled } : {}),
-        ...(item.shortcut !== undefined ? { shortcut: item.shortcut } : {})
+        ...(item.shortcut !== undefined ? { shortcut: item.shortcut } : {}),
+        ...(item.badge !== undefined ? { badge: { ...item.badge } } : {})
       };
     }
     return {
@@ -52,6 +54,7 @@ export function cloneItems(items: PublicMenuItem[]): EditableItem[] {
       ...(item.icon !== undefined ? { icon: cloneIcon(item.icon) } : {}),
       ...(item.disabled !== undefined ? { disabled: item.disabled } : {}),
       ...(item.shortcut !== undefined ? { shortcut: item.shortcut } : {}),
+      ...(item.badge !== undefined ? { badge: { ...item.badge } } : {}),
       ...(item.input !== undefined ? { input: item.input } : {}),
       ...(item.subMenu ? { subMenu: cloneItems(item.subMenu) } : {})
     };
@@ -79,6 +82,7 @@ export function toPublic(items: EditableItem[]): PublicMenuItem[] {
       if (icon !== undefined) out.icon = icon;
       if (item.disabled) out.disabled = true;
       if (item.shortcut) out.shortcut = item.shortcut;
+      if (item.badge !== undefined) out.badge = { ...item.badge };
       return out;
     }
     if (item.type === "radio") {
@@ -92,6 +96,7 @@ export function toPublic(items: EditableItem[]): PublicMenuItem[] {
       if (icon !== undefined) out.icon = icon;
       if (item.disabled) out.disabled = true;
       if (item.shortcut) out.shortcut = item.shortcut;
+      if (item.badge !== undefined) out.badge = { ...item.badge };
       return out;
     }
     const out: PublicMenuActionItem = { label: item.label };
@@ -99,6 +104,7 @@ export function toPublic(items: EditableItem[]): PublicMenuItem[] {
     if (icon !== undefined) out.icon = icon;
     if (item.disabled) out.disabled = true;
     if (item.shortcut) out.shortcut = item.shortcut;
+    if (item.badge !== undefined) out.badge = { ...item.badge };
     if (item.input) out.input = true;
     if (item.subMenu && item.subMenu.length > 0) out.subMenu = toPublic(item.subMenu);
     return out;

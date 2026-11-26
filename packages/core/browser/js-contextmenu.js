@@ -118,6 +118,41 @@ var JSContextMenu = (() => {
   }
 
   // src/menu.ts
+  function validateColor(value, name) {
+    if (value !== void 0 && !CSS.supports("color", value)) {
+      throw new TypeError(`Invalid CSS color for ${name}: ${value}`);
+    }
+  }
+  function applyItemStyle(element, style) {
+    const colors = [
+      ["--jscm-item-color", style.color],
+      ["--jscm-item-hover-bg", style.hoverBackground],
+      ["--jscm-item-hover-color", style.hoverColor]
+    ];
+    for (const [property, value] of colors) {
+      validateColor(value, property);
+    }
+    for (const [property, value] of colors) {
+      if (value !== void 0) element.style.setProperty(property, value);
+    }
+    if (style.bold) element.style.setProperty("--jscm-label-weight", "bold");
+    if (style.italic) element.style.setProperty("--jscm-label-style", "italic");
+    if (style.underline) element.style.setProperty("--jscm-label-decoration", "underline");
+  }
+  function createBadge(badge) {
+    validateColor(badge.color, "badge.color");
+    validateColor(badge.backgroundColor, "badge.backgroundColor");
+    const element = document.createElement("span");
+    const text = badge.text === void 0 ? "" : String(badge.text);
+    element.className = text ? "jscm-badge" : "jscm-badge jscm-badge-dot";
+    element.textContent = text;
+    element.setAttribute("role", "img");
+    element.setAttribute("aria-label", badge.ariaLabel ?? (text ? `Notification: ${text}` : "Notification"));
+    if (text) element.title = text;
+    if (badge.color !== void 0) element.style.color = badge.color;
+    if (badge.backgroundColor !== void 0) element.style.backgroundColor = badge.backgroundColor;
+    return element;
+  }
   function normalizeItems(result) {
     if (Array.isArray(result)) return { items: result };
     return result;
@@ -127,6 +162,7 @@ var JSContextMenu = (() => {
     #classes;
     #iconClass;
     #showShortcuts;
+    #wrapLabels;
     #closeOnMouseLeave;
     #theme;
     #size;
@@ -141,11 +177,13 @@ var JSContextMenu = (() => {
       this.#classes = mergeClassNames(options.classNames);
       this.#iconClass = options.iconClass ?? "";
       this.#showShortcuts = options.showShortcuts ?? false;
+      this.#wrapLabels = options.wrapLabels ?? false;
       this.#closeOnMouseLeave = options.closeOnMouseLeave !== false;
       this.#theme = options.theme ?? "default";
       this.#size = options.size ?? "normal";
       this.#colorScheme = options.colorScheme ?? "auto";
       this.element = document.createElement("ul");
+      if (options.itemStyle) applyItemStyle(this.element, options.itemStyle);
       this.element.className = this.#classes.root;
       this.element.setAttribute("role", "menu");
       this.element.tabIndex = -1;
@@ -187,6 +225,7 @@ var JSContextMenu = (() => {
       node.classList.remove("small", "large");
       if (this.#size === "small" || this.#size === "large") node.classList.add(this.#size);
       node.dataset.jscmTheme = this.#theme;
+      if (this.#wrapLabels) node.dataset.jscmWrapLabels = "true";
       if (this.#colorScheme === "auto") delete node.dataset.jscmColorScheme;
       else node.dataset.jscmColorScheme = this.#colorScheme;
     }
@@ -330,10 +369,9 @@ var JSContextMenu = (() => {
       this.#documentClosers.clear();
     }
     #render(items) {
+      const nodes = items.map((item) => this.#createItem(item));
       this.element.innerHTML = "";
-      for (const item of items) {
-        this.element.appendChild(this.#createItem(item));
-      }
+      for (const node of nodes) this.element.appendChild(node);
     }
     #createItem(item) {
       const li = document.createElement("li");
@@ -372,6 +410,7 @@ var JSContextMenu = (() => {
       const label = document.createElement("label");
       label.className = this.#classes.label;
       label.textContent = item.label;
+      const badge = item.badge ? createBadge(item.badge) : null;
       const shortcut = this.#showShortcuts && item.shortcut ? document.createElement("span") : null;
       if (shortcut) {
         shortcut.className = "jscm-shortcut";
@@ -399,6 +438,7 @@ var JSContextMenu = (() => {
           sub.appendChild(this.#createItem(child));
         }
         li.appendChild(label);
+        if (badge) li.appendChild(badge);
         if (shortcut) li.appendChild(shortcut);
         li.appendChild(indicator);
         li.appendChild(sub);
@@ -466,6 +506,7 @@ var JSContextMenu = (() => {
         });
       }
       li.appendChild(label);
+      if (badge) li.appendChild(badge);
       if (shortcut) li.appendChild(shortcut);
       li.addEventListener("keydown", (event) => this.#onItemKeyDown(event, li));
       return li;

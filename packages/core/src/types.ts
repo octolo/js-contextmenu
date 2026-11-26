@@ -19,6 +19,18 @@ export interface MenuIcon {
   text?: string;
 }
 
+/** A notification dot or a badge with text. */
+export interface MenuBadge {
+  /** Omit or leave empty for a dot. Zero is displayed. */
+  text?: string | number;
+  /** CSS text color for a badge. */
+  color?: string;
+  /** CSS background color for a badge or dot. */
+  backgroundColor?: string;
+  /** Accessible description; defaults to "Notification" and the text. */
+  ariaLabel?: string;
+}
+
 interface MenuItemBase {
   /** Visible label. */
   label: string;
@@ -28,6 +40,8 @@ interface MenuItemBase {
   disabled?: boolean;
   /** Optional shortcut hint displayed beside the label. */
   shortcut?: string;
+  /** Optional notification indicator. */
+  badge?: MenuBadge;
   /** Preferred action handler. */
   action?: MenuAction;
   /** Legacy Octolo name for `action`. */
@@ -79,11 +93,28 @@ export interface ContextMenuClassNames {
   separator: string;
 }
 
+/** Visual overrides shared by all menu items and submenus. */
+export interface MenuItemStyle {
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  /** CSS color for items in their normal state. */
+  color?: string;
+  /** CSS background color for hovered or active items. */
+  hoverBackground?: string;
+  /** CSS text color for hovered or active items. */
+  hoverColor?: string;
+}
+
 export interface ContextMenuOptions {
   /** Extra class names merged over the defaults. */
   classNames?: Partial<ContextMenuClassNames>;
   /** Show item shortcut hints; default: false. */
   showShortcuts?: boolean;
+  /** Wrap labels instead of truncating them; default: false. */
+  wrapLabels?: boolean;
+  /** Optional visual overrides for all items. */
+  itemStyle?: MenuItemStyle;
   /**
    * Optional CSS class applied to every icon element
    * (in addition to each item’s own `icon.class`).
@@ -138,6 +169,7 @@ interface PublicMenuItemBase {
   icon?: string | MenuIcon;
   disabled?: boolean;
   shortcut?: string;
+  badge?: MenuBadge;
 }
 
 export interface PublicMenuActionItem extends PublicMenuItemBase {

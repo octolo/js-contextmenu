@@ -37,8 +37,13 @@ globalThis.JSContextMenuPresets = {
     { label: "Inspect", icon: "⌘", disabled: true }
   ],
   complete: [
-    { label: "Copy", icon: "⧉", shortcut: "Ctrl+C" },
-    { label: "Paste", icon: "📋", shortcut: "Ctrl+V" },
+    { label: "Copy", icon: "⧉", shortcut: "Ctrl+C", badge: { text: 3 } },
+    {
+      label: "Paste",
+      icon: "📋",
+      shortcut: "Ctrl+V",
+      badge: { backgroundColor: "#00815a", ariaLabel: "New clipboard content" }
+    },
     { type: "separator" },
     {
       type: "checkbox",
@@ -74,7 +79,8 @@ globalThis.JSContextMenuPresets = {
           type: "radio",
           label: "Date modified",
           checked: false,
-          radioGroup: "sort"
+          radioGroup: "sort",
+          badge: { text: "New", color: "#ffffff", backgroundColor: "#155eef" }
         }
       ]
     },
@@ -84,12 +90,21 @@ globalThis.JSContextMenuPresets = {
       subMenu: longMenuItems()
     },
     { label: "Import a file", icon: "⬆", input: true },
+    {
+      label: "Review this longer menu label with a notification and a shortcut",
+      badge: { text: 2 },
+      shortcut: "Ctrl+Shift+R"
+    },
     { label: "Delete", icon: "×", disabled: true }
   ],
   long: longMenuItems(),
   simple: [
     { label: "Primary action", icon: "▶" },
     { label: "Settings", icon: "⚙" }
+  ],
+  styled: [
+    { label: "Primary action", icon: "▶" },
+    { label: "Settings", icon: "⚙", subMenu: [{ label: "Preferences", icon: "⚙" }] }
   ],
   icons: [
     {

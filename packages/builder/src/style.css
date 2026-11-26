@@ -164,6 +164,46 @@ body {
   color: inherit;
 }
 
+.jscmb-theme-bar [data-item-style] {
+  margin: 0.75rem 0 0;
+}
+
+.jscmb-style-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.jscmb-wrap-control {
+  margin-top: 0.75rem;
+}
+
+.jscmb-style-flags label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+}
+
+.jscmb-theme-controls input[type="text"] {
+  box-sizing: border-box;
+  width: 10rem;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--jscmb-border);
+  border-radius: 0.35rem;
+  background: var(--jscmb-surface-strong);
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+
+.jscmb-theme-bar [data-item-style] small {
+  display: block;
+  margin-top: 0.5rem;
+  color: var(--jscmb-muted);
+}
+
 .jscmb-notes p {
   margin: 0;
   color: var(--jscmb-note);
@@ -424,6 +464,24 @@ body {
   display: flex;
   align-items: center;
   gap: 0.35rem;
+}
+
+.jscmb-badge-fields {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--jscmb-border);
+}
+
+.jscmb-dialog-body .jscmb-badge-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.jscmb-badge-fields:disabled {
+  opacity: 0.6;
 }
 
 .jscmb-dialog menu {
