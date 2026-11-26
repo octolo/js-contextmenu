@@ -1,5 +1,5 @@
-import { createContextMenu } from "js-contextmenu";
-import type { ContextMenu, ContextMenuOptions, MenuItem } from "js-contextmenu";
+import { createContextMenu } from "@octolo/js-contextmenu";
+import type { ContextMenu, ContextMenuOptions, MenuItem } from "@octolo/js-contextmenu";
 
 const TAG_NAME = "js-contextmenu";
 

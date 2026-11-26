@@ -2,6 +2,11 @@
   "name": "@octolo/js-contextmenu-vue",
   "version": "0.1.0",
   "description": "Vue wrapper for js-contextmenu.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/octolo/js-contextmenu.git",
+    "directory": "packages/vue"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -15,7 +20,7 @@
     "dist"
   ],
   "dependencies": {
-    "js-contextmenu": "^0.1.0"
+    "@octolo/js-contextmenu": "^0.1.0"
   },
   "peerDependencies": {
     "vue": ">=3.4"

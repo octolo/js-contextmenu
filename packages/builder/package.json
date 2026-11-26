@@ -2,6 +2,11 @@
   "name": "js-contextmenu-builder",
   "version": "0.1.0",
   "description": "Visual config builder for js-contextmenu.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/octolo/js-contextmenu.git",
+    "directory": "packages/builder"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -19,7 +24,7 @@
     "src/style.css"
   ],
   "dependencies": {
-    "js-contextmenu": "^0.1.0"
+    "@octolo/js-contextmenu": "^0.1.0"
   },
   "license": "MIT",
   "sideEffects": false

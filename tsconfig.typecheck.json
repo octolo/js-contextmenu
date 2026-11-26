@@ -4,7 +4,7 @@
     "noEmit": true,
     "jsx": "react-jsx",
     "paths": {
-      "js-contextmenu": ["./packages/core/src/index.ts"]
+      "@octolo/js-contextmenu": ["./packages/core/src/index.ts"]
     }
   },
   "include": [

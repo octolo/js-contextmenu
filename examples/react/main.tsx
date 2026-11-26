@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ContextMenuTrigger } from "@octolo/js-contextmenu-react";
-import type { MenuItem } from "js-contextmenu";
-import "js-contextmenu/style.css";
+import type { MenuItem } from "@octolo/js-contextmenu";
+import "@octolo/js-contextmenu/style.css";
 
 function App() {
   const [log, setLog] = useState("Right-click in the area");

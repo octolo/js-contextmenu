@@ -1,11 +1,11 @@
-import { escapeText, iconPreview } from "js-contextmenu";
+import { escapeText, iconPreview } from "@octolo/js-contextmenu";
 import type {
   MenuIcon,
   PublicMenuActionItem,
   PublicMenuCheckboxItem,
   PublicMenuItem,
   PublicMenuRadioItem
-} from "js-contextmenu";
+} from "@octolo/js-contextmenu";
 import type {
   EditableActionItem,
   EditableItem,

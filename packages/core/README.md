@@ -4,9 +4,9 @@ Vanilla TypeScript core for the context menu, with no framework dependencies.
 The React, Vue and Web Component wrappers build on this API.
 
 ```js
-import { createContextMenu } from "js-contextmenu";
-import "js-contextmenu/base.css";
-import "js-contextmenu/themes/default.css";
+import { createContextMenu } from "@octolo/js-contextmenu";
+import "@octolo/js-contextmenu/base.css";
+import "@octolo/js-contextmenu/themes/default.css";
 
 const menu = createContextMenu({
   theme: "default", // or "line"
@@ -128,12 +128,12 @@ CSS is never injected. To use a fixed theme, load the base styles and the
 corresponding stylesheet, then specify the same theme for the menu:
 
 ```js
-import "js-contextmenu/base.css";
-import "js-contextmenu/themes/line.css";
+import "@octolo/js-contextmenu/base.css";
+import "@octolo/js-contextmenu/themes/line.css";
 
 const menu = createContextMenu({ theme: "line" });
 ```
 
 To switch themes at runtime, load both stylesheets; `setTheme("default")` and
 `setTheme("line")` then select the style via `data-jscm-theme`.
-`js-contextmenu/style.css` imports the base styles and Default theme.
+`@octolo/js-contextmenu/style.css` imports the base styles and Default theme.

@@ -1,4 +1,4 @@
-import { createContextMenu, escapeText } from "js-contextmenu";
+import { createContextMenu, escapeText } from "@octolo/js-contextmenu";
 import type {
   ColorScheme,
   ContextMenu,
@@ -7,7 +7,7 @@ import type {
   MenuItemStyle,
   MenuSize,
   MenuTheme
-} from "js-contextmenu";
+} from "@octolo/js-contextmenu";
 import {
   cloneItems,
   emptyItem,

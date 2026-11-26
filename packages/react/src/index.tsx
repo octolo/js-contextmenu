@@ -4,10 +4,10 @@ import {
   type CSSProperties,
   type ReactNode
 } from "react";
-import { createContextMenu } from "js-contextmenu";
-import type { ContextMenu, ContextMenuOptions, MenuItem } from "js-contextmenu";
+import { createContextMenu } from "@octolo/js-contextmenu";
+import type { ContextMenu, ContextMenuOptions, MenuItem } from "@octolo/js-contextmenu";
 
-export type { MenuItem, ContextMenu, ContextMenuOptions } from "js-contextmenu";
+export type { MenuItem, ContextMenu, ContextMenuOptions } from "@octolo/js-contextmenu";
 
 export function useContextMenu(options?: ContextMenuOptions): ContextMenu {
   const menuRef = useRef<ContextMenu | null>(null);

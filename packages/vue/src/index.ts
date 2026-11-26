@@ -1,9 +1,9 @@
 import { defineComponent, h, onBeforeUnmount, onMounted, shallowRef, watch } from "vue";
 import type { PropType } from "vue";
-import { createContextMenu } from "js-contextmenu";
-import type { ContextMenu, ContextMenuOptions, MenuItem } from "js-contextmenu";
+import { createContextMenu } from "@octolo/js-contextmenu";
+import type { ContextMenu, ContextMenuOptions, MenuItem } from "@octolo/js-contextmenu";
 
-export type { MenuItem, ContextMenu, ContextMenuOptions } from "js-contextmenu";
+export type { MenuItem, ContextMenu, ContextMenuOptions } from "@octolo/js-contextmenu";
 
 export function useContextMenu(options?: ContextMenuOptions) {
   const menu = shallowRef<ContextMenu | null>(null);

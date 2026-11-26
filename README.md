@@ -4,7 +4,7 @@ Context menu monorepo, extracted and modernized from Octolo's
 `contextualmenu` tool using framework-agnostic TypeScript.
 
 ```text
-packages/core            js-contextmenu
+packages/core            @octolo/js-contextmenu
 packages/builder         js-contextmenu-builder
 packages/web-component   @octolo/js-contextmenu-web-component
 packages/react           @octolo/js-contextmenu-react
@@ -15,14 +15,14 @@ examples/react
 examples/vue
 ```
 
-Once published, the core package can be installed with `npm install js-contextmenu`.
+Once published, the core package can be installed with `npm install @octolo/js-contextmenu`.
 The Vue, React and Web Component wrappers reuse the same `createContextMenu` API.
 
 CSS is never injected. Import the base styles and a theme:
 
 ```js
-import "js-contextmenu/base.css";
-import "js-contextmenu/themes/default.css";
+import "@octolo/js-contextmenu/base.css";
+import "@octolo/js-contextmenu/themes/default.css";
 ```
 
 Choose sizes `small` / `normal` / `large` and color schemes `auto` / `light` /
@@ -52,11 +52,40 @@ npm run dev:react
 npm run dev:vue
 ```
 
+## Publishing
+
+Each package is released independently with GitHub Actions and npm trusted
+publishing. First publish each new package manually, then configure its npm
+package settings under **Trusted Publisher** for GitHub Actions:
+
+- Organization: `octolo`
+- Repository: `js-contextmenu`
+- Workflow filename: `publish.yml`
+- Allow direct `npm publish`
+
+Push the workflow to GitHub before configuring the trusted publisher. A new
+trusted publisher configuration must publish successfully within two days.
+Protect release tags so only authorized maintainers can create them.
+
+Update the package version and commit the change, then tag that commit with the
+matching stable version and push the tag. For example:
+
+```bash
+git tag core-v0.1.1
+git push origin core-v0.1.1
+```
+
+The tag prefixes are `core-v`, `builder-v`, `react-v`, `vue-v`, and
+`web-component-v`. The version must match the corresponding package's
+`package.json`; already published versions cannot be published again. When a
+wrapper or builder needs a new core version, update its dependency and publish
+the core first. The builder's current npm name is `js-contextmenu-builder`.
+
 ## Integrations
 
 | Package | Role |
 | --- | --- |
-| [`js-contextmenu`](packages/core/README.md) | Vanilla menu |
+| [`@octolo/js-contextmenu`](packages/core/README.md) | Vanilla menu |
 | [`js-contextmenu-builder`](packages/builder) | Visual builder |
 | [`@octolo/js-contextmenu-web-component`](packages/web-component) | `<js-contextmenu>` |
 | [`@octolo/js-contextmenu-react`](packages/react) | React hook and component |

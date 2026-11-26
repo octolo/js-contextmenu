@@ -2,6 +2,11 @@
   "name": "@octolo/js-contextmenu-web-component",
   "version": "0.1.0",
   "description": "Web Component wrapper for js-contextmenu.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/octolo/js-contextmenu.git",
+    "directory": "packages/web-component"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -17,7 +22,7 @@
     "browser"
   ],
   "dependencies": {
-    "js-contextmenu": "^0.1.0"
+    "@octolo/js-contextmenu": "^0.1.0"
   },
   "license": "MIT",
   "sideEffects": true

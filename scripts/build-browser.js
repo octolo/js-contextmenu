@@ -24,7 +24,7 @@ function coreGlobal() {
   return {
     name: "js-contextmenu-global",
     setup(build) {
-      build.onResolve({ filter: /^js-contextmenu$/ }, (args) => ({
+      build.onResolve({ filter: /^@octolo\/js-contextmenu$/ }, (args) => ({
         path: args.path,
         namespace: "js-contextmenu-global"
       }));
@@ -88,7 +88,7 @@ await esbuild.build({
   format: "esm",
   platform: "neutral",
   target: "es2022",
-  external: ["js-contextmenu"],
+  external: ["@octolo/js-contextmenu"],
   sourcemap: true,
   logLevel: "warning"
 });
@@ -119,7 +119,7 @@ await esbuild.build({
   format: "esm",
   platform: "neutral",
   target: "es2022",
-  external: ["js-contextmenu"],
+  external: ["@octolo/js-contextmenu"],
   sourcemap: true,
   logLevel: "warning"
 });
@@ -149,7 +149,7 @@ await esbuild.build({
   platform: "neutral",
   target: "es2022",
   jsx: "automatic",
-  external: ["js-contextmenu", "react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime"],
+  external: ["@octolo/js-contextmenu", "react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime"],
   sourcemap: true,
   logLevel: "warning"
 });
@@ -164,7 +164,7 @@ await esbuild.build({
   format: "esm",
   platform: "neutral",
   target: "es2022",
-  external: ["js-contextmenu", "vue"],
+  external: ["@octolo/js-contextmenu", "vue"],
   sourcemap: true,
   logLevel: "warning"
 });

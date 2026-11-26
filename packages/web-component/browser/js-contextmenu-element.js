@@ -24,7 +24,7 @@ var JSContextMenuElement = (() => {
     JSContextMenuElement: () => JSContextMenuElement
   });
 
-  // js-contextmenu-global:js-contextmenu
+  // js-contextmenu-global:@octolo/js-contextmenu
   var api = globalThis.JSContextMenu;
   var createContextMenu = api.createContextMenu;
   var DEFAULT_CLASS_NAMES = api.DEFAULT_CLASS_NAMES;

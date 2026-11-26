@@ -23,8 +23,8 @@ hover background in light mode.
 
 ```js
 import { createContextMenuBuilder } from "js-contextmenu-builder";
-import "js-contextmenu/base.css";
-import "js-contextmenu/themes/default.css";
+import "@octolo/js-contextmenu/base.css";
+import "@octolo/js-contextmenu/themes/default.css";
 import "js-contextmenu-builder/style.css";
 
 const builder = createContextMenuBuilder(document.querySelector("#app"), [

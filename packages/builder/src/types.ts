@@ -10,7 +10,7 @@ import type {
   PublicMenuItem,
   PublicMenuRadioItem,
   PublicMenuSeparator
-} from "js-contextmenu";
+} from "@octolo/js-contextmenu";
 
 export interface EditableActionItem extends Omit<PublicMenuActionItem, "id" | "subMenu"> {
   id: string;
