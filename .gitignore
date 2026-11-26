@@ -1,0 +1,6 @@
+node_modules/
+# Generated package output. packages/*/browser is kept so file:// pages can work before a build.
+dist/
+coverage/
+*.log
+.DS_Store

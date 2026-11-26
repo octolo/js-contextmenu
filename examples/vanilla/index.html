@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vanilla example — js-contextmenu</title>
+  <link rel="stylesheet" href="../../packages/core/src/base.css">
+  <link rel="stylesheet" href="../../packages/core/src/themes/default.css">
+  <style>
+    body { margin: 2rem; font: 1rem system-ui, sans-serif; background: canvas; color: canvastext; color-scheme: light dark; }
+    main { max-width: 40rem; }
+    #zone {
+      margin-top: 1rem;
+      min-height: 12rem;
+      border: 1px dashed #999;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      padding: 1.5rem;
+      text-align: center;
+    }
+    #log { margin-top: 1rem; white-space: pre-wrap; }
+    a { color: inherit; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>js-contextmenu</h1>
+    <p>
+      Right-click in the area.
+      <a href="./icons.html">Custom icons</a> ·
+      <a href="../../packages/builder/presets/index.html">Builder</a>
+    </p>
+    <div id="zone">Right-click here</div>
+    <pre id="log"></pre>
+  </main>
+  <script src="../../packages/core/browser/js-contextmenu.js"></script>
+  <script>
+    const log = document.querySelector("#log");
+    const say = (message) => { log.textContent = message; };
+
+    const menu = JSContextMenu.createContextMenu();
+    menu.attach(document.querySelector("#zone"), () => [
+      { label: "Copy", icon: "⧉", action: () => say("Copied") },
+      {
+        label: "Share",
+        icon: "↗",
+        subMenu: [
+          { label: "Link", icon: "🔗", action: () => say("Link") },
+          { label: "E-mail", icon: "✉", action: () => say("E-mail") }
+        ]
+      },
+      { label: "Import", icon: "⬆", input: true, action: (_data, file) => say(`File: ${file.name}`) },
+      { label: "Disabled", icon: "⊘", disabled: true, action: () => say("should not run") }
+    ]);
+  </script>
+</body>
+</html>

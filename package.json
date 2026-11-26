@@ -1,0 +1,28 @@
+{
+  "name": "js-contextmenu-monorepo",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "node scripts/build-browser.js && npm run build:examples",
+    "build:examples": "vite build examples/react && vite build examples/vue",
+    "dev:react": "node scripts/build-browser.js && vite examples/react",
+    "dev:vue": "node scripts/build-browser.js && vite examples/vue",
+    "typecheck": "tsc -p tsconfig.typecheck.json --noEmit && tsc -p examples/react/tsconfig.json --noEmit",
+    "lint": "biome lint .",
+    "pretest": "npm run build",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.8",
+    "@vitejs/plugin-vue": "^6.0.11",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3",
+    "vite": "^6.3.5"
+  }
+}

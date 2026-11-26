@@ -1,0 +1,79 @@
+import type {
+  ColorScheme,
+  MenuActionItem,
+  MenuCheckboxItem,
+  MenuSize,
+  MenuTheme,
+  PublicMenuActionItem,
+  PublicMenuCheckboxItem,
+  PublicMenuItem,
+  PublicMenuRadioItem,
+  PublicMenuSeparator
+} from "js-contextmenu";
+
+export interface EditableActionItem extends Omit<PublicMenuActionItem, "id" | "subMenu"> {
+  id: string;
+  subMenu?: EditableItem[];
+}
+
+export interface EditableSeparator extends Omit<PublicMenuSeparator, "id"> {
+  id: string;
+}
+
+export interface EditableCheckboxItem extends Omit<PublicMenuCheckboxItem, "id"> {
+  id: string;
+}
+
+export interface EditableRadioItem extends Omit<PublicMenuRadioItem, "id"> {
+  id: string;
+}
+
+export type EditableItem =
+  | EditableActionItem
+  | EditableCheckboxItem
+  | EditableRadioItem
+  | EditableSeparator;
+export type EditableCommand =
+  | EditableActionItem
+  | EditableCheckboxItem
+  | EditableRadioItem;
+
+export interface ContextMenuBuilderTheme {
+  value: string;
+  label: string;
+}
+
+export interface ContextMenuBuilderOptions {
+  structureTitle?: string;
+  structureTitleHref?: string;
+  previewHint?: string;
+  showShortcuts?: boolean;
+  themes?: ContextMenuBuilderTheme[];
+  theme?: MenuTheme | string;
+  size?: MenuSize;
+  colorScheme?: ColorScheme;
+  onThemeChange?: (theme: string) => void;
+  onColorSchemeChange?: (scheme: ColorScheme) => void;
+  onSizeChange?: (size: MenuSize) => void;
+}
+
+export interface ContextMenuBuilder {
+  getItems(): PublicMenuItem[];
+  setItems(items: PublicMenuItem[]): void;
+  setTheme(theme: MenuTheme | string): void;
+  setSize(size: MenuSize): void;
+  setColorScheme(scheme: ColorScheme): void;
+  destroy(): void;
+}
+
+export type {
+  ColorScheme,
+  MenuActionItem,
+  MenuCheckboxItem,
+  MenuSize,
+  MenuTheme,
+  PublicMenuActionItem,
+  PublicMenuCheckboxItem,
+  PublicMenuRadioItem,
+  PublicMenuItem
+};

@@ -1,0 +1,26 @@
+{
+  "name": "js-contextmenu-builder",
+  "version": "0.1.0",
+  "description": "Visual config builder for js-contextmenu.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./browser.js": "./browser/js-contextmenu-builder.js",
+    "./style.css": "./src/style.css"
+  },
+  "files": [
+    "dist",
+    "browser",
+    "src/style.css"
+  ],
+  "dependencies": {
+    "js-contextmenu": "^0.1.0"
+  },
+  "license": "MIT",
+  "sideEffects": false
+}

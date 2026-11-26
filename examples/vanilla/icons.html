@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Custom icons — js-contextmenu</title>
+  <link rel="stylesheet" href="../../packages/core/src/base.css">
+  <link rel="stylesheet" href="../../packages/core/src/themes/default.css">
+  <!-- Loaded by the demo page, not by js-contextmenu. -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+  <style>
+    body {
+      margin: 0;
+      font: 1rem/1.5 system-ui, sans-serif;
+      background: #f6f7f9;
+      color: #202124;
+    }
+    main {
+      width: min(56rem, calc(100% - 2rem));
+      margin: 2rem auto;
+    }
+    .intro, .grid > section {
+      margin-top: 1rem;
+      padding: 1.25rem;
+      border: 1px solid #d8dce3;
+      border-radius: 0.75rem;
+      background: #fff;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+      gap: 1rem;
+    }
+    .zone {
+      display: grid;
+      place-items: center;
+      min-height: 9rem;
+      margin-top: 0.75rem;
+      border: 1px dashed #999;
+      border-radius: 8px;
+      text-align: center;
+      padding: 1rem;
+      user-select: none;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1.25rem;
+      padding: 0;
+      list-style: none;
+    }
+    .legend code { font-weight: 700; }
+    #log {
+      margin-top: 1rem;
+      padding: 1rem;
+      border-radius: 0.75rem;
+      background: #fff;
+      border: 1px solid #d8dce3;
+      white-space: pre-wrap;
+      min-height: 2.5rem;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+    }
+    a { color: inherit; }
+  </style>
+</head>
+<body>
+  <main>
+    <p><a href="./index.html">← Vanilla example</a></p>
+    <h1>Custom icons</h1>
+    <section class="intro">
+      <p>
+        By default, <code>icon</code> is a Unicode symbol (no icon CSS needed).
+        For a third-party font, pass <code>{ class, text }</code> — the library
+        does not bundle Material Symbols or Font Awesome.
+      </p>
+      <ul class="legend">
+        <li><code>Unicode</code> : <code>icon: "★"</code></li>
+        <li><code>Material Symbols</code>: class + glyph name</li>
+        <li><code>Font Awesome</code>: CSS classes (often without text)</li>
+      </ul>
+    </section>
+
+    <div class="grid">
+      <section>
+        <h2>Unicode</h2>
+        <p>No icon stylesheet.</p>
+        <div class="zone" id="unicode">Right-click</div>
+      </section>
+      <section>
+        <h2>Material Symbols</h2>
+        <p>Font loaded by this page.</p>
+        <div class="zone" id="material">Right-click</div>
+      </section>
+      <section>
+        <h2>Font Awesome</h2>
+        <p>CSS classes only.</p>
+        <div class="zone" id="fontawesome">Right-click</div>
+      </section>
+    </div>
+
+    <pre id="log">Right-click in an area</pre>
+  </main>
+
+  <script src="../../packages/core/browser/js-contextmenu.js"></script>
+  <script>
+    const log = document.querySelector("#log");
+    const say = (message) => { log.textContent = message; };
+
+    const unicode = JSContextMenu.createContextMenu();
+    unicode.attach(document.querySelector("#unicode"), () => [
+      { label: "Favorite", icon: "★", action: () => say("Unicode · Favorite") },
+      { label: "Share", icon: "↗", action: () => say("Unicode · Share") },
+      { label: "Delete", icon: "×", action: () => say("Unicode · Delete") }
+    ]);
+
+    const material = JSContextMenu.createContextMenu();
+    material.attach(document.querySelector("#material"), () => [
+      {
+        label: "Favorite",
+        icon: { class: "material-symbols-outlined", text: "star" },
+        action: () => say("Material · Favorite")
+      },
+      {
+        label: "Share",
+        icon: { class: "material-symbols-outlined", text: "share" },
+        action: () => say("Material · Share")
+      },
+      {
+        label: "Delete",
+        icon: { class: "material-symbols-outlined", text: "delete" },
+        action: () => say("Material · Delete")
+      }
+    ]);
+
+    const fontAwesome = JSContextMenu.createContextMenu();
+    fontAwesome.attach(document.querySelector("#fontawesome"), () => [
+      {
+        label: "Favorite",
+        icon: { class: "fa-solid fa-star" },
+        action: () => say("Font Awesome · Favorite")
+      },
+      {
+        label: "Share",
+        icon: { class: "fa-solid fa-share-nodes" },
+        action: () => say("Font Awesome · Share")
+      },
+      {
+        label: "Delete",
+        icon: { class: "fa-solid fa-trash" },
+        action: () => say("Font Awesome · Delete")
+      }
+    ]);
+  </script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+{
+  "name": "js-contextmenu",
+  "version": "0.1.0",
+  "description": "Vanilla TypeScript context menu with submenus, icons and file actions.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./browser.js": "./browser/js-contextmenu.js",
+    "./base.css": "./src/base.css",
+    "./style.css": "./src/style.css",
+    "./themes/default.css": "./src/themes/default.css",
+    "./themes/line.css": "./src/themes/line.css"
+  },
+  "files": [
+    "dist",
+    "browser",
+    "src/base.css",
+    "src/style.css",
+    "src/themes"
+  ],
+  "keywords": [
+    "context-menu",
+    "contextual-menu",
+    "menu",
+    "vanilla",
+    "typescript"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "sideEffects": [
+    "**/*.css"
+  ]
+}

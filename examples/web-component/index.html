@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Web Component example — js-contextmenu</title>
+  <link rel="stylesheet" href="../../packages/core/src/base.css">
+  <link rel="stylesheet" href="../../packages/core/src/themes/default.css">
+  <style>
+    body { margin: 2rem; font: 1rem system-ui, sans-serif; background: canvas; color: canvastext; color-scheme: light dark; }
+    main { max-width: 40rem; }
+    js-contextmenu {
+      display: grid;
+      place-items: center;
+      min-height: 12rem;
+      border: 1px dashed #999;
+      border-radius: 8px;
+      padding: 1.5rem;
+    }
+    #log { margin-top: 1rem; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Web Component</h1>
+    <js-contextmenu id="host">Right-click here</js-contextmenu>
+    <pre id="log"></pre>
+  </main>
+  <script src="../../packages/core/browser/js-contextmenu.js"></script>
+  <script src="../../packages/web-component/browser/js-contextmenu-element.js"></script>
+  <script>
+    const log = document.querySelector("#log");
+    const host = document.querySelector("#host");
+    host.items = [
+      { label: "Edit", icon: "✎", action: () => { log.textContent = "Edit"; } },
+      { label: "Duplicate", icon: "⧉", action: () => { log.textContent = "Duplicate"; } },
+      {
+        label: "More",
+        icon: "⋯",
+        subMenu: [
+          { label: "Archive", icon: "▣", action: () => { log.textContent = "Archive"; } },
+          { label: "Delete", icon: "×", action: () => { log.textContent = "Delete"; } }
+        ]
+      }
+    ];
+  </script>
+</body>
+</html>

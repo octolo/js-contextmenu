@@ -1,0 +1,28 @@
+{
+  "name": "@octolo/js-contextmenu-vue",
+  "version": "0.1.0",
+  "description": "Vue wrapper for js-contextmenu.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "js-contextmenu": "^0.1.0"
+  },
+  "peerDependencies": {
+    "vue": ">=3.4"
+  },
+  "devDependencies": {
+    "vue": "^3.5.0"
+  },
+  "license": "MIT",
+  "sideEffects": false
+}

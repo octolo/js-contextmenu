@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="js-contextmenu builder presets.">
+  <title>Presets — js-contextmenu</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --page: #e6e4df;
+      --text: #1c1b19;
+      --surface: #fff;
+      --border: #d5d0c8;
+      --muted: #666;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page: #1a1916;
+        --text: #f3efe8;
+        --surface: #403d39;
+        --border: #5e5952;
+        --muted: #b7b0a6;
+      }
+    }
+    body { margin: 2rem; font: 1rem system-ui, sans-serif; background: var(--page); color: var(--text); }
+    main { max-width: 40rem; }
+    h1 { margin-top: 0; }
+    h2 { margin: 1.5rem 0 0.75rem; font-size: 1.05rem; font-weight: 650; }
+    nav { display: grid; gap: 0.75rem; }
+    a {
+      display: block;
+      padding: 0.85rem 1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: inherit;
+      text-decoration: none;
+    }
+    a:hover { border-color: #2979ff; }
+    a small { display: block; margin-top: 0.25rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Presets</h1>
+    <h2>Menus</h2>
+    <nav>
+      <a href="file.html">File<small>Open, share, upload, delete</small></a>
+      <a href="editor.html">Editor<small>Cut / paste, formatting, disabled action</small></a>
+      <a href="complete.html">Complete menu<small>Keyboard, separators, checkboxes, radio options, shortcuts and a long submenu</small></a>
+      <a href="long.html">Long menu<small>Scrolling and keyboard navigation in a large menu</small></a>
+      <a href="simple.html">Simple<small>Two basic actions</small></a>
+    </nav>
+    <h2>Icons</h2>
+    <nav>
+      <a href="icons.html">Unicode · Material · Font Awesome<small>Same menu, three ways to use icons (CSS loaded by the page)</small></a>
+    </nav>
+  </main>
+</body>
+</html>

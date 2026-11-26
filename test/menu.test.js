@@ -1,0 +1,392 @@
+import assert from "node:assert/strict";
+import { after, beforeEach, describe, it } from "node:test";
+
+class FakeElement extends EventTarget {
+  classList = {
+    values: new Set(),
+    add: (...values) => {
+      for (const value of values) this.classList.values.add(value);
+    },
+    remove: (...values) => {
+      for (const value of values) this.classList.values.delete(value);
+    },
+    contains: (value) => this.classList.values.has(value)
+  };
+  dataset = {};
+  style = {};
+  hidden = false;
+  children = [];
+  attributes = new Map();
+  parentElement = null;
+  #html = "";
+
+  set innerHTML(value) {
+    this.#html = value;
+    if (value === "") this.children = [];
+  }
+
+  get innerHTML() {
+    return this.#html;
+  }
+
+  appendChild(child) {
+    child.parentElement = this;
+    this.children.push(child);
+    return child;
+  }
+
+  contains(child) {
+    if (this === child) return true;
+    return this.children.some(
+      (candidate) => candidate === child || candidate.contains(child)
+    );
+  }
+
+  focus() {
+    globalThis.document.activeElement = this;
+  }
+
+  click() {
+    this.dispatchEvent(new FakeMouseEvent("click", { bubbles: true, cancelable: true }));
+  }
+
+  getAttribute(name) {
+    return this.attributes.get(name) ?? null;
+  }
+
+  getBoundingClientRect() {
+    const left = Number.parseFloat(this.style.left) || 0;
+    const top = Number.parseFloat(this.style.top) || 0;
+    return {
+      left,
+      top,
+      right: left + 100,
+      bottom: top + 100,
+      width: 100,
+      height: 100
+    };
+  }
+
+  querySelectorAll() {
+    return [];
+  }
+
+  querySelector(selector) {
+    const className = selector.replace(":scope > .", "").replace(".", "");
+    for (const child of this.children) {
+      if (child.className?.split(" ").includes(className)) return child;
+      const nested = child.querySelector(selector);
+      if (nested) return nested;
+    }
+    return null;
+  }
+
+  remove() {
+    if (this.parentElement) {
+      this.parentElement.children = this.parentElement.children.filter(
+        (child) => child !== this
+      );
+      this.parentElement = null;
+    }
+    if (globalThis.document.activeElement === this) {
+      globalThis.document.activeElement = globalThis.document.body;
+    }
+  }
+
+  setAttribute(name, value) {
+    this.attributes.set(name, value);
+  }
+}
+
+class FakeMouseEvent extends Event {
+  constructor(type, init = {}) {
+    super(type, init);
+    this.clientX = init.clientX ?? 10;
+    this.clientY = init.clientY ?? 10;
+    this.detail = init.detail ?? 0;
+  }
+}
+
+class FakeKeyboardEvent extends Event {
+  constructor(type, init = {}) {
+    super(type, init);
+    this.key = init.key ?? "";
+  }
+}
+
+class FakePointerEvent extends FakeMouseEvent {
+  constructor(type, init = {}) {
+    super(type, init);
+    this.pointerId = init.pointerId ?? 1;
+    this.pointerType = init.pointerType ?? "touch";
+  }
+}
+
+const previousGlobals = {
+  document: globalThis.document,
+  HTMLElement: globalThis.HTMLElement,
+  HTMLLIElement: globalThis.HTMLLIElement,
+  HTMLUListElement: globalThis.HTMLUListElement,
+  MouseEvent: globalThis.MouseEvent,
+  PointerEvent: globalThis.PointerEvent,
+  window: globalThis.window
+};
+
+const fakeDocument = new EventTarget();
+fakeDocument.createElement = () => new FakeElement();
+fakeDocument.body = new FakeElement();
+fakeDocument.activeElement = fakeDocument.body;
+
+beforeEach(() => {
+  globalThis.document = fakeDocument;
+  globalThis.HTMLElement = FakeElement;
+  globalThis.HTMLLIElement = FakeElement;
+  globalThis.HTMLUListElement = FakeElement;
+  globalThis.MouseEvent = FakeMouseEvent;
+  globalThis.window = { innerWidth: 1000, innerHeight: 800 };
+});
+
+const { createContextMenu } = await import("../packages/core/dist/index.js");
+
+after(() => {
+  for (const key of Object.keys(previousGlobals)) {
+    if (previousGlobals[key] === undefined) delete globalThis[key];
+    else globalThis[key] = previousGlobals[key];
+  }
+});
+
+describe("context menu event bindings", () => {
+  it("keeps other attachments' document close listeners when one is detached", () => {
+    const menu = createContextMenu({ closeOnMouseLeave: false });
+    const firstTarget = new FakeElement();
+    const secondTarget = new FakeElement();
+    const unbindFirst = menu.attach(firstTarget, () => []);
+    menu.attach(secondTarget, () => []);
+
+    unbindFirst();
+    secondTarget.dispatchEvent(new FakeMouseEvent("contextmenu", { cancelable: true }));
+    assert.equal(menu.isOpen(), true);
+
+    fakeDocument.dispatchEvent(new Event("click"));
+    assert.equal(menu.isOpen(), false);
+    menu.destroy();
+  });
+
+  it("does not prevent the open event when preventDefault is false", () => {
+    const menu = createContextMenu({ closeOnMouseLeave: false });
+    const target = new FakeElement();
+    menu.attach(target, () => [], { preventDefault: false });
+    const event = new FakeMouseEvent("contextmenu", { cancelable: true });
+
+    target.dispatchEvent(event);
+
+    assert.equal(event.defaultPrevented, false);
+    menu.destroy();
+  });
+
+  it("positions pointer context menus at cursor coordinates when detail is zero", () => {
+    const menu = createContextMenu({ closeOnMouseLeave: false });
+    const target = new FakeElement();
+    menu.attach(target, () => [{ label: "Action" }]);
+    target.dispatchEvent(
+      new FakeMouseEvent("contextmenu", {
+        clientX: 240,
+        clientY: 180,
+        detail: 0,
+        cancelable: true
+      })
+    );
+
+    assert.equal(menu.element.style.left, "240px");
+    assert.equal(menu.element.style.top, "175px");
+    menu.destroy();
+  });
+
+  it("anchors keyboard context menus to the target when coordinates are zero", () => {
+    const menu = createContextMenu({ closeOnMouseLeave: false });
+    const target = new FakeElement();
+    target.style.left = "100px";
+    target.style.top = "80px";
+    menu.attach(target, () => [{ label: "Action" }]);
+    target.dispatchEvent(
+      new FakeMouseEvent("contextmenu", {
+        clientX: 0,
+        clientY: 0,
+        cancelable: true
+      })
+    );
+
+    assert.equal(menu.element.style.left, "100px");
+    assert.equal(menu.element.style.top, "180px");
+    menu.destroy();
+  });
+
+  it("renders separator items with the separator role", () => {
+    const menu = createContextMenu({ closeOnMouseLeave: false });
+    menu.open(new FakeMouseEvent("contextmenu", { cancelable: true }), [
+      { type: "separator" }
+    ]);
+
+    assert.equal(menu.element.children[0].className, "jscm-separator");
+    assert.equal(menu.element.children[0].attributes.get("role"), "separator");
+    menu.destroy();
+  });
+
+  it("supports keyboard submenu navigation and restores focus on Escape", () => {
+    const menu = createContextMenu({ closeOnMouseLeave: false });
+    menu.open(new FakeMouseEvent("contextmenu", { cancelable: true }), [
+      {
+        label: "Options",
+        subMenu: [{ label: "Child" }, { label: "Other child" }]
+      },
+      { label: "End" }
+    ]);
+
+    const parentItem = menu.element.children[0];
+    parentItem.dispatchEvent(new FakeKeyboardEvent("keydown", { key: "ArrowRight" }));
+    const subMenu = parentItem.children.find((child) =>
+      child.className.includes("jscm-sub-menu")
+    );
+    assert.equal(subMenu.style.left, "100px");
+    const childItem = subMenu.children[0];
+    assert.equal(fakeDocument.activeElement, childItem);
+
+    const down = new FakeKeyboardEvent("keydown", { key: "ArrowDown" });
+    Object.defineProperty(down, "target", { value: childItem });
+    childItem.dispatchEvent(down);
+    parentItem.dispatchEvent(down);
+    assert.equal(fakeDocument.activeElement, subMenu.children[1]);
+
+    childItem.dispatchEvent(new FakeKeyboardEvent("keydown", { key: "ArrowLeft" }));
+    assert.equal(fakeDocument.activeElement, parentItem);
+    parentItem.dispatchEvent(new FakeKeyboardEvent("keydown", { key: "Escape" }));
+    assert.equal(menu.isOpen(), false);
+    assert.equal(fakeDocument.activeElement, fakeDocument.body);
+    menu.destroy();
+  });
+
+  it("closes an empty menu with Escape and restores the previous focus", () => {
+    const target = new FakeElement();
+    target.focus();
+    const menu = createContextMenu({ closeOnMouseLeave: false });
+    menu.open(new FakeMouseEvent("contextmenu", { cancelable: true }), []);
+    assert.equal(fakeDocument.activeElement, menu.element);
+
+    menu.element.dispatchEvent(new FakeKeyboardEvent("keydown", { key: "Escape" }));
+    assert.equal(menu.isOpen(), false);
+    assert.equal(fakeDocument.activeElement, target);
+    menu.destroy();
+  });
+
+  it("restores the previous focus before Tab leaves the menu", () => {
+    const target = new FakeElement();
+    target.focus();
+    const menu = createContextMenu({ closeOnMouseLeave: false });
+    menu.open(new FakeMouseEvent("contextmenu", { cancelable: true }), [
+      { label: "Action" }
+    ]);
+
+    menu.element.children[0].dispatchEvent(
+      new FakeKeyboardEvent("keydown", { key: "Tab" })
+    );
+    assert.equal(menu.isOpen(), false);
+    assert.equal(fakeDocument.activeElement, target);
+    menu.destroy();
+  });
+
+  it("allows leaving a submenu containing only disabled items", () => {
+    const menu = createContextMenu({ closeOnMouseLeave: false });
+    menu.open(new FakeMouseEvent("contextmenu", { cancelable: true }), [
+      { label: "Options", subMenu: [{ label: "Unavailable", disabled: true }] }
+    ]);
+    const parent = menu.element.children[0];
+    parent.dispatchEvent(new FakeKeyboardEvent("keydown", { key: "ArrowRight" }));
+    const subMenu = parent.querySelector(":scope > .jscm-sub-menu");
+    assert.equal(fakeDocument.activeElement, subMenu);
+    subMenu.dispatchEvent(new FakeKeyboardEvent("keydown", { key: "ArrowLeft" }));
+    assert.equal(fakeDocument.activeElement, parent);
+    assert.equal(parent.getAttribute("aria-expanded"), "false");
+    menu.destroy();
+  });
+
+  it("shows shortcut hints and focuses items by their labels", () => {
+    const hiddenMenu = createContextMenu({ closeOnMouseLeave: false });
+    hiddenMenu.open(new FakeMouseEvent("contextmenu", { cancelable: true }), [
+      { label: "Copy", shortcut: "Ctrl+C" }
+    ]);
+    assert.equal(
+      hiddenMenu.element.querySelector(".jscm-shortcut"),
+      null
+    );
+    hiddenMenu.destroy();
+
+    const menu = createContextMenu({
+      closeOnMouseLeave: false,
+      showShortcuts: true
+    });
+    menu.open(new FakeMouseEvent("contextmenu", { cancelable: true }), [
+      { label: "Copy", shortcut: "Ctrl+C" },
+      { label: "Cut" }
+    ]);
+
+    const [copyItem, cutItem] = menu.element.children;
+    assert.equal(copyItem.children[1].textContent, "Ctrl+C");
+    assert.equal(copyItem.children[1].title, "Ctrl+C");
+    copyItem.dispatchEvent(new FakeKeyboardEvent("keydown", { key: "c" }));
+    assert.equal(fakeDocument.activeElement, cutItem);
+    menu.destroy();
+  });
+
+  it("toggles checkboxes and exclusive radio items", () => {
+    const menu = createContextMenu({ closeOnMouseLeave: false });
+    let checkedValue;
+    const items = [
+      {
+        type: "checkbox",
+        label: "Preview",
+        checked: false,
+        action: (_data, _file, checked) => {
+          checkedValue = checked;
+        }
+      },
+      { type: "radio", label: "Grid", checked: true, radioGroup: "layout" },
+      { type: "radio", label: "List", checked: false, radioGroup: "layout" }
+    ];
+    menu.open(new FakeMouseEvent("contextmenu", { cancelable: true }), items);
+
+    const [checkbox] = menu.element.children;
+    checkbox.dispatchEvent(new FakeKeyboardEvent("keydown", { key: " " }));
+    assert.equal(checkedValue, true);
+    assert.equal(checkbox.getAttribute("aria-checked"), "true");
+
+    menu.open(new FakeMouseEvent("contextmenu", { cancelable: true }), items);
+    const [, first, second] = menu.element.children;
+    second.click();
+    assert.equal(first.getAttribute("aria-checked"), "false");
+    assert.equal(second.getAttribute("aria-checked"), "true");
+
+    menu.open(new FakeMouseEvent("contextmenu", { cancelable: true }), items);
+    assert.equal(items[2].checked, true);
+    const [, firstRadio, secondRadio] = menu.element.children;
+    assert.equal(firstRadio.getAttribute("aria-checked"), "false");
+    assert.equal(secondRadio.getAttribute("aria-checked"), "true");
+    menu.destroy();
+  });
+
+  it("opens on touch long-press and suppresses the follow-up click", async () => {
+    const menu = createContextMenu({ closeOnMouseLeave: false });
+    const target = new FakeElement();
+    menu.attach(target, () => [{ label: "Action" }], { longPressMs: 5 });
+
+    target.dispatchEvent(new FakePointerEvent("pointerdown"));
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    assert.equal(menu.isOpen(), true);
+
+    target.dispatchEvent(new FakePointerEvent("pointerup"));
+    const click = new FakeMouseEvent("click", { cancelable: true });
+    target.dispatchEvent(click);
+    assert.equal(click.defaultPrevented, true);
+    assert.equal(menu.isOpen(), true);
+    menu.destroy();
+  });
+});
