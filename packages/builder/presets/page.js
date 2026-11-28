@@ -23,6 +23,7 @@ const titles = {
   complete: "Complete",
   long: "Long menu",
   simple: "Simple",
+  sections: "Sections and custom content",
   styled: "Styled menu",
   icons: "Icons"
 };
@@ -46,13 +47,20 @@ globalThis.JSContextMenuBuilder.createContextMenuBuilder(builderRoot, preset, {
   structureTitleHref: "./index.html",
   previewHint:
     presetName === "complete"
-      ? "Right-click to open. Use the arrow keys, Enter and Escape. Try “Wrap long labels” and the scrollable submenu."
+      ? "Right-click to open. Long labels wrap by default in this example (maximum width: 260px). Toggle “Wrap long labels” to compare, including in the Sort by submenu."
       : presetName === "long"
       ? "Right-click to open. Scroll the menu or navigate with the arrow keys, Home and End."
+      : presetName === "sections"
+      ? "Right-click or use the button to see headings and HTML controls in the same menu. Edit headings in the structure panel."
       : presetName === "icons"
       ? "Right-click here. Unicode needs no CSS; Material and Font Awesome are loaded by this page."
       : undefined,
   showShortcuts: presetName === "complete",
+  wrapLabels: presetName === "complete",
+  ...(presetName === "sections" ? {
+    closeOnMouseLeave: false,
+    transformPreviewItems: globalThis.JSContextMenuSections.sectionPreviewItems
+  } : {}),
   ...(presetName === "styled" ? {
     colorScheme: "light",
     itemStyle: {
@@ -66,3 +74,5 @@ globalThis.JSContextMenuBuilder.createContextMenuBuilder(builderRoot, preset, {
   theme: selectedTheme,
   onThemeChange: applyTheme
 });
+
+if (presetName === "sections") globalThis.JSContextMenuSections.setupSectionsPreview();

@@ -198,6 +198,22 @@ body {
   font-weight: 400;
 }
 
+.jscmb-color-control {
+  display: flex;
+  align-items: stretch;
+  gap: 0.35rem;
+}
+
+.jscmb-color-control input[type="color"] {
+  width: 2.5rem;
+  min-height: 2.25rem;
+  padding: 0.15rem;
+  border: 1px solid var(--jscmb-border);
+  border-radius: 0.35rem;
+  background: var(--jscmb-surface-strong);
+  cursor: pointer;
+}
+
 .jscmb-theme-bar [data-item-style] small {
   display: block;
   margin-top: 0.5rem;

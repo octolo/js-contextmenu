@@ -1,5 +1,4 @@
 .jscm-context-menu {
-  --jscm-width: 250px;
   --jscm-z: 1000;
   --jscm-font-size: 13px;
   --jscm-item-pad-block: 0.5em;
@@ -22,13 +21,13 @@
   box-sizing: border-box;
   display: none;
   flex-direction: column;
-  max-width: var(--jscm-width);
-  min-width: 10rem;
+  width: max-content;
+  max-width: min(100vw, var(--jscm-width, 100vw));
   margin: 0;
   padding: 0;
   list-style: none;
-  background-color: var(--jscm-bg);
-  border: var(--jscm-border-width) solid var(--jscm-border);
+  background-color: var(--jscm-custom-bg, var(--jscm-bg));
+  border: var(--jscm-border-width) solid var(--jscm-custom-border, var(--jscm-border));
   border-radius: var(--jscm-radius);
   box-shadow: var(--jscm-shadow);
   color: var(--jscm-item-color, var(--jscm-color));
@@ -36,7 +35,7 @@
 }
 
 .jscm-context-menu:not(.jscm-sub-menu) {
-  max-height: 80vh;
+  max-height: min(100vh, var(--jscm-max-height, 100vh));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -50,7 +49,6 @@
   --jscm-item-pad-block: 0.35em;
   --jscm-item-pad-inline: 0.75em;
   --jscm-icon-size: 1.25rem;
-  --jscm-width: 220px;
   --jscm-radius: 0.15rem;
 }
 
@@ -59,7 +57,6 @@
   --jscm-item-pad-block: 0.65em;
   --jscm-item-pad-inline: 1.15em;
   --jscm-icon-size: 1.75rem;
-  --jscm-width: 280px;
   --jscm-radius: 0.35rem;
 }
 
@@ -76,7 +73,6 @@
   width: 100%;
   min-width: 0;
   align-items: center;
-  max-width: calc(var(--jscm-width) - 2 * var(--jscm-border-width));
   margin: 0;
   padding: var(--jscm-item-pad-block) var(--jscm-item-pad-inline);
   color: var(--jscm-item-color, var(--jscm-color));
@@ -110,8 +106,7 @@
 
 .jscm-shortcut {
   display: block;
-  flex: 0 0 auto;
-  max-width: 40%;
+  flex: 0 1 auto;
   min-width: 0;
   margin-left: auto;
   padding-left: 1.5rem;
@@ -126,13 +121,12 @@
 .jscm-context-menu .jscm-badge {
   display: block;
   flex: 0 1 auto;
-  max-width: 35%;
   min-width: 1.4em;
   margin-left: 0.5rem;
   padding: 0.15em 0.45em;
   border-radius: 999px;
-  background-color: #b42318;
-  color: #ffffff;
+  background-color: var(--jscm-custom-badge-bg, #b42318);
+  color: var(--jscm-custom-badge-color, #ffffff);
   font-size: 0.75em;
   line-height: 1.2;
   overflow: hidden;
@@ -220,7 +214,7 @@
 .jscm-context-menu .jscm-sub-menu {
   position: fixed;
   display: none;
-  max-height: 80vh;
+  max-height: min(100vh, var(--jscm-max-height, 100vh));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -235,9 +229,24 @@
   min-height: var(--jscm-border-width);
   margin: 0.25em 0;
   padding: 0;
-  background: var(--jscm-separator);
+  background: var(--jscm-custom-border, var(--jscm-separator));
   pointer-events: none;
   cursor: default;
+}
+
+.jscm-context-menu .jscm-heading {
+  display: block;
+  padding: var(--jscm-item-pad-block) var(--jscm-item-pad-inline);
+  font-weight: 600;
+  opacity: 0.75;
+  pointer-events: none;
+  user-select: none;
+}
+
+.jscm-context-menu .jscm-custom {
+  display: block;
+  flex: 0 0 auto;
+  padding: var(--jscm-item-pad-block) var(--jscm-item-pad-inline);
 }
 
 @media (prefers-color-scheme: dark) {

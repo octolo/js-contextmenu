@@ -74,10 +74,27 @@ export interface MenuSeparator {
   type: "separator";
 }
 
+export interface MenuHeading {
+  type: "heading";
+  /** Visible, non-interactive section title. */
+  label: string;
+}
+
+export interface MenuCustomItem {
+  type: "custom";
+  /**
+   * Mount content into the item. Return a cleanup callback for resources that
+   * should be released when the menu closes or is rendered again.
+   */
+  render: (container: HTMLElement, data?: unknown) => void | (() => void);
+}
+
 export type MenuItem =
   | MenuActionItem
   | MenuCheckboxItem
   | MenuRadioItem
+  | MenuCustomItem
+  | MenuHeading
   | MenuSeparator;
 
 export interface ContextMenuClassNames {
@@ -91,13 +108,23 @@ export interface ContextMenuClassNames {
   label: string;
   subIndicator: string;
   separator: string;
+  heading?: string;
+  custom?: string;
 }
 
-/** Visual overrides shared by all menu items and submenus. */
+/** Visual overrides shared by menus, items and submenus. */
 export interface MenuItemStyle {
   bold?: boolean;
   italic?: boolean;
   underline?: boolean;
+  /** CSS background color for menus and submenus. */
+  background?: string;
+  /** CSS border and separator color for menus and submenus. */
+  borderColor?: string;
+  /** Default CSS background color for notification badges. */
+  badgeBackground?: string;
+  /** Default CSS text color for notification badges. */
+  badgeColor?: string;
   /** CSS color for items in their normal state. */
   color?: string;
   /** CSS background color for hovered or active items. */
@@ -199,8 +226,16 @@ export interface PublicMenuSeparator {
   id?: string;
 }
 
+export interface PublicMenuHeading {
+  type: "heading";
+  label: string;
+  /** Stable id used by the builder; stripped from runtime configs if unused. */
+  id?: string;
+}
+
 export type PublicMenuItem =
   | PublicMenuActionItem
   | PublicMenuCheckboxItem
   | PublicMenuRadioItem
+  | PublicMenuHeading
   | PublicMenuSeparator;

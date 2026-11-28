@@ -3,11 +3,13 @@ import type {
   MenuIcon,
   PublicMenuActionItem,
   PublicMenuCheckboxItem,
+  PublicMenuHeading,
   PublicMenuItem,
   PublicMenuRadioItem
 } from "@octolo/js-contextmenu";
 import type {
   EditableActionItem,
+  EditableHeading,
   EditableItem,
   EditableSeparator
 } from "./types.ts";
@@ -22,6 +24,9 @@ export function nextId(prefix = "jscmb"): string {
 export function cloneItems(items: PublicMenuItem[]): EditableItem[] {
   return items.map((item) => {
     const id = item.id && item.id.length > 0 ? item.id : nextId();
+    if (item.type === "heading") {
+      return { type: "heading", id, label: item.label };
+    }
     if (item.type === "separator") return { type: "separator", id };
     if (item.type === "checkbox") {
       return {
@@ -71,6 +76,10 @@ function cloneIcon(icon: string | MenuIcon): string | MenuIcon {
 
 export function toPublic(items: EditableItem[]): PublicMenuItem[] {
   return items.map((item) => {
+    if (item.type === "heading") {
+      const out: PublicMenuHeading = { type: "heading", label: item.label };
+      return out;
+    }
     if (item.type === "separator") return { type: "separator" };
     if (item.type === "checkbox") {
       const out: PublicMenuCheckboxItem = {
@@ -168,6 +177,10 @@ export function emptySeparator(): EditableSeparator {
   return { type: "separator", id: nextId() };
 }
 
+export function emptyHeading(label = "New section"): EditableHeading {
+  return { type: "heading", id: nextId(), label };
+}
+
 export function readIconFields(icon: string | MenuIcon | undefined): { text: string; className: string } {
   if (icon == null || icon === "") return { text: "", className: "" };
   if (typeof icon === "string") return { text: icon, className: "" };
@@ -192,6 +205,7 @@ function actionIcon(name: string, id: string, title: string, symbol: string): st
 }
 
 function itemKind(item: EditableItem): string {
+  if (item.type === "heading") return "heading";
   if (item.type === "separator") return "separator";
   if (item.type === "checkbox") return `checkbox (${item.checked ? "checked" : "unchecked"})`;
   if (item.type === "radio") return `option (${item.checked ? "selected" : "not selected"})`;
@@ -209,14 +223,23 @@ function leafActions(id: string, canHaveChildren: boolean): string {
 }
 
 function nestedActions(id: string): string {
-  return `<span class="jscmb-actions">${actionIcon("add-child", id, "Add sub-item", "▣")}${actionIcon("add-separator", id, "Add separator", "―")}${actionIcon("edit", id, "Edit", "⚙")}${actionIcon("up", id, "Move up", "↑")}${actionIcon("down", id, "Move down", "↓")}${actionIcon("remove", id, "Delete", "×")}</span>`;
+  return `<span class="jscmb-actions">${actionIcon("add-child", id, "Add sub-item", "▣")}${actionIcon("add-heading", id, "Add heading", "T")}${actionIcon("add-separator", id, "Add separator", "―")}${actionIcon("edit", id, "Edit", "⚙")}${actionIcon("up", id, "Move up", "↑")}${actionIcon("down", id, "Move down", "↓")}${actionIcon("remove", id, "Delete", "×")}</span>`;
 }
 
 function separatorActions(id: string): string {
   return `<span class="jscmb-actions">${actionIcon("up", id, "Move up", "↑")}${actionIcon("down", id, "Move down", "↓")}${actionIcon("remove", id, "Delete", "×")}</span>`;
 }
 
-function renderLeaf(item: Exclude<EditableItem, { type: "separator" }>): string {
+function headingActions(id: string): string {
+  return `<span class="jscmb-actions">${actionIcon("edit", id, "Edit", "⚙")}${actionIcon("up", id, "Move up", "↑")}${actionIcon("down", id, "Move down", "↓")}${actionIcon("remove", id, "Delete", "×")}</span>`;
+}
+
+function renderHeading(item: EditableHeading): string {
+  const label = escapeText(item.label);
+  return `<div class="jscmb-item jscmb-heading-node" data-node-id="${escapeText(item.id)}"><b class="jscmb-handle" title="Heading">☰</b><span class="jscmb-name" title="${label}">${label} <small>(heading)</small></span>${headingActions(item.id)}</div>`;
+}
+
+function renderLeaf(item: Exclude<EditableItem, { type: "separator" | "heading" }>): string {
   const label = escapeText(item.label);
   const kind = escapeText(itemKind(item));
   const fields = readIconFields(item.icon);
@@ -247,6 +270,7 @@ function renderNested(item: EditableActionItem): string {
 }
 
 function renderNode(item: EditableItem): string {
+  if (item.type === "heading") return renderHeading(item);
   if (item.type === "separator") return renderSeparator(item);
   if (item.type === undefined && item.subMenu && item.subMenu.length > 0) {
     return renderNested(item);
@@ -256,5 +280,5 @@ function renderNode(item: EditableItem): string {
 
 export function renderTree(items: EditableItem[], title = "Menu"): string {
   const heading = escapeText(title);
-  return `<div class="jscmb-nested jscmb-root"><div class="jscmb-nested-header"><strong class="jscmb-name" title="${heading}"><span class="jscmb-title">${heading}</span><small>menu</small></strong><span class="jscmb-actions">${actionIcon("add-root", "root", "Add action", "▣")}${actionIcon("add-separator", "root", "Add separator", "―")}</span></div>${renderList(items, "root")}</div>`;
+  return `<div class="jscmb-nested jscmb-root"><div class="jscmb-nested-header"><strong class="jscmb-name" title="${heading}"><span class="jscmb-title">${heading}</span><small>menu</small></strong><span class="jscmb-actions">${actionIcon("add-root", "root", "Add action", "▣")}${actionIcon("add-heading", "root", "Add heading", "T")}${actionIcon("add-separator", "root", "Add separator", "―")}</span></div>${renderList(items, "root")}</div>`;
 }

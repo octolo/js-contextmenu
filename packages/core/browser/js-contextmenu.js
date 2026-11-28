@@ -40,6 +40,8 @@ var JSContextMenu = (() => {
     disabled: "jscm-is-disabled",
     icon: "jscm-icon",
     label: "jscm-label",
+    heading: "jscm-heading",
+    custom: "jscm-custom",
     subIndicator: "jscm-sub-indicator",
     separator: "jscm-separator"
   };
@@ -48,7 +50,7 @@ var JSContextMenu = (() => {
     return { ...DEFAULT_CLASS_NAMES, ...overrides };
   }
   function resolveAction(item) {
-    if (item.type === "separator") return void 0;
+    if (item.type === "separator" || item.type === "heading" || item.type === "custom") return void 0;
     return item.action ?? item.function;
   }
   function resolveIcon(icon, globalClass) {
@@ -123,8 +125,16 @@ var JSContextMenu = (() => {
       throw new TypeError(`Invalid CSS color for ${name}: ${value}`);
     }
   }
+  function throwCleanupErrors(errors, message) {
+    if (errors.length === 1) throw errors[0];
+    if (errors.length > 1) throw new AggregateError(errors, message);
+  }
   function applyItemStyle(element, style) {
     const colors = [
+      ["--jscm-custom-bg", style.background],
+      ["--jscm-custom-border", style.borderColor],
+      ["--jscm-custom-badge-bg", style.badgeBackground],
+      ["--jscm-custom-badge-color", style.badgeColor],
       ["--jscm-item-color", style.color],
       ["--jscm-item-hover-bg", style.hoverBackground],
       ["--jscm-item-hover-color", style.hoverColor]
@@ -170,6 +180,7 @@ var JSContextMenu = (() => {
     #data = void 0;
     #returnFocus = null;
     #statefulItems = /* @__PURE__ */ new WeakMap();
+    #customCleanups = [];
     #typeahead = "";
     #typeaheadTimer;
     #documentClosers = /* @__PURE__ */ new Set();
@@ -191,6 +202,11 @@ var JSContextMenu = (() => {
         "keydown",
         (event) => this.#onMenuKeyDown(event, this.element)
       );
+      this.element.addEventListener("focusout", (event) => {
+        if (this.isOpen() && (!(event.relatedTarget instanceof HTMLElement) || !this.element.contains(event.relatedTarget))) {
+          this.close();
+        }
+      });
       this.element.hidden = true;
       this.#paint(this.element);
       const mount = options.mount ?? document.body;
@@ -253,6 +269,7 @@ var JSContextMenu = (() => {
     close() {
       const activeElement = document.activeElement;
       const shouldRestoreFocus = activeElement instanceof HTMLElement && this.element.contains(activeElement);
+      const cleanupErrors = this.#disposeCustomItems();
       this.element.classList.remove(this.#classes.active);
       this.element.hidden = true;
       this.element.innerHTML = "";
@@ -262,11 +279,15 @@ var JSContextMenu = (() => {
       this.#typeaheadTimer = void 0;
       if (shouldRestoreFocus) this.#returnFocus?.focus();
       this.#returnFocus = null;
+      throwCleanupErrors(cleanupErrors, "Failed to clean up custom menu content");
     }
     destroy() {
       this.#clearDocumentClosers();
-      this.close();
-      this.element.remove();
+      try {
+        this.close();
+      } finally {
+        this.element.remove();
+      }
     }
     attach(target, getItems, options = {}) {
       const openEvents = options.openEvents ?? ["contextmenu"];
@@ -369,12 +390,72 @@ var JSContextMenu = (() => {
       this.#documentClosers.clear();
     }
     #render(items) {
-      const nodes = items.map((item) => this.#createItem(item));
+      const nextCleanups = [];
+      let nodes;
+      try {
+        nodes = items.map((item) => this.#createItem(item, nextCleanups));
+      } catch (error) {
+        const cleanupErrors2 = this.#disposeCustomItems(nextCleanups);
+        if (cleanupErrors2.length > 0) {
+          throw new AggregateError(
+            [error, ...cleanupErrors2],
+            "Failed to render context menu and clean up custom content"
+          );
+        }
+        throw error;
+      }
+      const cleanupErrors = this.#disposeCustomItems();
+      if (cleanupErrors.length > 0) {
+        const nextErrors = this.#disposeCustomItems(nextCleanups);
+        throwCleanupErrors(
+          [...cleanupErrors, ...nextErrors],
+          "Failed to clean up custom menu content"
+        );
+      }
+      this.#customCleanups = nextCleanups;
       this.element.innerHTML = "";
       for (const node of nodes) this.element.appendChild(node);
     }
-    #createItem(item) {
+    #disposeCustomItems(cleanups = this.#customCleanups) {
+      const errors = [];
+      for (const cleanup of cleanups.splice(0).reverse()) {
+        try {
+          cleanup();
+        } catch (error) {
+          errors.push(error);
+        }
+      }
+      return errors;
+    }
+    #createItem(item, cleanups = this.#customCleanups) {
       const li = document.createElement("li");
+      if (item.type === "custom") {
+        li.className = this.#classes.custom ?? "jscm-custom";
+        li.dataset.jscmCustom = "true";
+        li.setAttribute("role", "presentation");
+        li.addEventListener("click", (event) => event.stopPropagation());
+        li.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            this.close();
+          }
+        });
+        const cleanup = item.render(li, this.#data);
+        if (cleanup !== void 0) {
+          if (typeof cleanup !== "function") {
+            throw new TypeError("Custom menu item render must return a cleanup function or undefined");
+          }
+          cleanups.push(cleanup);
+        }
+        return li;
+      }
+      if (item.type === "heading") {
+        li.className = this.#classes.heading ?? "jscm-heading";
+        li.setAttribute("role", "presentation");
+        li.textContent = item.label;
+        return li;
+      }
       if (item.type === "separator") {
         li.className = this.#classes.separator;
         li.setAttribute("role", "separator");
@@ -435,7 +516,7 @@ var JSContextMenu = (() => {
         );
         this.#paint(sub);
         for (const child of item.subMenu) {
-          sub.appendChild(this.#createItem(child));
+          sub.appendChild(this.#createItem(child, cleanups));
         }
         li.appendChild(label);
         if (badge) li.appendChild(badge);
@@ -535,9 +616,23 @@ var JSContextMenu = (() => {
       );
     }
     #focusFirst(menu) {
-      const first = this.#menuItems(menu)[0];
-      if (first) first.focus();
-      else menu.focus();
+      for (const child of menu.children) {
+        if (!(child instanceof HTMLLIElement)) continue;
+        if (child.dataset.jscmCustom === "true") {
+          const control = child.querySelector(
+            'input:not([disabled]), button:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"]), [contenteditable="true"]'
+          );
+          if (control) {
+            control.focus();
+            return;
+          }
+        }
+        if (child.getAttribute("role")?.startsWith("menuitem") === true && child.getAttribute("aria-disabled") !== "true") {
+          child.focus();
+          return;
+        }
+      }
+      menu.focus();
     }
     #onMenuKeyDown(event, menu) {
       if (event.target !== menu) return;

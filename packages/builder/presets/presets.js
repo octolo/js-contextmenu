@@ -77,7 +77,7 @@ globalThis.JSContextMenuPresets = {
         },
         {
           type: "radio",
-          label: "Date modified",
+          label: "Date modified, from the most recent to the oldest",
           checked: false,
           radioGroup: "sort",
           badge: { text: "New", color: "#ffffff", backgroundColor: "#155eef" }
@@ -101,6 +101,22 @@ globalThis.JSContextMenuPresets = {
   simple: [
     { label: "Primary action", icon: "▶" },
     { label: "Settings", icon: "⚙" }
+  ],
+  sections: [
+    { type: "heading", label: "Editing" },
+    { label: "Copy", icon: "⧉" },
+    { label: "Paste", icon: "📋" },
+    { type: "separator" },
+    { type: "heading", label: "Organization" },
+    {
+      label: "Move to",
+      icon: "↗",
+      subMenu: [
+        { type: "heading", label: "Folders" },
+        { label: "Documents", icon: "📂" },
+        { label: "Archive", icon: "📂" }
+      ]
+    }
   ],
   styled: [
     { label: "Primary action", icon: "▶" },

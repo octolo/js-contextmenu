@@ -244,6 +244,10 @@ describe("context menu event bindings", () => {
         bold: true,
         italic: true,
         underline: true,
+        background: "#fff5eb",
+        borderColor: "#8a3600",
+        badgeBackground: "#8a3600",
+        badgeColor: "white",
         color: "#8a3600",
         hoverBackground: "#ffe3c2",
         hoverColor: "#8a3600"
@@ -256,11 +260,16 @@ describe("context menu event bindings", () => {
     assert.equal(menu.element.style["--jscm-label-weight"], "bold");
     assert.equal(menu.element.style["--jscm-label-style"], "italic");
     assert.equal(menu.element.style["--jscm-label-decoration"], "underline");
+    assert.equal(menu.element.style["--jscm-custom-bg"], "#fff5eb");
+    assert.equal(menu.element.style["--jscm-custom-border"], "#8a3600");
+    assert.equal(menu.element.style["--jscm-custom-badge-bg"], "#8a3600");
+    assert.equal(menu.element.style["--jscm-custom-badge-color"], "white");
     assert.equal(menu.element.style["--jscm-item-color"], "#8a3600");
     assert.equal(menu.element.style["--jscm-item-hover-bg"], "#ffe3c2");
     assert.equal(menu.element.style["--jscm-item-hover-color"], "#8a3600");
     const subMenu = menu.element.children[0].querySelector(":scope > .jscm-sub-menu");
     assert.equal(subMenu.style["--jscm-item-color"], undefined);
+    assert.equal(subMenu.style["--jscm-custom-bg"], undefined);
     assert.equal(subMenu.parentElement.parentElement, menu.element);
     menu.setTheme("line");
     menu.setColorScheme("dark");
@@ -278,6 +287,10 @@ describe("context menu event bindings", () => {
     const count = fakeDocument.body.children.length;
     assert.throws(
       () => createContextMenu({ itemStyle: { hoverBackground: "not-a-color" } }),
+      /Invalid CSS color/
+    );
+    assert.throws(
+      () => createContextMenu({ itemStyle: { background: "not-a-color" } }),
       /Invalid CSS color/
     );
     assert.equal(fakeDocument.body.children.length, count);
@@ -356,6 +369,63 @@ describe("context menu event bindings", () => {
 
     assert.equal(menu.element.children[0].className, "jscm-separator");
     assert.equal(menu.element.children[0].attributes.get("role"), "separator");
+    menu.destroy();
+  });
+
+  it("renders headings as non-interactive rows excluded from keyboard navigation", () => {
+    const menu = createContextMenu({ closeOnMouseLeave: false });
+    menu.open(new FakeMouseEvent("contextmenu", { cancelable: true }), [
+      { type: "heading", label: "File" },
+      { label: "Copy" },
+      { type: "heading", label: "Other actions" },
+      { label: "Delete" }
+    ]);
+
+    const [heading, copy, section, deleteItem] = menu.element.children;
+    assert.equal(heading.getAttribute("role"), "presentation");
+    assert.equal(heading.textContent, "File");
+    assert.equal(heading.tabIndex, undefined);
+    heading.click();
+    assert.equal(menu.isOpen(), true);
+
+    copy.dispatchEvent(new FakeKeyboardEvent("keydown", { key: "ArrowDown" }));
+    assert.equal(fakeDocument.activeElement, deleteItem);
+    assert.equal(section.textContent, "Other actions");
+    menu.destroy();
+  });
+
+  it("mounts custom DOM content and cleans it up when the menu closes", () => {
+    const menu = createContextMenu({ closeOnMouseLeave: false });
+    const data = { source: "test" };
+    let receivedData;
+    let cleanupCalls = 0;
+    menu.open(
+      new FakeMouseEvent("contextmenu", { cancelable: true }),
+      [{
+        type: "custom",
+        render(container, itemData) {
+          receivedData = itemData;
+          const content = document.createElement("div");
+          content.textContent = "Custom content";
+          container.appendChild(content);
+          return () => {
+            cleanupCalls += 1;
+          };
+        }
+      }],
+      data
+    );
+
+    const customItem = menu.element.children[0];
+    assert.equal(customItem.getAttribute("role"), "presentation");
+    assert.equal(customItem.children[0].textContent, "Custom content");
+    assert.equal(receivedData, data);
+    customItem.click();
+    assert.equal(menu.isOpen(), true);
+
+    menu.close();
+    assert.equal(cleanupCalls, 1);
+    assert.equal(menu.element.children.length, 0);
     menu.destroy();
   });
 

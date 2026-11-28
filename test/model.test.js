@@ -28,18 +28,47 @@ describe("builder model", async () => {
     );
     const items = [
       { label: "Parent", badge: { text: 0 }, subMenu: [
-        { label: "Child", badge: { backgroundColor: "green", ariaLabel: "New" } }
+        { label: "Child", badge: { backgroundColor: "green", ariaLabel: "New" } },
+        { type: "heading", label: "More actions" }
       ] },
       { type: "checkbox", label: "Check", checked: true, badge: { text: "New" } },
-      { type: "radio", label: "Radio", checked: false, radioGroup: "group", badge: {} }
+      { type: "radio", label: "Radio", checked: false, radioGroup: "group", badge: {} },
+      { type: "heading", label: "Other" }
     ];
     const editable = cloneItems(items);
     assert.deepEqual(toPublic(editable), items);
+    assert.equal(editable[3].type, "heading");
     editable[0].badge.text = 4;
     assert.equal(items[0].badge.text, 0);
     const exported = toPublic(editable);
     exported[1].badge.text = "Changed";
     assert.equal(editable[1].badge.text, "New");
+  });
+
+  it("generates readable text from palette colors against light and dark backgrounds", async () => {
+    const result = await build({
+      entryPoints: [resolve(root, "packages/builder/src/palette.ts")],
+      bundle: true,
+      format: "esm",
+      platform: "neutral",
+      write: false
+    });
+    const { parseHexColor, contrastingColor, contrastRatio, mixColor } = await import(
+      `data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString("base64")}`
+    );
+    assert.deepEqual(parseHexColor("#abc"), [170, 187, 204]);
+    assert.equal(parseHexColor("red"), undefined);
+    const source = parseHexColor("#2979ff");
+    for (const background of [[255, 255, 255], [42, 40, 36], source]) {
+      const generated = parseHexColor(contrastingColor(source, background));
+      assert.ok(contrastRatio(generated, background) >= 4.5);
+      const border = parseHexColor(contrastingColor(source, background, 3));
+      assert.ok(contrastRatio(border, background) >= 3);
+      const hover = parseHexColor(contrastingColor(source, background, 1.5));
+      assert.ok(contrastRatio(hover, background) >= 1.5);
+    }
+    assert.equal(contrastingColor([0, 0, 0], [255, 255, 255]), "#000000");
+    assert.deepEqual(mixColor([255, 0, 0], [255, 255, 255], 0.12), [255, 224, 224]);
   });
 });
 

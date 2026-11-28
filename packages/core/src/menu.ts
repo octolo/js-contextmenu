@@ -24,8 +24,17 @@ function validateColor(value: string | undefined, name: string): void {
   }
 }
 
+function throwCleanupErrors(errors: unknown[], message: string): void {
+  if (errors.length === 1) throw errors[0];
+  if (errors.length > 1) throw new AggregateError(errors, message);
+}
+
 function applyItemStyle(element: HTMLElement, style: MenuItemStyle): void {
   const colors = [
+    ["--jscm-custom-bg", style.background],
+    ["--jscm-custom-border", style.borderColor],
+    ["--jscm-custom-badge-bg", style.badgeBackground],
+    ["--jscm-custom-badge-color", style.badgeColor],
     ["--jscm-item-color", style.color],
     ["--jscm-item-hover-bg", style.hoverBackground],
     ["--jscm-item-hover-color", style.hoverColor]
@@ -79,6 +88,7 @@ class ContextMenuImpl implements ContextMenu {
     HTMLLIElement,
     Extract<MenuItem, { type: "checkbox" | "radio" }>
   >();
+  #customCleanups: Array<() => void> = [];
   #typeahead = "";
   #typeaheadTimer: ReturnType<typeof setTimeout> | undefined;
   #documentClosers = new Set<{ type: string; handler: EventListener }>();
@@ -100,6 +110,15 @@ class ContextMenuImpl implements ContextMenu {
     this.element.addEventListener("keydown", (event) =>
       this.#onMenuKeyDown(event, this.element)
     );
+    this.element.addEventListener("focusout", (event) => {
+      if (
+        this.isOpen() &&
+        (!(event.relatedTarget instanceof HTMLElement) ||
+          !this.element.contains(event.relatedTarget))
+      ) {
+        this.close();
+      }
+    });
     this.element.hidden = true;
     this.#paint(this.element);
     const mount = options.mount ?? document.body;
@@ -182,6 +201,7 @@ class ContextMenuImpl implements ContextMenu {
     const shouldRestoreFocus =
       activeElement instanceof HTMLElement &&
       this.element.contains(activeElement);
+    const cleanupErrors = this.#disposeCustomItems();
     this.element.classList.remove(this.#classes.active);
     this.element.hidden = true;
     this.element.innerHTML = "";
@@ -191,12 +211,16 @@ class ContextMenuImpl implements ContextMenu {
     this.#typeaheadTimer = undefined;
     if (shouldRestoreFocus) this.#returnFocus?.focus();
     this.#returnFocus = null;
+    throwCleanupErrors(cleanupErrors, "Failed to clean up custom menu content");
   }
 
   destroy(): void {
     this.#clearDocumentClosers();
-    this.close();
-    this.element.remove();
+    try {
+      this.close();
+    } finally {
+      this.element.remove();
+    }
   }
 
   attach(
@@ -318,13 +342,77 @@ class ContextMenuImpl implements ContextMenu {
   }
 
   #render(items: MenuItem[]): void {
-    const nodes = items.map((item) => this.#createItem(item));
+    const nextCleanups: Array<() => void> = [];
+    let nodes: HTMLLIElement[];
+    try {
+      nodes = items.map((item) => this.#createItem(item, nextCleanups));
+    } catch (error) {
+      const cleanupErrors = this.#disposeCustomItems(nextCleanups);
+      if (cleanupErrors.length > 0) {
+        throw new AggregateError(
+          [error, ...cleanupErrors],
+          "Failed to render context menu and clean up custom content"
+        );
+      }
+      throw error;
+    }
+    const cleanupErrors = this.#disposeCustomItems();
+    if (cleanupErrors.length > 0) {
+      const nextErrors = this.#disposeCustomItems(nextCleanups);
+      throwCleanupErrors(
+        [...cleanupErrors, ...nextErrors],
+        "Failed to clean up custom menu content"
+      );
+    }
+    this.#customCleanups = nextCleanups;
     this.element.innerHTML = "";
     for (const node of nodes) this.element.appendChild(node);
   }
 
-  #createItem(item: MenuItem): HTMLLIElement {
+  #disposeCustomItems(cleanups = this.#customCleanups): unknown[] {
+    const errors: unknown[] = [];
+    for (const cleanup of cleanups.splice(0).reverse()) {
+      try {
+        cleanup();
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    return errors;
+  }
+
+  #createItem(
+    item: MenuItem,
+    cleanups: Array<() => void> = this.#customCleanups
+  ): HTMLLIElement {
     const li = document.createElement("li");
+    if (item.type === "custom") {
+      li.className = this.#classes.custom ?? "jscm-custom";
+      li.dataset.jscmCustom = "true";
+      li.setAttribute("role", "presentation");
+      li.addEventListener("click", (event) => event.stopPropagation());
+      li.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          this.close();
+        }
+      });
+      const cleanup = item.render(li, this.#data);
+      if (cleanup !== undefined) {
+        if (typeof cleanup !== "function") {
+          throw new TypeError("Custom menu item render must return a cleanup function or undefined");
+        }
+        cleanups.push(cleanup);
+      }
+      return li;
+    }
+    if (item.type === "heading") {
+      li.className = this.#classes.heading ?? "jscm-heading";
+      li.setAttribute("role", "presentation");
+      li.textContent = item.label;
+      return li;
+    }
     if (item.type === "separator") {
       li.className = this.#classes.separator;
       li.setAttribute("role", "separator");
@@ -405,7 +493,7 @@ class ContextMenuImpl implements ContextMenu {
       );
       this.#paint(sub);
       for (const child of item.subMenu) {
-        sub.appendChild(this.#createItem(child));
+        sub.appendChild(this.#createItem(child, cleanups));
       }
 
       li.appendChild(label);
@@ -530,9 +618,26 @@ class ContextMenuImpl implements ContextMenu {
   }
 
   #focusFirst(menu: HTMLElement): void {
-    const first = this.#menuItems(menu)[0];
-    if (first) first.focus();
-    else menu.focus();
+    for (const child of menu.children) {
+      if (!(child instanceof HTMLLIElement)) continue;
+      if (child.dataset.jscmCustom === "true") {
+        const control = child.querySelector<HTMLElement>(
+          'input:not([disabled]), button:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"]), [contenteditable="true"]'
+        );
+        if (control) {
+          control.focus();
+          return;
+        }
+      }
+      if (
+        child.getAttribute("role")?.startsWith("menuitem") === true &&
+        child.getAttribute("aria-disabled") !== "true"
+      ) {
+        child.focus();
+        return;
+      }
+    }
+    menu.focus();
   }
 
   #onMenuKeyDown(event: KeyboardEvent, menu: HTMLElement): void {

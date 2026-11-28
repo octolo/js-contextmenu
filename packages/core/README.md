@@ -16,8 +16,10 @@ const menu = createContextMenu({
 });
 
 menu.attach(document.querySelector("#zone"), () => [
+  { type: "heading", label: "File" },
   { label: "Copy", icon: "⧉", shortcut: "⌘C", action: () => {} },
   { type: "separator" },
+  { type: "heading", label: "Options" },
   {
     type: "checkbox",
     label: "Show hidden files",
@@ -41,6 +43,34 @@ between actions, including in submenus. The Line theme retains the Default
 theme's appearance with less rounded corners; separators remain independent
 of action row styling.
 
+Use `{ type: "heading", label: "..." }` for a non-clickable title or section
+label, including inside submenus. Headings are not focusable and do not affect
+keyboard navigation.
+
+## Custom content
+
+Use a `custom` item to mount DOM created by your application or another
+library. The renderer receives a container and the menu's `data`; return a
+cleanup function when the mounted content needs to release resources:
+
+```js
+{
+  type: "custom",
+  render(container, data) {
+    const input = document.createElement("input");
+    input.placeholder = "Filter…";
+    input.value = data?.query ?? "";
+    container.appendChild(input);
+    return () => input.remove();
+  }
+}
+```
+
+The renderer runs each time the menu opens. Its cleanup runs when the menu
+closes, is destroyed, or is rendered again. Custom content can include inputs,
+forms, or other DOM elements; the application is responsible for their
+behavior and styling. Use DOM APIs rather than inserting untrusted HTML.
+
 Items with `type: "checkbox"` or `type: "radio"` display their `checked` state.
 Their action receives the new state as its third argument; for radio items,
 `radioGroup` makes choices mutually exclusive within the menu.
@@ -55,10 +85,20 @@ screens, a long press opens the menu (500 ms by default); pass
 `longPressMs: false` to `attach()` to disable it. Long menus scroll within the
 available height.
 
-Long labels are truncated on one line by default. Pass `wrapLabels: true` to
-`createContextMenu` to wrap them instead, including in submenus. Labels use as
-many lines as necessary, including for long unbroken words. Shortcut hints
-remain single-line and may still be truncated.
+Menus and submenus size themselves to their contents, up to the viewport
+dimensions. They scroll vertically when they reach the height limit. Set the
+CSS custom properties `--jscm-width` and `--jscm-max-height` on the menu to
+choose smaller maximum dimensions; they apply to submenus too:
+
+```js
+menu.element.style.setProperty("--jscm-width", "250px");
+menu.element.style.setProperty("--jscm-max-height", "60vh");
+```
+
+Long labels are truncated on one line when the width is limited. Pass
+`wrapLabels: true` to `createContextMenu` to wrap them instead, including in
+submenus. Labels use as many lines as necessary, including for long unbroken
+words. Shortcut hints remain single-line and may still be truncated.
 
 ```js
 const menu = createContextMenu({ wrapLabels: true });
@@ -82,7 +122,7 @@ the default is "Notification" followed by the badge text, if present.
 
 ## Item style
 
-Use `itemStyle` to style all items, including submenus. Unspecified options
+Use `itemStyle` to style menus and items, including submenus. Unspecified options
 keep the current theme's appearance:
 
 ```js
@@ -92,6 +132,10 @@ const menu = createContextMenu({
     bold: true,
     italic: false,
     underline: false,
+    background: "#fff5eb",
+    borderColor: "#8a3600",
+    badgeBackground: "#8a3600",
+    badgeColor: "#ffffff",
     color: "#8a3600",
     hoverBackground: "#ffe3c2",
     hoverColor: "#8a3600"
@@ -100,6 +144,9 @@ const menu = createContextMenu({
 ```
 
 Colors accept CSS color values and invalid values throw a `TypeError`.
+`background` applies to menus and submenus; `borderColor` also colors separators.
+`badgeBackground` and `badgeColor` set badge defaults, overridden by per-item
+badge colors.
 Choose text and background colors with sufficient contrast, including in
 hover and dark mode. `hoverColor` is independent of `color`; if omitted,
 the theme's hover text color is used. Formatting affects labels, not icon fonts.

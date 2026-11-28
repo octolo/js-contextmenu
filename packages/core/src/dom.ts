@@ -9,6 +9,8 @@ export const DEFAULT_CLASS_NAMES: ContextMenuClassNames = {
   disabled: "jscm-is-disabled",
   icon: "jscm-icon",
   label: "jscm-label",
+  heading: "jscm-heading",
+  custom: "jscm-custom",
   subIndicator: "jscm-sub-indicator",
   separator: "jscm-separator"
 };
@@ -21,7 +23,11 @@ export function mergeClassNames(
 }
 
 export function resolveAction(item: MenuItem): MenuAction | undefined {
-  if (item.type === "separator") return undefined;
+  if (
+    item.type === "separator" ||
+    item.type === "heading" ||
+    item.type === "custom"
+  ) return undefined;
   return item.action ?? item.function;
 }
 

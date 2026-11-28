@@ -1,12 +1,15 @@
 import type {
   ColorScheme,
+  ContextMenu,
   MenuActionItem,
   MenuCheckboxItem,
+  MenuItem,
   MenuItemStyle,
   MenuSize,
   MenuTheme,
   PublicMenuActionItem,
   PublicMenuCheckboxItem,
+  PublicMenuHeading,
   PublicMenuItem,
   PublicMenuRadioItem,
   PublicMenuSeparator
@@ -18,6 +21,10 @@ export interface EditableActionItem extends Omit<PublicMenuActionItem, "id" | "s
 }
 
 export interface EditableSeparator extends Omit<PublicMenuSeparator, "id"> {
+  id: string;
+}
+
+export interface EditableHeading extends Omit<PublicMenuHeading, "id"> {
   id: string;
 }
 
@@ -33,11 +40,13 @@ export type EditableItem =
   | EditableActionItem
   | EditableCheckboxItem
   | EditableRadioItem
+  | EditableHeading
   | EditableSeparator;
 export type EditableCommand =
   | EditableActionItem
   | EditableCheckboxItem
-  | EditableRadioItem;
+  | EditableRadioItem
+  | EditableHeading;
 
 export interface ContextMenuBuilderTheme {
   value: string;
@@ -50,6 +59,8 @@ export interface ContextMenuBuilderOptions {
   previewHint?: string;
   showShortcuts?: boolean;
   wrapLabels?: boolean;
+  closeOnMouseLeave?: boolean;
+  transformPreviewItems?: (items: MenuItem[], menu: ContextMenu) => MenuItem[];
   itemStyle?: MenuItemStyle;
   themes?: ContextMenuBuilderTheme[];
   theme?: MenuTheme | string;
@@ -83,6 +94,7 @@ export type {
   MenuTheme,
   PublicMenuActionItem,
   PublicMenuCheckboxItem,
+  PublicMenuHeading,
   PublicMenuRadioItem,
   PublicMenuItem
 };

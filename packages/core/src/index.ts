@@ -17,7 +17,9 @@ export type {
   MenuActionItem,
   MenuBadge,
   MenuCheckboxItem,
+  MenuCustomItem,
   MenuIcon,
+  MenuHeading,
   MenuItem,
   MenuItemStyle,
   MenuRadioItem,
@@ -27,6 +29,7 @@ export type {
   PublicMenuActionItem,
   PublicMenuCheckboxItem,
   PublicMenuItem,
+  PublicMenuHeading,
   PublicMenuRadioItem,
   PublicMenuSeparator
 } from "./types.ts";

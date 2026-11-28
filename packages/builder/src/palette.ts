@@ -1,0 +1,51 @@
+export type RGB = [number, number, number];
+
+export function parseHexColor(value: string): RGB | undefined {
+  if (!/^#([\da-f]{3}|[\da-f]{6})$/i.test(value)) return undefined;
+  const digits = value.slice(1);
+  const hex = digits.length === 3
+    ? [...digits].map((digit) => digit + digit).join("")
+    : digits;
+  return [
+    Number.parseInt(hex.slice(0, 2), 16),
+    Number.parseInt(hex.slice(2, 4), 16),
+    Number.parseInt(hex.slice(4, 6), 16)
+  ];
+}
+
+function luminance(color: RGB): number {
+  const linear = (component: number): number => {
+    const value = component / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * linear(color[0]) + 0.7152 * linear(color[1]) + 0.0722 * linear(color[2]);
+}
+
+export function contrastRatio(first: RGB, second: RGB): number {
+  const a = luminance(first);
+  const b = luminance(second);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+export function mixColor(color: RGB, target: RGB, weight: number): RGB {
+  return [
+    Math.round(color[0] * weight + target[0] * (1 - weight)),
+    Math.round(color[1] * weight + target[1] * (1 - weight)),
+    Math.round(color[2] * weight + target[2] * (1 - weight))
+  ];
+}
+
+export function toHex(color: RGB): string {
+  return `#${color.map((component) => component.toString(16).padStart(2, "0")).join("")}`;
+}
+
+export function contrastingColor(color: RGB, background: RGB, minimum = 4.5): string {
+  const black: RGB = [0, 0, 0];
+  const white: RGB = [255, 255, 255];
+  const target = contrastRatio(black, background) >= contrastRatio(white, background) ? black : white;
+  for (let step = 0; step <= 255; step++) {
+    const adjusted = mixColor(color, target, 1 - step / 255);
+    if (contrastRatio(adjusted, background) >= minimum) return toHex(adjusted);
+  }
+  throw new Error("Unable to generate a contrasting text color");
+}
