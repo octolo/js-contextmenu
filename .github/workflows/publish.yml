@@ -3,11 +3,7 @@ name: Publish to npm
 on:
   push:
     tags:
-      - "core-v*"
-      - "builder-v*"
-      - "react-v*"
-      - "vue-v*"
-      - "web-component-v*"
+      - "v*"
 
 permissions:
   contents: read
@@ -23,32 +19,34 @@ jobs:
           node-version: "24"
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
-      - name: Select package and verify version
-        id: package
+      - name: Verify release versions
         shell: bash
         run: |
-          case "$GITHUB_REF_NAME" in
-            core-v*) package=core ;;
-            builder-v*) package=builder ;;
-            react-v*) package=react ;;
-            vue-v*) package=vue ;;
-            web-component-v*) package=web-component ;;
-            *) echo "Unsupported release tag: $GITHUB_REF_NAME" >&2; exit 1 ;;
-          esac
-          version="${GITHUB_REF_NAME#"$package-v"}"
+          version="${GITHUB_REF_NAME#v}"
           node -e '
-            const [packageName, version] = process.argv.slice(1);
-            const actual = require(`./packages/${packageName}/package.json`).version;
-            if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version) || version !== actual) {
-              console.error(`Tag version ${version} must be a stable version matching ${actual}`);
+            const [version] = process.argv.slice(1);
+            const packages = ["core", "builder", "react", "vue", "web-component"];
+            if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) {
+              console.error(`Release tag must use a stable version: v${version}`);
               process.exit(1);
             }
-          ' "$package" "$version"
-          echo "path=packages/$package" >> "$GITHUB_OUTPUT"
+            for (const packageName of packages) {
+              const manifest = require(`./packages/${packageName}/package.json`);
+              if (manifest.version !== version) {
+                console.error(`${packageName} version ${manifest.version} does not match tag version ${version}`);
+                process.exit(1);
+              }
+              if (packageName !== "core" && manifest.dependencies["@octolo/js-contextmenu"] !== `^${version}`) {
+                console.error(`${packageName} must depend on @octolo/js-contextmenu ^${version}`);
+                process.exit(1);
+              }
+            }
+          ' "$version"
       - run: npm ci
       - run: npm test
       - run: npm run typecheck
-      - name: Publish package
-        run: npm publish --workspace="$PACKAGE_PATH" --access public
-        env:
-          PACKAGE_PATH: ${{ steps.package.outputs.path }}
+      - name: Publish all packages
+        run: |
+          for package in core builder react vue web-component; do
+            npm publish --workspace="packages/$package" --access public
+          done
