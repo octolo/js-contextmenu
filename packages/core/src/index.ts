@@ -19,6 +19,7 @@ export type {
   MenuCheckboxItem,
   MenuCustomItem,
   MenuIcon,
+  MenuInlineAction,
   MenuHeading,
   MenuItem,
   MenuItemStyle,
@@ -29,6 +30,7 @@ export type {
   PublicMenuActionItem,
   PublicMenuCheckboxItem,
   PublicMenuItem,
+  PublicMenuInlineAction,
   PublicMenuHeading,
   PublicMenuRadioItem,
   PublicMenuSeparator

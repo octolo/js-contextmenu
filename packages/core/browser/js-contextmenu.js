@@ -176,10 +176,13 @@ var JSContextMenu = (() => {
     #closeOnMouseLeave;
     #theme;
     #size;
+    #radius;
     #colorScheme;
     #data = void 0;
     #returnFocus = null;
     #statefulItems = /* @__PURE__ */ new WeakMap();
+    #itemTargets = /* @__PURE__ */ new WeakMap();
+    #itemActions = /* @__PURE__ */ new WeakMap();
     #customCleanups = [];
     #typeahead = "";
     #typeaheadTimer;
@@ -194,6 +197,7 @@ var JSContextMenu = (() => {
       this.#size = options.size ?? "normal";
       this.#colorScheme = options.colorScheme ?? "auto";
       this.element = document.createElement("ul");
+      this.setRadius(options.radius);
       if (options.itemStyle) applyItemStyle(this.element, options.itemStyle);
       this.element.className = this.#classes.root;
       this.element.setAttribute("role", "menu");
@@ -208,6 +212,12 @@ var JSContextMenu = (() => {
         }
       });
       this.element.hidden = true;
+      this.element.addEventListener("scroll", (event) => {
+        const target = event.target;
+        if (target instanceof HTMLElement) {
+          target.style.setProperty("--jscm-scroll-top", `${target.scrollTop || 0}px`);
+        }
+      }, true);
       this.#paint(this.element);
       const mount = options.mount ?? document.body;
       mount.appendChild(this.element);
@@ -232,6 +242,16 @@ var JSContextMenu = (() => {
       this.#paint(this.element);
       this.#paintSubs();
     }
+    setRadius(radius) {
+      if (radius !== void 0 && !CSS.supports("border-radius", radius)) {
+        throw new TypeError(`Invalid CSS border radius: ${radius}`);
+      }
+      this.#radius = radius;
+      for (const node of [this.element, ...this.element.querySelectorAll(`.${this.#classes.root}`)]) {
+        if (radius === void 0) node.style.removeProperty("border-radius");
+        else node.style.setProperty("border-radius", radius);
+      }
+    }
     setColorScheme(scheme) {
       this.#colorScheme = scheme;
       this.#paint(this.element);
@@ -241,6 +261,7 @@ var JSContextMenu = (() => {
       node.classList.remove("small", "large");
       if (this.#size === "small" || this.#size === "large") node.classList.add(this.#size);
       node.dataset.jscmTheme = this.#theme;
+      if (this.#radius !== void 0) node.style.setProperty("border-radius", this.#radius);
       if (this.#wrapLabels) node.dataset.jscmWrapLabels = "true";
       if (this.#colorScheme === "auto") delete node.dataset.jscmColorScheme;
       else node.dataset.jscmColorScheme = this.#colorScheme;
@@ -415,6 +436,7 @@ var JSContextMenu = (() => {
       this.#customCleanups = nextCleanups;
       this.element.innerHTML = "";
       for (const node of nodes) this.element.appendChild(node);
+      this.element.style.setProperty("--jscm-scroll-top", `${this.element.scrollTop || 0}px`);
     }
     #disposeCustomItems(cleanups = this.#customCleanups) {
       const errors = [];
@@ -470,6 +492,7 @@ var JSContextMenu = (() => {
         li.classList.add(this.#classes.disabled);
         li.setAttribute("aria-disabled", "true");
       }
+      const prefix = [];
       if (item.type === "checkbox" || item.type === "radio") {
         this.#statefulItems.set(li, item);
         li.setAttribute("aria-checked", String(item.checked));
@@ -478,7 +501,7 @@ var JSContextMenu = (() => {
         checkmark.className = "jscm-checkmark";
         checkmark.setAttribute("aria-hidden", "true");
         checkmark.textContent = item.checked ? item.type === "checkbox" ? "\u2713" : "\u25CF" : "";
-        li.appendChild(checkmark);
+        prefix.push(checkmark);
       }
       const resolved = resolveIcon(item.icon, this.#iconClass || void 0);
       if (resolved) {
@@ -486,11 +509,81 @@ var JSContextMenu = (() => {
         icon.className = [resolved.className, this.#classes.icon].filter(Boolean).join(" ");
         icon.textContent = resolved.text;
         icon.setAttribute("aria-hidden", "true");
-        li.appendChild(icon);
+        prefix.push(icon);
       }
       const label = document.createElement("label");
       label.className = this.#classes.label;
       label.textContent = item.label;
+      const inlineActions = item.inlineActions ?? [];
+      if (inlineActions.length > 0) {
+        li.classList.add("jscm-has-inline-actions");
+        li.setAttribute("role", "group");
+        li.tabIndex = -1;
+        label.setAttribute("role", role);
+        label.tabIndex = -1;
+        if (item.disabled) label.setAttribute("aria-disabled", "true");
+        if (item.type === "checkbox" || item.type === "radio") {
+          label.setAttribute("aria-checked", String(item.checked));
+        }
+        this.#itemTargets.set(li, label);
+      }
+      const createInlineAction = (inlineAction) => {
+        const icon = resolveIcon(inlineAction.icon, this.#iconClass || void 0);
+        if (!inlineAction.name.trim() || !inlineAction.label.trim() || !icon) {
+          throw new TypeError("Inline actions require a name, label and icon");
+        }
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "jscm-inline-action";
+        button.setAttribute("role", "menuitem");
+        button.setAttribute("aria-label", inlineAction.label);
+        button.title = inlineAction.label;
+        button.tabIndex = -1;
+        button.disabled = Boolean(item.disabled || inlineAction.disabled);
+        const iconElement = document.createElement("span");
+        iconElement.className = [icon.className, this.#classes.icon].filter(Boolean).join(" ");
+        iconElement.textContent = icon.text;
+        iconElement.setAttribute("aria-hidden", "true");
+        button.appendChild(iconElement);
+        button.addEventListener("click", (event) => {
+          event.stopPropagation();
+          if (button.disabled) return;
+          const data = this.#data;
+          this.element.dispatchEvent(new CustomEvent("contextmenu:action", {
+            bubbles: true,
+            detail: { name: inlineAction.name, item, data }
+          }));
+          inlineAction.action?.(data);
+          if (inlineAction.closeOnActivate) this.close();
+        });
+        button.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.stopPropagation();
+            return;
+          }
+          if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+            event.preventDefault();
+            event.stopPropagation();
+            const enabled = (this.#itemActions.get(li) ?? []).filter((candidate) => !candidate.disabled);
+            const index = enabled.indexOf(button);
+            const next = enabled[index + (event.key === "ArrowRight" ? 1 : -1)];
+            (next ?? label).focus();
+            return;
+          }
+          if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Home" || event.key === "End" || event.key === "Escape" || event.key === "Tab") {
+            this.#onItemKeyDown(event, li, true);
+          }
+        });
+        return button;
+      };
+      const buttons = inlineActions.map(createInlineAction);
+      const leftButtons = buttons.filter((_button, index) => inlineActions[index]?.position === "left");
+      const rightButtons = buttons.filter((_button, index) => inlineActions[index]?.position !== "left");
+      this.#itemActions.set(li, [...leftButtons, ...rightButtons]);
+      if (leftButtons.length) li.classList.add("jscm-has-left-actions");
+      if (rightButtons.length) li.classList.add("jscm-has-right-actions");
+      for (const button of leftButtons) li.appendChild(button);
+      for (const element of prefix) li.appendChild(element);
       const badge = item.badge ? createBadge(item.badge) : null;
       const shortcut = this.#showShortcuts && item.shortcut ? document.createElement("span") : null;
       if (shortcut) {
@@ -502,6 +595,10 @@ var JSContextMenu = (() => {
         li.classList.add(this.#classes.hasSub);
         li.setAttribute("aria-haspopup", "menu");
         li.setAttribute("aria-expanded", "false");
+        if (inlineActions.length > 0) {
+          label.setAttribute("aria-haspopup", "menu");
+          label.setAttribute("aria-expanded", "false");
+        }
         const indicator = document.createElement("span");
         indicator.className = `${this.#classes.icon} ${this.#classes.subIndicator}`;
         indicator.textContent = "\u25B8";
@@ -522,6 +619,7 @@ var JSContextMenu = (() => {
         if (badge) li.appendChild(badge);
         if (shortcut) li.appendChild(shortcut);
         li.appendChild(indicator);
+        for (const button of rightButtons) li.appendChild(button);
         li.appendChild(sub);
         li.addEventListener("pointerenter", (event) => {
           if (event.pointerType === "mouse" || event.pointerType === "pen") {
@@ -589,12 +687,14 @@ var JSContextMenu = (() => {
       li.appendChild(label);
       if (badge) li.appendChild(badge);
       if (shortcut) li.appendChild(shortcut);
+      for (const button of rightButtons) li.appendChild(button);
       li.addEventListener("keydown", (event) => this.#onItemKeyDown(event, li));
       return li;
     }
     #updateChecked(itemElement, item, checked) {
       item.checked = checked;
       itemElement.setAttribute("aria-checked", String(checked));
+      this.#itemTargets.get(itemElement)?.setAttribute("aria-checked", String(checked));
       const mark = itemElement.querySelector(".jscm-checkmark");
       if (mark) mark.textContent = checked ? item.type === "checkbox" ? "\u2713" : "\u25CF" : "";
       if (item.type !== "radio" || !item.radioGroup) return;
@@ -605,6 +705,7 @@ var JSContextMenu = (() => {
           const siblingItem = this.#statefulItems.get(sibling);
           if (siblingItem) siblingItem.checked = false;
           sibling.setAttribute("aria-checked", "false");
+          this.#itemTargets.get(sibling)?.setAttribute("aria-checked", "false");
           const siblingMark = sibling.querySelector(".jscm-checkmark");
           if (siblingMark) siblingMark.textContent = "";
         }
@@ -612,7 +713,7 @@ var JSContextMenu = (() => {
     }
     #menuItems(menu) {
       return Array.from(menu.children).filter(
-        (child) => child instanceof HTMLLIElement && child.getAttribute("role")?.startsWith("menuitem") === true && child.getAttribute("aria-disabled") !== "true"
+        (child) => child instanceof HTMLLIElement && (child.getAttribute("role")?.startsWith("menuitem") === true || this.#itemTargets.has(child)) && child.getAttribute("aria-disabled") !== "true"
       );
     }
     #focusFirst(menu) {
@@ -627,8 +728,8 @@ var JSContextMenu = (() => {
             return;
           }
         }
-        if (child.getAttribute("role")?.startsWith("menuitem") === true && child.getAttribute("aria-disabled") !== "true") {
-          child.focus();
+        if ((child.getAttribute("role")?.startsWith("menuitem") === true || this.#itemTargets.has(child)) && child.getAttribute("aria-disabled") !== "true") {
+          this.#focusItem(child);
           return;
         }
       }
@@ -644,11 +745,15 @@ var JSContextMenu = (() => {
       } else if (event.key === "ArrowLeft" && menu !== this.element && menu.parentElement instanceof HTMLLIElement) {
         event.preventDefault();
         this.#closeSub(menu.parentElement);
-        menu.parentElement.focus();
+        this.#focusItem(menu.parentElement);
       }
     }
-    #onItemKeyDown(event, item) {
-      if (event.target !== item) return;
+    #focusItem(item) {
+      (this.#itemTargets.get(item) ?? item).focus();
+    }
+    #onItemKeyDown(event, item, fromAction = false) {
+      if (!fromAction && event.target !== (this.#itemTargets.get(item) ?? item)) return;
+      if (fromAction) event.stopPropagation();
       const menu = item.parentElement;
       if (!menu) return;
       const items = this.#menuItems(menu);
@@ -667,7 +772,7 @@ var JSContextMenu = (() => {
           const candidate = items[(index + offset) % items.length];
           const label = candidate?.querySelector(`.${this.#classes.label}`)?.textContent?.trim().toLocaleLowerCase();
           if (label?.startsWith(this.#typeahead)) {
-            candidate?.focus();
+            if (candidate) this.#focusItem(candidate);
             break;
           }
         }
@@ -687,6 +792,12 @@ var JSContextMenu = (() => {
           nextIndex = items.length - 1;
           break;
         case "ArrowRight": {
+          const action = this.#itemActions.get(item)?.find((button) => !button.disabled);
+          if (action) {
+            event.preventDefault();
+            action.focus();
+            return;
+          }
           const subMenu = item.querySelector(
             `:scope > .${this.#classes.sub}`
           );
@@ -702,7 +813,7 @@ var JSContextMenu = (() => {
             event.preventDefault();
             const owner = menu.parentElement;
             this.#closeSub(owner);
-            owner.focus();
+            this.#focusItem(owner);
           }
           return;
         }
@@ -732,11 +843,14 @@ var JSContextMenu = (() => {
           return;
       }
       event.preventDefault();
-      if (items.length > 0 && nextIndex !== void 0) items[nextIndex]?.focus();
+      const next = nextIndex === void 0 ? void 0 : items[nextIndex];
+      if (next) this.#focusItem(next);
     }
     #closeSub(menuItem) {
       menuItem.classList.remove(this.#classes.active);
       menuItem.setAttribute("aria-expanded", "false");
+      const target = this.#itemTargets.get(menuItem);
+      if (target?.getAttribute("aria-haspopup") === "menu") target.setAttribute("aria-expanded", "false");
     }
     #openSub(menuItem, subMenu) {
       const siblings = menuItem.parentElement?.children;
@@ -749,6 +863,7 @@ var JSContextMenu = (() => {
       }
       menuItem.classList.add(this.#classes.active);
       menuItem.setAttribute("aria-expanded", "true");
+      this.#itemTargets.get(menuItem)?.setAttribute("aria-expanded", "true");
       positionSubMenu(subMenu);
     }
   };

@@ -1,5 +1,5 @@
 {
-  "name": "js-contextmenu-builder",
+  "name": "@octolo/js-contextmenu-builder",
   "version": "0.2.0",
   "description": "Visual config builder for js-contextmenu.",
   "repository": {
@@ -27,5 +27,8 @@
     "@octolo/js-contextmenu": "^0.2.0"
   },
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "sideEffects": false
 }

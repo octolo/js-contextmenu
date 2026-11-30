@@ -19,7 +19,7 @@
     "./base.css": "./src/base.css",
     "./style.css": "./src/style.css",
     "./themes/default.css": "./src/themes/default.css",
-    "./themes/line.css": "./src/themes/line.css"
+    "./themes/glass.css": "./src/themes/glass.css"
   },
   "files": [
     "dist",

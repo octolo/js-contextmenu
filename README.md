@@ -5,7 +5,7 @@ Context menu monorepo, extracted and modernized from Octolo's
 
 ```text
 packages/core            @octolo/js-contextmenu
-packages/builder         js-contextmenu-builder
+packages/builder         @octolo/js-contextmenu-builder
 packages/web-component   @octolo/js-contextmenu-web-component
 packages/react           @octolo/js-contextmenu-react
 packages/vue             @octolo/js-contextmenu-vue
@@ -23,12 +23,14 @@ CSS is never injected. Import the base styles and a theme:
 ```js
 import "@octolo/js-contextmenu/base.css";
 import "@octolo/js-contextmenu/themes/default.css";
+// or "@octolo/js-contextmenu/themes/glass.css"
 ```
 
-Choose sizes `small` / `normal` / `large` and color schemes `auto` / `light` /
-`dark` via `createContextMenu({ size, colorScheme })` or the builder.
-To change themes at runtime, load both `default.css` and `line.css`, then call
-`menu.setTheme("default")` or `menu.setTheme("line")`.
+Choose sizes `small` / `normal` / `large`, color schemes `auto` / `light` /
+`dark`, and an optional CSS corner radius via
+`createContextMenu({ size, colorScheme, radius: "0.125rem" })` or the builder.
+Rows can also contain independent icon actions before or after their labels;
+see the [core documentation](packages/core/README.md#inline-actions).
 
 ## Commands
 
@@ -79,14 +81,14 @@ The tag prefixes are `core-v`, `builder-v`, `react-v`, `vue-v`, and
 `web-component-v`. The version must match the corresponding package's
 `package.json`; already published versions cannot be published again. When a
 wrapper or builder needs a new core version, update its dependency and publish
-the core first. The builder's current npm name is `js-contextmenu-builder`.
+the core first.
 
 ## Integrations
 
 | Package | Role |
 | --- | --- |
 | [`@octolo/js-contextmenu`](packages/core/README.md) | Vanilla menu |
-| [`js-contextmenu-builder`](packages/builder) | Visual builder |
+| [`@octolo/js-contextmenu-builder`](packages/builder) | Visual builder |
 | [`@octolo/js-contextmenu-web-component`](packages/web-component) | `<js-contextmenu>` |
 | [`@octolo/js-contextmenu-react`](packages/react) | React hook and component |
 | [`@octolo/js-contextmenu-vue`](packages/vue) | Composable, Octolo mixin and Vue component |

@@ -390,7 +390,11 @@ body {
   padding: 1.5rem;
   border: 1px dashed var(--jscmb-border);
   border-radius: 0.5rem;
-  background: var(--jscmb-surface);
+  background-color: var(--jscmb-surface);
+  background-image:
+    radial-gradient(circle at 16% 22%, rgb(255 122 89 / 50%), transparent 42%),
+    radial-gradient(circle at 84% 78%, rgb(41 121 255 / 42%), transparent 44%),
+    linear-gradient(135deg, rgb(122 92 255 / 28%), transparent 58%);
   text-align: center;
   user-select: none;
 }
@@ -498,6 +502,36 @@ body {
 
 .jscmb-badge-fields:disabled {
   opacity: 0.6;
+}
+
+.jscmb-dialog-body [data-inline-field]:not([hidden]),
+.jscmb-dialog-body [data-inline-action],
+.jscmb-dialog-body [data-inline-actions] {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.jscmb-dialog-body [data-inline-action] {
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--jscmb-border);
+}
+
+.jscmb-dialog-body [data-inline-action] label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.jscmb-dialog-body [data-inline-field] button {
+  justify-self: start;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--jscmb-border);
+  border-radius: 0.35rem;
+  background: var(--jscmb-surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
 .jscmb-dialog menu {

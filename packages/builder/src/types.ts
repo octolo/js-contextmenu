@@ -65,23 +65,30 @@ export interface ContextMenuBuilderOptions {
   themes?: ContextMenuBuilderTheme[];
   theme?: MenuTheme | string;
   size?: MenuSize;
+  radius?: string;
   colorScheme?: ColorScheme;
   onThemeChange?: (theme: string) => void;
   onColorSchemeChange?: (scheme: ColorScheme) => void;
   onSizeChange?: (size: MenuSize) => void;
+  onRadiusChange?: (radius: string | undefined) => void;
   onItemStyleChange?: (style: MenuItemStyle) => void;
   onWrapLabelsChange?: (wrap: boolean) => void;
+  onCloseOnMouseLeaveChange?: (close: boolean) => void;
 }
 
 export interface ContextMenuBuilder {
   getItems(): PublicMenuItem[];
   getItemStyle(): MenuItemStyle;
+  getRadius(): string | undefined;
   getWrapLabels(): boolean;
+  getCloseOnMouseLeave(): boolean;
   setItems(items: PublicMenuItem[]): void;
   setTheme(theme: MenuTheme | string): void;
   setSize(size: MenuSize): void;
+  setRadius(radius?: string): void;
   setColorScheme(scheme: ColorScheme): void;
   setWrapLabels(wrap: boolean): void;
+  setCloseOnMouseLeave(close: boolean): void;
   destroy(): void;
 }
 

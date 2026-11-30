@@ -5,6 +5,51 @@ function longMenuItems() {
   }));
 }
 
+function deepTree() {
+  const leaves = [
+    { type: "heading", label: "At the edge" },
+    { label: "Opens to the left when the right side is full" },
+    { label: "Moves up when the bottom is full" },
+    { label: "Stays inside the viewport" },
+    ...Array.from({ length: 8 }, (_, index) => ({ label: `Leaf ${index + 1}` }))
+  ];
+  return {
+    label: "Level 1",
+    icon: "▸",
+    subMenu: [
+      {
+        label: "Level 2",
+        icon: "▸",
+        subMenu: [
+          {
+            label: "Level 3",
+            icon: "▸",
+            subMenu: [
+              {
+                label: "Level 4",
+                icon: "▸",
+                subMenu: [
+                  { label: "Level 5", icon: "▸", subMenu: leaves },
+                  { type: "separator" },
+                  { label: "Sibling of the deepest menu", icon: "•" }
+                ]
+              }
+            ]
+          },
+          { label: "Sibling of level 3", icon: "•" }
+        ]
+      },
+      {
+        label: "Tall branch",
+        icon: "↕",
+        subMenu: Array.from({ length: 16 }, (_, index) => ({
+          label: `Row ${String(index + 1).padStart(2, "0")}`
+        }))
+      }
+    ]
+  };
+}
+
 globalThis.JSContextMenuPresets = {
   file: [
     { label: "Open", icon: "📂" },
@@ -37,6 +82,7 @@ globalThis.JSContextMenuPresets = {
     { label: "Inspect", icon: "⌘", disabled: true }
   ],
   complete: [
+    { type: "heading", label: "Clipboard" },
     { label: "Copy", icon: "⧉", shortcut: "Ctrl+C", badge: { text: 3 } },
     {
       label: "Paste",
@@ -45,6 +91,25 @@ globalThis.JSContextMenuPresets = {
       badge: { backgroundColor: "#00815a", ariaLabel: "New clipboard content" }
     },
     { type: "separator" },
+    { type: "heading", label: "Document" },
+    {
+      label: "Report",
+      icon: "▣",
+      inlineActions: [
+        { name: "pin", label: "Pin document", icon: "★", position: "left" },
+        { name: "edit", label: "Edit document", icon: "✎" },
+        { name: "archive", label: "Archive document", icon: "▣", disabled: true },
+        { name: "delete", label: "Delete document", icon: "×", closeOnActivate: true }
+      ]
+    },
+    { label: "Import a file", icon: "⬆", input: true },
+    {
+      label: "Review this longer menu label with a notification and a shortcut",
+      badge: { text: 2 },
+      shortcut: "Ctrl+Shift+R"
+    },
+    { type: "separator" },
+    { type: "heading", label: "View" },
     {
       type: "checkbox",
       label: "Show hidden files",
@@ -65,10 +130,15 @@ globalThis.JSContextMenuPresets = {
       radioGroup: "view"
     },
     { type: "separator" },
+    { type: "heading", label: "Placement" },
+    deepTree(),
+    { type: "separator" },
+    { type: "heading", label: "Organize" },
     {
       label: "Sort by",
       icon: "↕",
       subMenu: [
+        { type: "heading", label: "Order" },
         {
           type: "radio",
           label: "Name",
@@ -81,7 +151,10 @@ globalThis.JSContextMenuPresets = {
           checked: false,
           radioGroup: "sort",
           badge: { text: "New", color: "#ffffff", backgroundColor: "#155eef" }
-        }
+        },
+        { type: "separator" },
+        { type: "heading", label: "Folder" },
+        { label: "Documents", icon: "📂" }
       ]
     },
     {
@@ -89,18 +162,113 @@ globalThis.JSContextMenuPresets = {
       icon: "⋯",
       subMenu: longMenuItems()
     },
-    { label: "Import a file", icon: "⬆", input: true },
-    {
-      label: "Review this longer menu label with a notification and a shortcut",
-      badge: { text: 2 },
-      shortcut: "Ctrl+Shift+R"
-    },
+    { type: "separator" },
     { label: "Delete", icon: "×", disabled: true }
   ],
   long: longMenuItems(),
   simple: [
     { label: "Primary action", icon: "▶" },
     { label: "Settings", icon: "⚙" }
+  ],
+  submenu: [
+    {
+      label: "Share",
+      icon: "↗",
+      subMenu: [
+        { label: "Link", icon: "🔗" },
+        { label: "E-mail", icon: "✉" }
+      ]
+    },
+    { label: "Open", icon: "📂" }
+  ],
+  nested: [deepTree()],
+  headings: [
+    { type: "heading", label: "File" },
+    { label: "New", icon: "＋" },
+    { label: "Open", icon: "📂" },
+    { type: "heading", label: "Edit" },
+    { label: "Undo", icon: "↶" },
+    {
+      label: "More",
+      icon: "⋯",
+      subMenu: [
+        { type: "heading", label: "Case" },
+        { label: "Uppercase" },
+        { label: "Lowercase" }
+      ]
+    }
+  ],
+  separators: [
+    { label: "Cut", icon: "✂" },
+    { label: "Copy", icon: "⧉" },
+    { type: "separator" },
+    { label: "Paste", icon: "📋" },
+    { type: "separator" },
+    {
+      label: "Paste special",
+      icon: "📋",
+      subMenu: [
+        { label: "With formatting" },
+        { type: "separator" },
+        { label: "As plain text" }
+      ]
+    }
+  ],
+  checkbox: [
+    { type: "heading", label: "Options" },
+    { type: "checkbox", label: "Show hidden files", icon: "◉", checked: true },
+    { type: "checkbox", label: "Show extensions", icon: "◉", checked: false },
+    { type: "checkbox", label: "Locked", icon: "◉", checked: true, disabled: true }
+  ],
+  radio: [
+    { type: "heading", label: "View" },
+    { type: "radio", label: "List", checked: true, radioGroup: "view" },
+    { type: "radio", label: "Grid", checked: false, radioGroup: "view" },
+    { type: "separator" },
+    { type: "heading", label: "Sort" },
+    { type: "radio", label: "Name", checked: true, radioGroup: "sort" },
+    { type: "radio", label: "Date", checked: false, radioGroup: "sort" },
+    { type: "radio", label: "Unavailable", checked: false, radioGroup: "sort", disabled: true }
+  ],
+  badges: [
+    { label: "Messages", icon: "✉", badge: { text: 3 } },
+    { label: "Updates", icon: "↻", badge: { backgroundColor: "#00815a", ariaLabel: "New updates" } },
+    { label: "Inbox", icon: "⬇", badge: { text: "New", color: "#ffffff", backgroundColor: "#155eef" } },
+    { label: "Empty count", icon: "○", badge: { text: 0 } }
+  ],
+  shortcuts: [
+    { label: "Copy", icon: "⧉", shortcut: "Ctrl+C" },
+    { label: "Paste", icon: "📋", shortcut: "Ctrl+V" },
+    { label: "Select all", icon: "▣", shortcut: "Ctrl+A" }
+  ],
+  disabled: [
+    { label: "Available", icon: "▶" },
+    { label: "Unavailable", icon: "⊘", disabled: true },
+    { type: "checkbox", label: "Locked option", checked: true, disabled: true },
+    { type: "radio", label: "Active choice", checked: true, radioGroup: "mode" },
+    { type: "radio", label: "Disabled choice", checked: false, radioGroup: "mode", disabled: true }
+  ],
+  "inline-actions": [
+    {
+      label: "Document",
+      icon: "▣",
+      inlineActions: [
+        { name: "pin", label: "Pin document", icon: "★", position: "left" },
+        { name: "edit", label: "Edit document", icon: "✎" },
+        { name: "delete", label: "Delete document", icon: "×", closeOnActivate: true }
+      ]
+    },
+    {
+      label: "More documents",
+      icon: "⋯",
+      subMenu: [{
+        label: "Archive",
+        inlineActions: [
+          { name: "restore", label: "Restore document", icon: "↶" },
+          { name: "remove", label: "Remove document", icon: "×", disabled: true }
+        ]
+      }]
+    }
   ],
   sections: [
     { type: "heading", label: "Editing" },

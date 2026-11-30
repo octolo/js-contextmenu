@@ -6,7 +6,8 @@ import type {
   MenuItem,
   MenuItemStyle,
   MenuSize,
-  MenuTheme
+  MenuTheme,
+  PublicMenuInlineAction
 } from "@octolo/js-contextmenu";
 import {
   cloneItems,
@@ -45,7 +46,7 @@ export type {
 
 const DEFAULT_THEMES: ContextMenuBuilderTheme[] = [
   { value: "default", label: "Default" },
-  { value: "line", label: "Line" }
+  { value: "glass", label: "Glass" }
 ];
 
 function query(root: ParentNode, selector: string): HTMLElement {
@@ -176,14 +177,16 @@ function shell(
       <div class="jscmb-theme-controls">
         <label>Theme<select name="theme" data-theme>${themeOptions(themes, appearance.theme)}</select></label>
         <label>Size<select name="size" data-size>${sizeOptions(appearance.size)}</select></label>
+        <label>Radius<input type="text" name="radius" data-radius value="${escapeText(options.radius ?? "")}" placeholder="Size default" aria-label="Menu border radius"></label>
       </div>
       <div class="jscmb-style-flags jscmb-wrap-control">
         <label><input type="checkbox" name="wrapLabels" data-wrap-labels${options.wrapLabels ? " checked" : ""}> Wrap long labels</label>
+        <label><input type="checkbox" name="closeOnMouseLeave" data-close-on-mouse-leave${options.closeOnMouseLeave !== false ? " checked" : ""}> Close when pointer leaves menu</label>
       </div>
       ${itemStyleControls(options.itemStyle ?? {})}
     </div>
     <div class="jscmb-preview-bar jscmb-notes">
-      <p>The left panel edits the structure. The preview applies the theme (Default / Line), color scheme and size. The JSON configuration is at the bottom of the page.</p>
+      <p>The left panel edits the structure. The preview applies the theme, color scheme, size and radius. The JSON configuration is at the bottom of the page.</p>
     </div>
     <div class="jscmb-structure" data-tree></div>
     <div class="jscmb-preview-column">
@@ -234,6 +237,11 @@ function shell(
           <label data-checked-field><input name="checked" type="checkbox"> Checked / selected</label>
         </div>
         <label data-radio-group-field data-item-field>Radio group<input name="radioGroup" type="text" value="default"></label>
+        <fieldset data-item-field data-inline-field>
+          <legend>Inline icon actions</legend>
+          <div data-inline-actions></div>
+          <button type="button" data-add-inline-action>Add icon action</button>
+        </fieldset>
       </div>
       <menu>
         <button type="button" class="jscmb-danger" data-delete hidden>Delete</button>
@@ -257,7 +265,13 @@ function runtimeItems(
       ...(item.icon ? { icon: item.icon } : {}),
       ...(item.disabled ? { disabled: true } : {}),
       ...(item.shortcut ? { shortcut: item.shortcut } : {}),
-      ...(item.badge ? { badge: { ...item.badge } } : {})
+      ...(item.badge ? { badge: { ...item.badge } } : {}),
+      ...(item.inlineActions ? {
+        inlineActions: item.inlineActions.map((inlineAction) => ({
+          ...inlineAction,
+          action: () => onAction(`${item.label} → ${inlineAction.label}`)
+        }))
+      } : {})
     };
     if (item.type === "checkbox") {
       return {
@@ -315,8 +329,10 @@ export function createContextMenuBuilder(
   let menu: ContextMenu | null = null;
   let theme = normalizeTheme(options.theme);
   let size = normalizeSize(options.size);
+  let radius = options.radius;
   let colorScheme = normalizeScheme(options.colorScheme);
   let wrapLabels = options.wrapLabels ?? false;
+  let closeOnMouseLeave = options.closeOnMouseLeave !== false;
   let itemStyle = { ...options.itemStyle };
   let hasPalette = false;
   const title = options.structureTitle || "Menu";
@@ -332,11 +348,14 @@ export function createContextMenuBuilder(
   const log = query(container, "[data-log]");
   const themeSelectEl = query(container, "[data-theme]");
   const sizeSelectEl = query(container, "[data-size]");
+  const radiusEl = query(container, "[data-radius]");
   const wrapLabelsEl = query(container, "[data-wrap-labels]");
+  const closeOnMouseLeaveEl = query(container, "[data-close-on-mouse-leave]");
   const dialogEl = query(container, "[data-dialog]");
   const formEl = query(container, "[data-editor]");
   const deleteBtn = query(container, "[data-delete]");
   const editorTitle = query(container, "[data-editor-title]");
+  const inlineActionsHost = query(container, "[data-inline-actions]");
   if (!(dialogEl instanceof HTMLDialogElement) || !(formEl instanceof HTMLFormElement)) {
     throw new TypeError("Missing builder dialog");
   }
@@ -346,11 +365,17 @@ export function createContextMenuBuilder(
   if (!(wrapLabelsEl instanceof HTMLInputElement)) {
     throw new TypeError("Missing label wrapping control");
   }
+  if (!(closeOnMouseLeaveEl instanceof HTMLInputElement)) {
+    throw new TypeError("Missing pointer leave control");
+  }
+  if (!(radiusEl instanceof HTMLInputElement)) throw new TypeError("Missing radius control");
   const dialog = dialogEl;
   const form = formEl;
   const themeSelect = themeSelectEl;
   const sizeSelect = sizeSelectEl;
+  const radiusInput = radiusEl;
   const wrapLabelsInput = wrapLabelsEl;
+  const closeOnMouseLeaveInput = closeOnMouseLeaveEl;
   const darkPreference = window.matchMedia("(prefers-color-scheme: dark)");
 
   function renderedBackground(background: string, overlay?: string): RGB {
@@ -442,21 +467,20 @@ export function createContextMenuBuilder(
   }
 
   function emitOptions(): void {
-    optionsJson.textContent = JSON.stringify({ itemStyle, wrapLabels }, null, 2);
+    optionsJson.textContent = JSON.stringify({ itemStyle, wrapLabels, closeOnMouseLeave, ...(radius !== undefined ? { radius } : {}) }, null, 2);
   }
 
   function bindPreview(): void {
     menu?.destroy();
     const previewMenu = createContextMenu({
       mount: document.body,
-      theme: theme === "line" ? "line" : "default",
+      theme: theme as MenuTheme,
       size,
+      ...(radius !== undefined ? { radius } : {}),
       colorScheme,
       itemStyle,
       wrapLabels,
-      ...(options.closeOnMouseLeave !== undefined
-        ? { closeOnMouseLeave: options.closeOnMouseLeave }
-        : {}),
+      closeOnMouseLeave,
       ...(options.showShortcuts !== undefined
         ? { showShortcuts: options.showShortcuts }
         : {})
@@ -498,6 +522,21 @@ export function createContextMenuBuilder(
     emitAppearance();
   }
 
+  function setRadius(next?: string): void {
+    if (next !== undefined && !CSS.supports("border-radius", next)) {
+      throw new TypeError(`Invalid CSS border radius: ${next}`);
+    }
+    menu?.setRadius(next);
+    radius = next;
+    radiusInput.value = next ?? "";
+    radiusInput.setCustomValidity("");
+    emitOptions();
+    options.onRadiusChange?.(radius);
+    container.dispatchEvent(
+      new CustomEvent("contextmenubuilder:radiuschange", { detail: radius ?? null })
+    );
+  }
+
   function setColorScheme(next: ColorScheme): void {
     colorScheme = normalizeScheme(next);
     applyDocumentScheme();
@@ -519,6 +558,17 @@ export function createContextMenuBuilder(
     options.onWrapLabelsChange?.(next);
     container.dispatchEvent(
       new CustomEvent("contextmenubuilder:wraplabelschange", { detail: next })
+    );
+  }
+
+  function setCloseOnMouseLeave(next: boolean): void {
+    closeOnMouseLeave = next;
+    closeOnMouseLeaveInput.checked = next;
+    emitOptions();
+    bindPreview();
+    options.onCloseOnMouseLeaveChange?.(next);
+    container.dispatchEvent(
+      new CustomEvent("contextmenubuilder:closeonmouseleavechange", { detail: next })
     );
   }
 
@@ -657,11 +707,74 @@ export function createContextMenuBuilder(
       (item?.type === "checkbox" || item?.type === "radio") &&
       item.checked;
     radioGroupInput.value = item?.type === "radio" ? item.radioGroup : "default";
+    inlineActionsHost.innerHTML = "";
+    for (const action of actionItem?.inlineActions ?? []) addInlineAction(action);
     syncEditorTypeFields(typeInput.value);
     deleteBtn.hidden = !item;
     dialog.showModal();
     labelInput.focus();
     labelInput.select();
+  }
+
+  function addInlineAction(action?: PublicMenuInlineAction): void {
+    const row = document.createElement("fieldset");
+    row.dataset.inlineAction = "true";
+    const icon = readIconFields(action?.icon);
+    row.innerHTML = `<legend>Icon action</legend>
+      <label>Name<input data-inline-name type="text" value="${escapeText(action?.name ?? "")}"></label>
+      <label>Accessible label<input data-inline-label type="text" value="${escapeText(action?.label ?? "")}"></label>
+      <label>Symbol<input data-inline-icon-text type="text" value="${escapeText(icon.text)}"></label>
+      <label>CSS class<input data-inline-icon-class type="text" value="${escapeText(icon.className)}"></label>
+      <label>Position<select data-inline-position>
+        <option value="left"${action?.position === "left" ? " selected" : ""}>Before text</option>
+        <option value="right"${action?.position !== "left" ? " selected" : ""}>After text</option>
+      </select></label>
+      <label><input data-inline-disabled type="checkbox"${action?.disabled ? " checked" : ""}> Disabled</label>
+      <label><input data-inline-close type="checkbox"${action?.closeOnActivate ? " checked" : ""}> Close menu on activation</label>
+      <button type="button" data-remove-inline-action>Remove icon action</button>`;
+    inlineActionsHost.appendChild(row);
+  }
+
+  function readInlineActions(): PublicMenuInlineAction[] | undefined {
+    const actions: PublicMenuInlineAction[] = [];
+    for (const row of inlineActionsHost.querySelectorAll<HTMLElement>("[data-inline-action]")) {
+      const name = query(row, "[data-inline-name]");
+      const label = query(row, "[data-inline-label]");
+      const iconText = query(row, "[data-inline-icon-text]");
+      const iconClass = query(row, "[data-inline-icon-class]");
+      const position = query(row, "[data-inline-position]");
+      const disabled = query(row, "[data-inline-disabled]");
+      const close = query(row, "[data-inline-close]");
+      if (!(name instanceof HTMLInputElement && label instanceof HTMLInputElement &&
+          iconText instanceof HTMLInputElement && iconClass instanceof HTMLInputElement &&
+          position instanceof HTMLSelectElement && disabled instanceof HTMLInputElement &&
+          close instanceof HTMLInputElement)) throw new TypeError("Missing inline action controls");
+      const icon = writeIcon(iconText.value, iconClass.value);
+      for (const [input, valid] of [
+        [name, Boolean(name.value.trim())],
+        [label, Boolean(label.value.trim())]
+      ] as const) {
+        input.setCustomValidity(valid ? "" : "This field is required.");
+        if (!valid) {
+          input.reportValidity();
+          return undefined;
+        }
+      }
+      if (icon === undefined) {
+        iconText.setCustomValidity("Enter a symbol or CSS class.");
+        iconText.reportValidity();
+        return undefined;
+      }
+      actions.push({
+        name: name.value.trim(),
+        label: label.value.trim(),
+        icon,
+        ...(position.value === "left" ? { position: "left" } : {}),
+        ...(disabled.checked ? { disabled: true } : {}),
+        ...(close.checked ? { closeOnActivate: true } : {})
+      });
+    }
+    return actions;
   }
 
   function syncBadgeFields(enabled: boolean): void {
@@ -710,6 +823,9 @@ export function createContextMenuBuilder(
     const checkedField = query(container, "[data-checked-field]");
     const fileInputField = query(container, "[data-file-input-field]");
     const radioGroupField = query(container, "[data-radio-group-field]");
+    const inlineField = query(container, "[data-inline-field]");
+    if (!(inlineField instanceof HTMLFieldSetElement)) throw new TypeError("Missing inline action controls");
+    inlineField.disabled = heading;
     checkedField.hidden = type === "action";
     fileInputField.hidden = type !== "action";
     radioGroupField.hidden = type !== "radio";
@@ -727,6 +843,8 @@ export function createContextMenuBuilder(
     const data = new FormData(form);
     const itemType = String(data.get("itemType") ?? "action");
     if (itemType !== "heading" && data.get("badgeEnabled") === "on" && !validateBadgeColors()) return;
+    const inlineActions = itemType === "heading" ? [] : readInlineActions();
+    if (!inlineActions) return;
     const label = String(data.get("label") ?? "").trim() || "Untitled";
     const icon = writeIcon(
       String(data.get("iconText") ?? ""),
@@ -747,7 +865,8 @@ export function createContextMenuBuilder(
       ...(icon !== undefined ? { icon } : {}),
       ...(disabled ? { disabled: true } : {}),
       ...(shortcut ? { shortcut } : {}),
-      ...(badge !== undefined ? { badge } : {})
+      ...(badge !== undefined ? { badge } : {}),
+      ...(inlineActions.length > 0 ? { inlineActions } : {})
     };
     let updated: EditableCommand;
     if (itemType === "heading") {
@@ -803,6 +922,20 @@ export function createContextMenuBuilder(
       setWrapLabels(wrapLabelsInput.checked);
       return;
     }
+    if (target === closeOnMouseLeaveInput) {
+      setCloseOnMouseLeave(closeOnMouseLeaveInput.checked);
+      return;
+    }
+    if (target === radiusInput) {
+      const value = radiusInput.value.trim();
+      if (value && !CSS.supports("border-radius", value)) {
+        radiusInput.setCustomValidity("Enter a valid CSS border radius.");
+        radiusInput.reportValidity();
+      } else {
+        setRadius(value || undefined);
+      }
+      return;
+    }
     if (target instanceof HTMLInputElement && target.name === "badgeEnabled") {
       syncBadgeFields(target.checked);
       return;
@@ -838,10 +971,26 @@ export function createContextMenuBuilder(
     ) {
       target.setCustomValidity("");
     }
+    if (target instanceof HTMLInputElement && target.closest("[data-inline-action]")) {
+      for (const input of target.closest("[data-inline-action]")?.querySelectorAll("input") ?? []) {
+        input.setCustomValidity("");
+      }
+    }
   });
+
+  radiusInput.addEventListener("input", () => radiusInput.setCustomValidity(""));
 
   container.addEventListener("click", (event) => {
     if (!(event.target instanceof Element)) return;
+    if (event.target.closest("[data-add-inline-action]")) {
+      addInlineAction();
+      return;
+    }
+    const removeInlineAction = event.target.closest("[data-remove-inline-action]");
+    if (removeInlineAction) {
+      removeInlineAction.closest("[data-inline-action]")?.remove();
+      return;
+    }
     const addRoot = event.target.closest("[data-add-root]");
     if (addRoot) {
       openEditor(null);
@@ -920,15 +1069,19 @@ export function createContextMenuBuilder(
   return {
     getItems: () => toPublic(items),
     getItemStyle: () => ({ ...itemStyle }),
+    getRadius: () => radius,
     getWrapLabels: () => wrapLabels,
+    getCloseOnMouseLeave: () => closeOnMouseLeave,
     setItems(next: PublicMenuItem[]) {
       items = cloneItems(next);
       redraw();
     },
     setTheme,
     setSize,
+    setRadius,
     setColorScheme,
     setWrapLabels,
+    setCloseOnMouseLeave,
     destroy() {
       darkPreference.removeEventListener("change", onSystemColorSchemeChange);
       menu?.destroy();

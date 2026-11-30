@@ -94,6 +94,57 @@
   outline-offset: -2px;
 }
 
+.jscm-context-menu .jscm-item.jscm-has-inline-actions {
+  min-height: calc(var(--jscm-icon-size) + 2 * var(--jscm-item-pad-block));
+  overflow-x: auto;
+}
+
+.jscm-context-menu .jscm-item.jscm-has-left-actions {
+  padding-left: 0;
+}
+
+.jscm-context-menu .jscm-item.jscm-has-right-actions {
+  padding-right: 0;
+}
+
+.jscm-context-menu .jscm-item > .jscm-label:focus-visible,
+.jscm-context-menu .jscm-inline-action:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+.jscm-context-menu .jscm-inline-action {
+  display: inline-flex;
+  flex: 0 0 calc(var(--jscm-icon-size) + 2 * var(--jscm-item-pad-block));
+  align-self: stretch;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--jscm-icon-size) + 2 * var(--jscm-item-pad-block));
+  /* Extend the action into the row's vertical padding. */
+  margin: calc(-1 * var(--jscm-item-pad-block)) 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.jscm-context-menu .jscm-inline-action:hover:not(:disabled) {
+  background-color: color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.jscm-context-menu .jscm-inline-action:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.jscm-context-menu .jscm-inline-action > .jscm-icon {
+  font-size: calc(var(--jscm-icon-size) * 0.7);
+  line-height: 1;
+}
+
 .jscm-checkmark {
   display: inline-flex;
   flex: 0 0 var(--jscm-icon-size);

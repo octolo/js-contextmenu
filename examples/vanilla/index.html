@@ -6,18 +6,31 @@
   <title>Vanilla example — js-contextmenu</title>
   <link rel="stylesheet" href="../../packages/core/src/base.css">
   <link rel="stylesheet" href="../../packages/core/src/themes/default.css">
+  <link rel="stylesheet" href="../../packages/core/src/themes/glass.css">
   <style>
-    body { margin: 2rem; font: 1rem system-ui, sans-serif; background: canvas; color: canvastext; color-scheme: light dark; }
+    body {
+      margin: 2rem;
+      font: 1rem system-ui, sans-serif;
+      color: #1c1917;
+      background:
+        radial-gradient(circle at 12% 18%, #ffb59a 0%, transparent 36%),
+        radial-gradient(circle at 88% 12%, #9fd4ff 0%, transparent 34%),
+        linear-gradient(145deg, #efe4ff, #fff1e6 55%, #d7f3ff);
+    }
     main { max-width: 40rem; }
+    label { display: inline-flex; gap: 0.5rem; align-items: center; }
     #zone {
       margin-top: 1rem;
       min-height: 12rem;
-      border: 1px dashed #999;
+      border: 1px dashed rgb(28 25 23 / 35%);
       border-radius: 8px;
       display: grid;
       place-items: center;
       padding: 1.5rem;
       text-align: center;
+      background:
+        radial-gradient(circle at 30% 40%, rgb(255 255 255 / 55%), transparent 50%),
+        linear-gradient(120deg, rgb(255 122 89 / 35%), rgb(122 92 255 / 35%) 50%, rgb(30 200 255 / 40%));
     }
     #log { margin-top: 1rem; white-space: pre-wrap; }
     a { color: inherit; }
@@ -31,6 +44,12 @@
       <a href="./icons.html">Custom icons</a> ·
       <a href="../../packages/builder/presets/index.html">Builder</a>
     </p>
+    <label>Theme
+      <select id="theme">
+        <option value="glass" selected>Glass</option>
+        <option value="default">Default</option>
+      </select>
+    </label>
     <div id="zone">Right-click here</div>
     <pre id="log"></pre>
   </main>
@@ -39,7 +58,9 @@
     const log = document.querySelector("#log");
     const say = (message) => { log.textContent = message; };
 
-    const menu = JSContextMenu.createContextMenu();
+    const theme = document.querySelector("#theme");
+    const menu = JSContextMenu.createContextMenu({ theme: theme.value });
+    theme.addEventListener("change", () => menu.setTheme(theme.value));
     menu.attach(document.querySelector("#zone"), () => [
       { label: "Copy", icon: "⧉", action: () => say("Copied") },
       {

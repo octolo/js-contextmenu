@@ -45,6 +45,32 @@ describe("builder model", async () => {
     assert.equal(editable[1].badge.text, "New");
   });
 
+  it("round-trips and isolates inline actions on items and submenus", async () => {
+    const result = await build({
+      entryPoints: [resolve(root, "packages/builder/src/model.ts")],
+      bundle: true,
+      format: "esm",
+      platform: "neutral",
+      write: false
+    });
+    const { cloneItems, toPublic } = await import(
+      `data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString("base64")}`
+    );
+    const actions = [{ name: "edit", label: "Edit", icon: { class: "icon", text: "edit" }, position: "left", closeOnActivate: true }];
+    const items = [
+      { label: "Parent", inlineActions: actions, subMenu: [{ label: "Child", inlineActions: actions }] },
+      { type: "checkbox", label: "Check", checked: false, inlineActions: actions },
+      { type: "radio", label: "Radio", checked: true, radioGroup: "g", inlineActions: actions }
+    ];
+    const editable = cloneItems(items);
+    assert.deepEqual(toPublic(editable), items);
+    editable[0].inlineActions[0].icon.text = "changed";
+    assert.equal(actions[0].icon.text, "edit");
+    const exported = toPublic(editable);
+    exported[1].inlineActions[0].label = "Changed";
+    assert.equal(editable[1].inlineActions[0].label, "Edit");
+  });
+
   it("generates readable text from palette colors against light and dark backgrounds", async () => {
     const result = await build({
       entryPoints: [resolve(root, "packages/builder/src/palette.ts")],

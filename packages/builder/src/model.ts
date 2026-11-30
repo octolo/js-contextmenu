@@ -4,6 +4,7 @@ import type {
   PublicMenuActionItem,
   PublicMenuCheckboxItem,
   PublicMenuHeading,
+  PublicMenuInlineAction,
   PublicMenuItem,
   PublicMenuRadioItem
 } from "@octolo/js-contextmenu";
@@ -37,7 +38,8 @@ export function cloneItems(items: PublicMenuItem[]): EditableItem[] {
         ...(item.icon !== undefined ? { icon: cloneIcon(item.icon) } : {}),
         ...(item.disabled !== undefined ? { disabled: item.disabled } : {}),
         ...(item.shortcut !== undefined ? { shortcut: item.shortcut } : {}),
-        ...(item.badge !== undefined ? { badge: { ...item.badge } } : {})
+        ...(item.badge !== undefined ? { badge: { ...item.badge } } : {}),
+        ...(item.inlineActions !== undefined ? { inlineActions: cloneInlineActions(item.inlineActions) } : {})
       };
     }
     if (item.type === "radio") {
@@ -50,7 +52,8 @@ export function cloneItems(items: PublicMenuItem[]): EditableItem[] {
         ...(item.icon !== undefined ? { icon: cloneIcon(item.icon) } : {}),
         ...(item.disabled !== undefined ? { disabled: item.disabled } : {}),
         ...(item.shortcut !== undefined ? { shortcut: item.shortcut } : {}),
-        ...(item.badge !== undefined ? { badge: { ...item.badge } } : {})
+        ...(item.badge !== undefined ? { badge: { ...item.badge } } : {}),
+        ...(item.inlineActions !== undefined ? { inlineActions: cloneInlineActions(item.inlineActions) } : {})
       };
     }
     return {
@@ -60,10 +63,15 @@ export function cloneItems(items: PublicMenuItem[]): EditableItem[] {
       ...(item.disabled !== undefined ? { disabled: item.disabled } : {}),
       ...(item.shortcut !== undefined ? { shortcut: item.shortcut } : {}),
       ...(item.badge !== undefined ? { badge: { ...item.badge } } : {}),
+      ...(item.inlineActions !== undefined ? { inlineActions: cloneInlineActions(item.inlineActions) } : {}),
       ...(item.input !== undefined ? { input: item.input } : {}),
       ...(item.subMenu ? { subMenu: cloneItems(item.subMenu) } : {})
     };
   });
+}
+
+function cloneInlineActions(actions: PublicMenuInlineAction[]): PublicMenuInlineAction[] {
+  return actions.map((action) => ({ ...action, icon: cloneIcon(action.icon) }));
 }
 
 function cloneIcon(icon: string | MenuIcon): string | MenuIcon {
@@ -92,6 +100,7 @@ export function toPublic(items: EditableItem[]): PublicMenuItem[] {
       if (item.disabled) out.disabled = true;
       if (item.shortcut) out.shortcut = item.shortcut;
       if (item.badge !== undefined) out.badge = { ...item.badge };
+      if (item.inlineActions !== undefined) out.inlineActions = cloneInlineActions(item.inlineActions);
       return out;
     }
     if (item.type === "radio") {
@@ -106,6 +115,7 @@ export function toPublic(items: EditableItem[]): PublicMenuItem[] {
       if (item.disabled) out.disabled = true;
       if (item.shortcut) out.shortcut = item.shortcut;
       if (item.badge !== undefined) out.badge = { ...item.badge };
+      if (item.inlineActions !== undefined) out.inlineActions = cloneInlineActions(item.inlineActions);
       return out;
     }
     const out: PublicMenuActionItem = { label: item.label };
@@ -114,6 +124,7 @@ export function toPublic(items: EditableItem[]): PublicMenuItem[] {
     if (item.disabled) out.disabled = true;
     if (item.shortcut) out.shortcut = item.shortcut;
     if (item.badge !== undefined) out.badge = { ...item.badge };
+    if (item.inlineActions !== undefined) out.inlineActions = cloneInlineActions(item.inlineActions);
     if (item.input) out.input = true;
     if (item.subMenu && item.subMenu.length > 0) out.subMenu = toPublic(item.subMenu);
     return out;

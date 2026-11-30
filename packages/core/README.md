@@ -9,8 +9,9 @@ import "@octolo/js-contextmenu/base.css";
 import "@octolo/js-contextmenu/themes/default.css";
 
 const menu = createContextMenu({
-  theme: "default", // or "line"
+  theme: "default", // "default" | "glass"
   size: "normal",   // "small" | "normal" | "large"
+  radius: "0.125rem", // optional CSS border-radius
   colorScheme: "auto", // "auto" | "light" | "dark"
   showShortcuts: true
 });
@@ -39,9 +40,7 @@ menu.attach(document.querySelector("#zone"), () => [
 ```
 
 A separator is a dedicated item (`{ type: "separator" }`) that can be placed
-between actions, including in submenus. The Line theme retains the Default
-theme's appearance with less rounded corners; separators remain independent
-of action row styling.
+between actions, including in submenus.
 
 Use `{ type: "heading", label: "..." }` for a non-clickable title or section
 label, including inside submenus. Headings are not focusable and do not affect
@@ -85,6 +84,10 @@ screens, a long press opens the menu (500 ms by default); pass
 `longPressMs: false` to `attach()` to disable it. Long menus scroll within the
 available height.
 
+By default, the menu closes when the mouse or pen leaves it. Pass
+`closeOnMouseLeave: false` to keep it open on pointer exit. It can still close
+on an outside click, focus leaving the menu, Escape or item activation.
+
 Menus and submenus size themselves to their contents, up to the viewport
 dimensions. They scroll vertically when they reach the height limit. Set the
 CSS custom properties `--jscm-width` and `--jscm-max-height` on the menu to
@@ -103,6 +106,14 @@ words. Shortcut hints remain single-line and may still be truncated.
 ```js
 const menu = createContextMenu({ wrapLabels: true });
 ```
+
+## Corner radius
+
+Set `radius` to a CSS `border-radius` value for the menu and all submenus.
+For the former Line appearance, use `0.1rem` for small, `0.125rem` for normal,
+or `0.2rem` for large. A configured radius stays fixed when the size changes.
+Use `menu.setRadius("2px")` to change it, or `menu.setRadius()` to restore the
+size-dependent default. Invalid values throw a `TypeError`.
 
 ## Notification badges
 
@@ -154,6 +165,45 @@ The same options work in the React, Vue and Web Component integrations.
 
 ## Icons
 
+### Inline actions
+
+Add independent icon buttons before or after a row's text, including on
+checkboxes, radio items and submenu parents. The borderless action area fills
+the row height and is square for a single-line row. Actions are placed at the
+row's left or right edge, outside the item icon, badge, shortcut and submenu
+indicator:
+
+```js
+const menu = createContextMenu({ closeOnMouseLeave: false });
+menu.element.addEventListener("contextmenu:action", (event) => {
+  const { name, item, data } = event.detail;
+  console.log(name, item.label, data);
+});
+
+const items = [{
+  label: "Document",
+  action: (data) => console.log("Open", data),
+  inlineActions: [
+    { name: "edit", label: "Edit document", icon: "✎", position: "left",
+      action: (data) => console.log("Edit", data) },
+    { name: "delete", label: "Delete document", icon: "×", closeOnActivate: true }
+  ]
+}];
+```
+
+Each action requires a `name`, accessible `label` and `icon` (using the same
+formats as item icons). `position` defaults to `"right"`; `disabled` disables
+the button. Activating a button emits the bubbling `contextmenu:action` event
+with `{ name, item, data }` in `detail` and invokes its optional `action(data)`
+callback, without invoking the row's action. The menu stays open unless
+`closeOnActivate` is true. Set `closeOnMouseLeave: false` if the menu should
+also remain open when the pointer leaves it.
+
+From the row, press Right Arrow to focus its first enabled icon action; use
+Left/Right to move between actions and back to the row, Enter or Space to
+activate, and Up/Down to move to another row. Enter on a submenu row opens its
+submenu.
+
 By default, `icon` is a **Unicode symbol** (no icon stylesheet required).
 For Material Symbols, Font Awesome or a custom font, pass a `{ class, text }`
 object. The host page loads the font, not the library.
@@ -171,16 +221,14 @@ object. The host page loads the font, not the library.
 
 See `examples/vanilla/icons.html`.
 
-CSS is never injected. To use a fixed theme, load the base styles and the
-corresponding stylesheet, then specify the same theme for the menu:
+CSS is never injected. Load the base styles and the default theme:
 
 ```js
 import "@octolo/js-contextmenu/base.css";
-import "@octolo/js-contextmenu/themes/line.css";
-
-const menu = createContextMenu({ theme: "line" });
+import "@octolo/js-contextmenu/themes/default.css";
 ```
 
-To switch themes at runtime, load both stylesheets; `setTheme("default")` and
-`setTheme("line")` then select the style via `data-jscm-theme`.
-`@octolo/js-contextmenu/style.css` imports the base styles and Default theme.
+`theme` is `"default"` or `"glass"`. Glass is a frosted, translucent panel;
+load `@octolo/js-contextmenu/themes/glass.css` instead of, or in addition to,
+the Default theme. `@octolo/js-contextmenu/style.css` imports the base styles
+and both themes.

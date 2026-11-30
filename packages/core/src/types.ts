@@ -5,7 +5,7 @@ export type MenuAction = (
   checked?: boolean
 ) => void;
 
-export type MenuTheme = "default" | "line";
+export type MenuTheme = "default" | "glass";
 export type MenuSize = "small" | "normal" | "large";
 export type ColorScheme = "auto" | "light" | "dark";
 
@@ -31,6 +31,24 @@ export interface MenuBadge {
   ariaLabel?: string;
 }
 
+/** An independent icon action on a menu row. */
+export interface PublicMenuInlineAction {
+  /** Identifier included in the action event. */
+  name: string;
+  /** Accessible name and tooltip. */
+  label: string;
+  icon: string | MenuIcon;
+  /** Defaults to "right". */
+  position?: "left" | "right";
+  disabled?: boolean;
+  /** Close the menu after activation; defaults to false. */
+  closeOnActivate?: boolean;
+}
+
+export interface MenuInlineAction extends PublicMenuInlineAction {
+  action?: (data?: unknown) => void;
+}
+
 interface MenuItemBase {
   /** Visible label. */
   label: string;
@@ -42,6 +60,8 @@ interface MenuItemBase {
   shortcut?: string;
   /** Optional notification indicator. */
   badge?: MenuBadge;
+  /** Independent icon actions displayed alongside the label. */
+  inlineActions?: MenuInlineAction[];
   /** Preferred action handler. */
   action?: MenuAction;
   /** Legacy Octolo name for `action`. */
@@ -156,6 +176,8 @@ export interface ContextMenuOptions {
   theme?: MenuTheme;
   /** Control size. Default: `normal`. */
   size?: MenuSize;
+  /** CSS border radius for menus and submenus. Defaults to the size's radius. */
+  radius?: string;
   /** Light / dark / system. Default: `auto`. */
   colorScheme?: ColorScheme;
 }
@@ -179,6 +201,8 @@ export interface ContextMenu {
   isOpen(): boolean;
   setTheme(theme: MenuTheme): void;
   setSize(size: MenuSize): void;
+  /** Set a CSS border radius, or omit it to restore the size's default. */
+  setRadius(radius?: string): void;
   setColorScheme(scheme: ColorScheme): void;
   /**
    * Bind open/close listeners on a target.
@@ -197,6 +221,7 @@ interface PublicMenuItemBase {
   disabled?: boolean;
   shortcut?: string;
   badge?: MenuBadge;
+  inlineActions?: PublicMenuInlineAction[];
 }
 
 export interface PublicMenuActionItem extends PublicMenuItemBase {

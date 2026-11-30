@@ -1,0 +1,118 @@
+/* Glass theme: frosted panel, translucent fill, soft radius.
+   The blur sits on a pseudo-element. backdrop-filter on the menu itself
+   would become the containing block for fixed submenus and clip them.
+   --jscm-scroll-top pins that layer while the menu scrolls. Each menu
+   sets the variable so a submenu does not inherit its parent's offset. */
+.jscm-context-menu[data-jscm-theme="glass"] {
+  --jscm-radius: 0.75rem;
+  --jscm-border-width: 1px;
+  --jscm-color: #1c1917;
+  --jscm-bg: rgb(255 255 255 / 72%);
+  --jscm-border: rgb(255 255 255 / 62%);
+  --jscm-separator: rgb(28 25 23 / 14%);
+  --jscm-active-bg: rgb(28 25 23 / 8%);
+  --jscm-active-color: #1c1917;
+  --jscm-hover-bg: rgb(28 25 23 / 8%);
+  --jscm-hover-color: #1c1917;
+  --jscm-scrollbar: rgb(28 25 23 / 35%);
+  --jscm-scroll-top: 0px;
+  --jscm-shadow:
+    0 10px 28px rgb(0 0 0 / 16%),
+    inset 0 1px 0 rgb(255 255 255 / 70%);
+  background-color: transparent;
+  scrollbar-width: thin;
+  scrollbar-color: var(--jscm-scrollbar) transparent;
+}
+
+.jscm-context-menu[data-jscm-theme="glass"]::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--jscm-custom-bg, var(--jscm-bg));
+  -webkit-backdrop-filter: blur(18px) saturate(1.8);
+  backdrop-filter: blur(18px) saturate(1.8);
+  pointer-events: none;
+  transform: translateY(var(--jscm-scroll-top, 0px));
+}
+
+.jscm-context-menu[data-jscm-theme="glass"].small {
+  --jscm-radius: 0.5rem;
+}
+
+.jscm-context-menu[data-jscm-theme="glass"].large {
+  --jscm-radius: 1rem;
+}
+
+.jscm-context-menu[data-jscm-theme="glass"]::-webkit-scrollbar {
+  width: 0.5rem;
+  height: 0.5rem;
+}
+
+.jscm-context-menu[data-jscm-theme="glass"]::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.jscm-context-menu[data-jscm-theme="glass"]::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--jscm-scrollbar);
+}
+
+@media (prefers-color-scheme: dark) {
+  .jscm-context-menu[data-jscm-theme="glass"]:not([data-jscm-color-scheme="light"]) {
+    --jscm-color: #f6f3ee;
+    --jscm-bg: rgb(32 29 26 / 72%);
+    --jscm-border: rgb(255 255 255 / 16%);
+    --jscm-separator: rgb(255 255 255 / 14%);
+    --jscm-active-bg: rgb(255 255 255 / 12%);
+    --jscm-active-color: #f6f3ee;
+    --jscm-hover-bg: rgb(255 255 255 / 12%);
+    --jscm-hover-color: #f6f3ee;
+    --jscm-scrollbar: rgb(255 255 255 / 35%);
+    --jscm-shadow:
+      0 14px 34px rgb(0 0 0 / 45%),
+      inset 0 1px 0 rgb(255 255 255 / 16%);
+  }
+}
+
+.jscm-context-menu[data-jscm-theme="glass"][data-jscm-color-scheme="light"] {
+  color-scheme: light;
+}
+
+.jscm-context-menu[data-jscm-theme="glass"][data-jscm-color-scheme="dark"] {
+  color-scheme: dark;
+  --jscm-color: #f6f3ee;
+  --jscm-bg: rgb(32 29 26 / 72%);
+  --jscm-border: rgb(255 255 255 / 16%);
+  --jscm-separator: rgb(255 255 255 / 14%);
+  --jscm-active-bg: rgb(255 255 255 / 12%);
+  --jscm-active-color: #f6f3ee;
+  --jscm-hover-bg: rgb(255 255 255 / 12%);
+  --jscm-hover-color: #f6f3ee;
+  --jscm-scrollbar: rgb(255 255 255 / 35%);
+  --jscm-shadow:
+    0 14px 34px rgb(0 0 0 / 45%),
+    inset 0 1px 0 rgb(255 255 255 / 16%);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .jscm-context-menu[data-jscm-theme="glass"]::before {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .jscm-context-menu[data-jscm-theme="glass"] {
+    --jscm-bg: rgb(255 255 255 / 96%);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .jscm-context-menu[data-jscm-theme="glass"]:not([data-jscm-color-scheme="light"]) {
+      --jscm-bg: rgb(32 29 26 / 96%);
+    }
+  }
+
+  .jscm-context-menu[data-jscm-theme="glass"][data-jscm-color-scheme="dark"] {
+    --jscm-bg: rgb(32 29 26 / 96%);
+  }
+}
