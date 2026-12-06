@@ -273,7 +273,9 @@ class ContextMenuImpl implements ContextMenu {
     event: MouseEvent,
     items: MenuItem[],
     data: unknown,
-    preventDefault: boolean
+    preventDefault: boolean,
+    anchor?: HTMLElement,
+    offset?: number
   ): void {
     if (preventDefault) event.preventDefault();
     event.stopPropagation();
@@ -287,7 +289,7 @@ class ContextMenuImpl implements ContextMenu {
     this.#render(items);
     this.element.hidden = false;
     this.element.classList.add(this.#classes.active);
-    positionRoot(this.element, event);
+    positionRoot(this.element, event, anchor, offset);
     this.#limitScrollZones(this.element);
     this.#focusFirst(this.element);
   }
@@ -329,6 +331,11 @@ class ContextMenuImpl implements ContextMenu {
     const openEvents = options.openEvents ?? ["contextmenu"];
     const closeEvents = options.closeEvents ?? ["click"];
     const preventDefault = options.preventDefault !== false;
+    const anchor = options.position === "anchor" ? target : undefined;
+    const offset = options.offset ?? 0;
+    if (!Number.isFinite(offset) || offset < 0) {
+      throw new TypeError("Menu offset must be a non-negative finite number");
+    }
     const longPressMs = options.longPressMs === false ? 0 : options.longPressMs ?? 500;
     let longPressTimer: ReturnType<typeof setTimeout> | undefined;
     let suppressClickTimer: ReturnType<typeof setTimeout> | undefined;
@@ -338,7 +345,7 @@ class ContextMenuImpl implements ContextMenu {
     const onOpen = (event: Event) => {
       if (!(event instanceof MouseEvent)) return;
       clearLongPress();
-      this.#requestOpen(event, getItems(event), preventDefault);
+      this.#requestOpen(event, getItems(event), preventDefault, anchor, offset);
     };
 
     for (const type of openEvents) {
@@ -372,7 +379,7 @@ class ContextMenuImpl implements ContextMenu {
           suppressNextClick = false;
           suppressClickTimer = undefined;
         }, 1000);
-        this.#requestOpen(event, getItems(event), preventDefault);
+        this.#requestOpen(event, getItems(event), preventDefault, anchor, offset);
       }, longPressMs);
     };
     const onPointerMove = (event: PointerEvent) => {
@@ -1061,13 +1068,15 @@ class ContextMenuImpl implements ContextMenu {
   #requestOpen(
     event: MouseEvent,
     result: MenuItemsResult | Promise<MenuItemsResult>,
-    preventDefault: boolean
+    preventDefault: boolean,
+    anchor?: HTMLElement,
+    offset?: number
   ): void {
     const generation = ++this.#openGeneration;
     const apply = (value: MenuItemsResult) => {
       if (generation !== this.#openGeneration) return;
       const packed = normalizeItems(value);
-      this.#open(event, packed.items, packed.data, preventDefault);
+      this.#open(event, packed.items, packed.data, preventDefault, anchor, offset);
     };
     if (isPromise(result)) {
       if (preventDefault) event.preventDefault();

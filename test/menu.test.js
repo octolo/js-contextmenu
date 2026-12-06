@@ -522,6 +522,39 @@ describe("context menu event bindings", () => {
     menu.destroy();
   });
 
+  it("anchors asynchronous openings to the attached element with an offset", async () => {
+    const menu = createContextMenu({ closeOnMouseLeave: false });
+    const target = new FakeElement();
+    target.style.left = "100px";
+    target.style.top = "80px";
+    let resolveItems;
+    menu.attach(target, () => new Promise((resolve) => {
+      resolveItems = resolve;
+    }), { openEvents: ["click"], position: "anchor", offset: 8 });
+    target.dispatchEvent(new FakeMouseEvent("click", { clientX: 500, clientY: 400 }));
+    resolveItems([{ label: "Action" }]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    assert.equal(menu.element.style.left, "100px");
+    assert.equal(menu.element.style.top, "188px");
+    menu.open(new FakeMouseEvent("contextmenu", { clientX: 240, clientY: 180 }), []);
+    assert.equal(menu.element.style.left, "240px");
+    assert.equal(menu.element.style.top, "175px");
+    assert.equal(menu.element.style["--jscm-available-height"], undefined);
+    menu.destroy();
+  });
+
+  it("rejects invalid anchored offsets before attaching listeners", () => {
+    const menu = createContextMenu();
+    const target = new FakeElement();
+    for (const offset of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      assert.throws(() => menu.attach(target, () => [], { position: "anchor", offset }), TypeError);
+    }
+    target.dispatchEvent(new FakeMouseEvent("contextmenu"));
+    assert.equal(menu.isOpen(), false);
+    menu.destroy();
+  });
+
   it("renders separator items with the separator role", () => {
     const menu = createContextMenu({ closeOnMouseLeave: false });
     menu.open(new FakeMouseEvent("contextmenu", { cancelable: true }), [

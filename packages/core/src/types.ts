@@ -214,6 +214,10 @@ export interface ContextMenuOptions {
 export interface AttachOptions {
   /** DOM events that open the menu. Default: `["contextmenu"]`. */
   openEvents?: string[];
+  /** Position at the event or relative to the attached element. Default: `event`. */
+  position?: "event" | "anchor";
+  /** Gap in pixels between the attached element and an anchored menu. Default: 0. */
+  offset?: number;
   /** DOM events on document that close the menu. Default: `["click"]`. */
   closeEvents?: string[];
   /** Prevent the browser default for open events. Default: true. */

@@ -65,6 +65,8 @@ export interface ContextMenuBuilderOptions {
   structureTitle?: string;
   structureTitleHref?: string;
   previewHint?: string;
+  /** Add a click-triggered anchored dropdown to the preview. */
+  previewDropdown?: { offset?: number };
   showShortcuts?: boolean;
   wrapLabels?: boolean;
   closeOnMouseLeave?: boolean;

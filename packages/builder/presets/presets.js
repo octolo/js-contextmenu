@@ -203,6 +203,11 @@ globalThis.JSContextMenuPresets = {
     { label: "Primary action", icon: "▶" },
     { label: "Settings", icon: "⚙" }
   ],
+  dropdown: [
+    { label: "Open", icon: "▣" },
+    { label: "Settings", icon: "⚙" },
+    { label: "Help", icon: "?" }
+  ],
   submenu: [
     {
       label: "Share",

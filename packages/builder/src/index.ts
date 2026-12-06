@@ -194,6 +194,7 @@ function shell(
       <section class="jscmb-preview-panel" data-preview tabindex="0">
         <strong>Test area</strong>
         <p>${hint}</p>
+        ${options.previewDropdown ? '<button type="button" data-preview-dropdown>Open dropdown <span aria-hidden="true">▾</span></button>' : ""}
         <p class="jscmb-log" data-log></p>
       </section>
       <details>
@@ -360,6 +361,7 @@ export function createContextMenuBuilder(
   let items = cloneItems(initialItems);
   let editingId: string | null = null;
   let menu: ContextMenu | null = null;
+  let previewBindings: Array<() => void> = [];
   let theme = normalizeTheme(options.theme);
   let size = normalizeSize(options.size);
   let radius = options.radius;
@@ -504,6 +506,8 @@ export function createContextMenuBuilder(
   }
 
   function bindPreview(): void {
+    for (const unbind of previewBindings) unbind();
+    previewBindings = [];
     menu?.destroy();
     const previewMenu = createContextMenu({
       mount: document.body,
@@ -519,7 +523,7 @@ export function createContextMenuBuilder(
         : {})
     });
     menu = previewMenu;
-    previewMenu.attach(preview, () => {
+    const getPreviewItems = () => {
       const previewItems = runtimeItems(items, (label, checked) => {
         log.textContent =
           checked === undefined
@@ -531,7 +535,17 @@ export function createContextMenuBuilder(
         }
       });
       return options.transformPreviewItems?.(previewItems, previewMenu) ?? previewItems;
-    });
+    };
+    previewBindings.push(previewMenu.attach(preview, getPreviewItems));
+    const dropdown = preview.querySelector("[data-preview-dropdown]");
+    if (dropdown instanceof HTMLElement && options.previewDropdown) {
+      previewBindings.push(previewMenu.attach(dropdown, getPreviewItems, {
+        openEvents: ["click"],
+        position: "anchor",
+        offset: options.previewDropdown.offset ?? 0,
+        longPressMs: false
+      }));
+    }
   }
 
   function redraw(): void {
@@ -1191,6 +1205,8 @@ export function createContextMenuBuilder(
     setCloseOnMouseLeave,
     destroy() {
       darkPreference.removeEventListener("change", onSystemColorSchemeChange);
+      for (const unbind of previewBindings) unbind();
+      previewBindings = [];
       menu?.destroy();
       menu = null;
       container.innerHTML = "";

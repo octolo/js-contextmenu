@@ -23,6 +23,10 @@ export default defineConfig({
       name: "vue",
       testMatch: "**/vue.spec.js",
       use: { baseURL: "http://127.0.0.1:4188" }
+    },
+    {
+      name: "builder",
+      testMatch: "**/builder.spec.js"
     }
   ],
   webServer: [

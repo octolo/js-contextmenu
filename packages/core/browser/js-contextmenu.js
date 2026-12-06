@@ -86,7 +86,24 @@ var JSContextMenu = (() => {
     menu.style.left = `${left}px`;
     menu.style.top = `${top}px`;
   }
-  function positionRoot(menu, event) {
+  function positionRoot(menu, event, anchor, offset = 0) {
+    menu.style.removeProperty("--jscm-available-height");
+    if (anchor) {
+      const targetRect = anchor.getBoundingClientRect();
+      const menuRect = menu.getBoundingClientRect();
+      const below = Math.max(0, window.innerHeight - targetRect.bottom - offset);
+      const above = Math.max(0, targetRect.top - offset);
+      const openAbove = menuRect.height > below && above > below;
+      const available = openAbove ? above : below;
+      const height = Math.min(menuRect.height, available);
+      let left = targetRect.left;
+      if (left + menuRect.width > window.innerWidth) left = targetRect.right - menuRect.width;
+      left = Math.max(0, Math.min(left, window.innerWidth - menuRect.width));
+      menu.style.left = `${left}px`;
+      menu.style.top = `${openAbove ? targetRect.top - offset - height : targetRect.bottom + offset}px`;
+      menu.style.setProperty("--jscm-available-height", `${available}px`);
+      return;
+    }
     if (event.clientX === 0 && event.clientY === 0 && event.target instanceof HTMLElement) {
       const targetRect = event.target.getBoundingClientRect();
       menu.style.left = `${targetRect.left}px`;
@@ -347,7 +364,7 @@ var JSContextMenu = (() => {
     open(event, items, data) {
       this.#open(event, items, data, true);
     }
-    #open(event, items, data, preventDefault) {
+    #open(event, items, data, preventDefault, anchor, offset) {
       if (preventDefault) event.preventDefault();
       event.stopPropagation();
       if (!this.isOpen()) {
@@ -357,7 +374,7 @@ var JSContextMenu = (() => {
       this.#render(items);
       this.element.hidden = false;
       this.element.classList.add(this.#classes.active);
-      positionRoot(this.element, event);
+      positionRoot(this.element, event, anchor, offset);
       this.#limitScrollZones(this.element);
       this.#focusFirst(this.element);
     }
@@ -390,6 +407,11 @@ var JSContextMenu = (() => {
       const openEvents = options.openEvents ?? ["contextmenu"];
       const closeEvents = options.closeEvents ?? ["click"];
       const preventDefault = options.preventDefault !== false;
+      const anchor = options.position === "anchor" ? target : void 0;
+      const offset = options.offset ?? 0;
+      if (!Number.isFinite(offset) || offset < 0) {
+        throw new TypeError("Menu offset must be a non-negative finite number");
+      }
       const longPressMs = options.longPressMs === false ? 0 : options.longPressMs ?? 500;
       let longPressTimer;
       let suppressClickTimer;
@@ -398,7 +420,7 @@ var JSContextMenu = (() => {
       const onOpen = (event) => {
         if (!(event instanceof MouseEvent)) return;
         clearLongPress();
-        this.#requestOpen(event, getItems(event), preventDefault);
+        this.#requestOpen(event, getItems(event), preventDefault, anchor, offset);
       };
       for (const type of openEvents) {
         target.addEventListener(type, onOpen);
@@ -426,7 +448,7 @@ var JSContextMenu = (() => {
             suppressNextClick = false;
             suppressClickTimer = void 0;
           }, 1e3);
-          this.#requestOpen(event, getItems(event), preventDefault);
+          this.#requestOpen(event, getItems(event), preventDefault, anchor, offset);
         }, longPressMs);
       };
       const onPointerMove = (event) => {
@@ -1028,12 +1050,12 @@ var JSContextMenu = (() => {
       const next = nextIndex === void 0 ? void 0 : items[nextIndex];
       if (next) this.#focusItem(next);
     }
-    #requestOpen(event, result, preventDefault) {
+    #requestOpen(event, result, preventDefault, anchor, offset) {
       const generation = ++this.#openGeneration;
       const apply = (value) => {
         if (generation !== this.#openGeneration) return;
         const packed = normalizeItems(value);
-        this.#open(event, packed.items, packed.data, preventDefault);
+        this.#open(event, packed.items, packed.data, preventDefault, anchor, offset);
       };
       if (isPromise(result)) {
         if (preventDefault) event.preventDefault();

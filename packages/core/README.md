@@ -39,6 +39,31 @@ menu.attach(document.querySelector("#zone"), () => [
 ]);
 ```
 
+## Anchored dropdown
+
+Attach a menu to a trigger and select `position: "anchor"` to align it with
+the attached element rather than the pointer. The trigger may contain other
+elements; clicking a child still anchors to the attached element.
+
+```js
+const menu = createContextMenu({ closeOnMouseLeave: false });
+menu.attach(document.querySelector("#trigger"), () => [
+  { label: "Open", action: () => console.log("Open") }
+], {
+  openEvents: ["click"],
+  position: "anchor",
+  offset: 8,
+  longPressMs: false
+});
+```
+
+The menu starts below the trigger, aligned with its visible left border, and
+aligns right if it would overflow the viewport. It opens above if there is not
+enough space below, choosing the side with more room and scrolling when neither
+side fits. `offset` is a non-negative, finite pixel gap (default `0`), applied
+below or above the trigger. CSS margins already affect the trigger's position;
+they are not added to the gap. The default positioning remains `"event"`.
+
 A separator is a dedicated item (`{ type: "separator" }`) that can be placed
 between actions, including in submenus.
 

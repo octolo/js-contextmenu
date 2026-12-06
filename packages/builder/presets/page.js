@@ -12,6 +12,7 @@ const titles = {
   long: "Long menu",
   scroll: "Block",
   simple: "Action",
+  dropdown: "Dropdown",
   submenu: "Submenu",
   nested: "Deep tree",
   headings: "Headings",
@@ -50,6 +51,8 @@ globalThis.JSContextMenuBuilder.createContextMenuBuilder(builderRoot, preset, {
       ? "Right-click near the right edge, then open Level 1 through Level 5. Submenus open to the left when they would leave the screen, and move up when they would leave the bottom. Tall branch is the vertical case."
       : presetName === "long"
       ? "Right-click to open. Scroll the menu or navigate with the arrow keys, Home and End."
+      : presetName === "dropdown"
+      ? "Click the button to open the menu below it, with an 8px gap. Near a screen edge it aligns right or opens above. Right-click still opens at the pointer."
       : presetName === "scroll"
       ? "Right-click to open. The block shows four rows and scrolls. New and Properties stay outside it."
       : presetName === "inline-actions"
@@ -78,6 +81,7 @@ globalThis.JSContextMenuBuilder.createContextMenuBuilder(builderRoot, preset, {
       ? "Right-click to open. Choosing an option leaves the menu open, so another group can be changed too."
       : undefined,
   showShortcuts: presetName === "complete" || presetName === "shortcuts",
+  ...(presetName === "dropdown" ? { previewDropdown: { offset: 8 }, closeOnMouseLeave: false } : {}),
   wrapLabels: presetName === "complete",
   ...(presetName === "inline-actions" || presetName === "complete" || presetName === "nested" || presetName === "lazy" || presetName === "corridor" || presetName === "rtl" ? { closeOnMouseLeave: false } : {}),
   ...(presetName === "complete" ? {

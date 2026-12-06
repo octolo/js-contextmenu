@@ -497,6 +497,7 @@ var JSContextMenuBuilder = (() => {
       <section class="jscmb-preview-panel" data-preview tabindex="0">
         <strong>Test area</strong>
         <p>${hint}</p>
+        ${options.previewDropdown ? '<button type="button" data-preview-dropdown>Open dropdown <span aria-hidden="true">\u25BE</span></button>' : ""}
         <p class="jscmb-log" data-log></p>
       </section>
       <details>
@@ -647,6 +648,7 @@ var JSContextMenuBuilder = (() => {
     let items = cloneItems(initialItems);
     let editingId = null;
     let menu = null;
+    let previewBindings = [];
     let theme = normalizeTheme(options.theme);
     let size = normalizeSize(options.size);
     let radius = options.radius;
@@ -780,6 +782,8 @@ var JSContextMenuBuilder = (() => {
       optionsJson.textContent = JSON.stringify({ itemStyle, wrapLabels, closeOnMouseLeave, ...radius !== void 0 ? { radius } : {} }, null, 2);
     }
     function bindPreview() {
+      for (const unbind of previewBindings) unbind();
+      previewBindings = [];
       menu?.destroy();
       const previewMenu = createContextMenu({
         mount: document.body,
@@ -793,7 +797,7 @@ var JSContextMenuBuilder = (() => {
         ...options.showShortcuts !== void 0 ? { showShortcuts: options.showShortcuts } : {}
       });
       menu = previewMenu;
-      previewMenu.attach(preview, () => {
+      const getPreviewItems = () => {
         const previewItems = runtimeItems(items, (label, checked) => {
           log.textContent = checked === void 0 ? `Action: ${label}` : `${label}: ${checked ? "checked" : "unchecked"}`;
           if (checked !== void 0) {
@@ -802,7 +806,17 @@ var JSContextMenuBuilder = (() => {
           }
         });
         return options.transformPreviewItems?.(previewItems, previewMenu) ?? previewItems;
-      });
+      };
+      previewBindings.push(previewMenu.attach(preview, getPreviewItems));
+      const dropdown = preview.querySelector("[data-preview-dropdown]");
+      if (dropdown instanceof HTMLElement && options.previewDropdown) {
+        previewBindings.push(previewMenu.attach(dropdown, getPreviewItems, {
+          openEvents: ["click"],
+          position: "anchor",
+          offset: options.previewDropdown.offset ?? 0,
+          longPressMs: false
+        }));
+      }
     }
     function redraw() {
       treeHost.innerHTML = renderTree(items, title);
@@ -1416,6 +1430,8 @@ var JSContextMenuBuilder = (() => {
       setCloseOnMouseLeave,
       destroy() {
         darkPreference.removeEventListener("change", onSystemColorSchemeChange);
+        for (const unbind of previewBindings) unbind();
+        previewBindings = [];
         menu?.destroy();
         menu = null;
         container.innerHTML = "";

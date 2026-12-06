@@ -17,6 +17,10 @@ can be tested in the preview; connect application behavior to the core's
 `contextmenu:action` event or action callbacks after export.
 Open `presets/inline-actions.html` to try and edit several icon actions,
 including actions in a submenu. Right-click the preview area to open the menu.
+Open `presets/dropdown.html` to try an anchored dropdown with an 8px gap.
+The `previewDropdown: { offset: 8 }` builder option adds the trigger to the
+preview; positioning is configured through the core's `attach` options, not
+the exported menu JSON.
 Shortcuts are hidden by default in the preview; pass `showShortcuts: true`
 to display them. The `complete.html` preset enables label wrapping and limits
 menu width to 260px. It shows every item kind together, including a five-level
