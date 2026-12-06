@@ -36,13 +36,18 @@ see the [core documentation](packages/core/README.md#inline-actions).
 
 ```bash
 npm install
-npm run typecheck
 npm run build
+npm run typecheck
 npm test
 npx playwright install chromium
 npm run test:browser
 npm run pack:check
 ```
+
+The Tests workflow runs on pushes and pull requests to `main`, or manually.
+It checks lint, types, unit tests on Node 18/20/22/24, Chromium integration,
+and package contents without publishing. Package builds use Node 24 because
+the development tooling requires a newer Node version than the library.
 
 Pages that can be opened without a server after building:
 

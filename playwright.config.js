@@ -27,13 +27,13 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: "npm exec -- vite examples/react --host 127.0.0.1 --port 4187 --strictPort",
+      command: "npm exec -- vite preview examples/react --host 127.0.0.1 --port 4187 --strictPort",
       url: "http://127.0.0.1:4187",
       reuseExistingServer: false,
       timeout: 120_000
     },
     {
-      command: "npm exec -- vite examples/vue --host 127.0.0.1 --port 4188 --strictPort",
+      command: "npm exec -- vite preview examples/vue --host 127.0.0.1 --port 4188 --strictPort",
       url: "http://127.0.0.1:4188",
       reuseExistingServer: false,
       timeout: 120_000
