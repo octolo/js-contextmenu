@@ -11,13 +11,26 @@ export type { MenuItem, ContextMenu, ContextMenuOptions } from "@octolo/js-conte
 
 export function useContextMenu(options?: ContextMenuOptions): ContextMenu {
   const menuRef = useRef<ContextMenu | null>(null);
+  const lifecycleRef = useRef(0);
   if (!menuRef.current) {
     menuRef.current = createContextMenu(options);
   }
   useEffect(() => {
+    lifecycleRef.current += 1;
+    const mountedMenu = menuRef.current;
     return () => {
-      menuRef.current?.destroy();
-      menuRef.current = null;
+      const cleanupVersion = ++lifecycleRef.current;
+      queueMicrotask(() => {
+        if (
+          lifecycleRef.current !== cleanupVersion ||
+          menuRef.current !== mountedMenu
+        ) return;
+        try {
+          mountedMenu?.destroy();
+        } finally {
+          menuRef.current = null;
+        }
+      });
     };
   }, []);
   return menuRef.current;

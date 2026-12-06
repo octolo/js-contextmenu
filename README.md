@@ -39,6 +39,9 @@ npm install
 npm run typecheck
 npm run build
 npm test
+npx playwright install chromium
+npm run test:browser
+npm run pack:check
 ```
 
 Pages that can be opened without a server after building:
@@ -69,19 +72,18 @@ Push the workflow to GitHub before configuring the trusted publisher. A new
 trusted publisher configuration must publish successfully within two days.
 Protect release tags so only authorized maintainers can create them.
 
-Update the package version and commit the change, then tag that commit with the
-matching stable version and push the tag. For example:
+Give every package the same new version, including each wrapper's
+`@octolo/js-contextmenu` dependency, and commit that change. Tag the commit
+`v` plus that version and push the tag. For example:
 
 ```bash
-git tag core-v0.1.1
-git push origin core-v0.1.1
+git tag v0.3.0
+git push origin v0.3.0
 ```
 
-The tag prefixes are `core-v`, `builder-v`, `react-v`, `vue-v`, and
-`web-component-v`. The version must match the corresponding package's
-`package.json`; already published versions cannot be published again. When a
-wrapper or builder needs a new core version, update its dependency and publish
-the core first.
+The workflow publishes every package from that one tag. The version in each
+`package.json` must match the tag, and a version already on npm cannot be
+published again.
 
 ## Integrations
 

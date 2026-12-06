@@ -1,4 +1,5 @@
 import {
+  isRtlElement,
   mergeClassNames,
   positionRoot,
   positionSubMenu,
@@ -13,10 +14,62 @@ import type {
   ContextMenuOptions,
   MenuBadge,
   MenuItem,
+  MenuItemsResult,
   MenuItemStyle,
   MenuSize,
+  MenuSubMenuLoader,
   MenuTheme
 } from "./types.ts";
+
+const SUBMENU_INTENT_MS = 300;
+
+function isPromise<T>(value: T | Promise<T>): value is Promise<T> {
+  return typeof (value as Promise<T> | null)?.then === "function";
+}
+
+function hasClass(element: Element, name: string): boolean {
+  if (element.classList.contains(name)) return true;
+  const className = element.className;
+  return typeof className === "string" && className.split(/\s+/).includes(name);
+}
+
+function assertScrollLines(lines: number): void {
+  if (!Number.isInteger(lines) || lines < 1) {
+    throw new TypeError("Block lines must be an integer of at least 1");
+  }
+}
+
+function sanitizeHref(value: string): string | null {
+  const text = value.trim();
+  if (!text || /^[\u0000-\u0020]*(javascript|vbscript|data):/i.test(text)) return null;
+  return text;
+}
+
+function followHref(href: string, target?: string): void {
+  const url = sanitizeHref(href);
+  if (!url) return;
+  const destination = target && target !== "_self" ? target : "_self";
+  if (destination !== "_self") {
+    window.open(url, destination, "noopener,noreferrer");
+    return;
+  }
+  if (typeof window.location?.assign === "function") window.location.assign(url);
+}
+
+function writeLabel(label: HTMLElement, text: string, detail?: string): void {
+  if (!detail) {
+    label.textContent = text;
+    return;
+  }
+  const title = document.createElement("span");
+  title.className = "jscm-label-text";
+  title.textContent = text;
+  const extra = document.createElement("span");
+  extra.className = "jscm-detail";
+  extra.textContent = detail;
+  label.appendChild(title);
+  label.appendChild(extra);
+}
 
 function validateColor(value: string | undefined, name: string): void {
   if (value !== undefined && !CSS.supports("color", value)) {
@@ -66,7 +119,7 @@ function createBadge(badge: MenuBadge): HTMLElement {
 }
 
 function normalizeItems(
-  result: MenuItem[] | { items: MenuItem[]; data?: unknown }
+  result: MenuItemsResult
 ): { items: MenuItem[]; data?: unknown } {
   if (Array.isArray(result)) return { items: result };
   return result;
@@ -95,6 +148,12 @@ class ContextMenuImpl implements ContextMenu {
   #typeahead = "";
   #typeaheadTimer: ReturnType<typeof setTimeout> | undefined;
   #documentClosers = new Set<{ type: string; handler: EventListener }>();
+  #pointer: { x: number; y: number } | null = null;
+  #velocity: { x: number; y: number; dx: number; dy: number; at: number } | null = null;
+  #subTimers = new Map<HTMLLIElement, ReturnType<typeof setTimeout>>();
+  #subLoaders = new WeakMap<HTMLUListElement, MenuSubMenuLoader>();
+  #subGeneration = new WeakMap<HTMLUListElement, number>();
+  #openGeneration = 0;
 
   constructor(options: ContextMenuOptions = {}) {
     this.#classes = mergeClassNames(options.classNames);
@@ -130,6 +189,19 @@ class ContextMenuImpl implements ContextMenu {
         target.style.setProperty("--jscm-scroll-top", `${target.scrollTop || 0}px`);
       }
     }, true);
+    this.element.addEventListener("pointermove", (event: PointerEvent) => {
+      if (event.pointerType !== "mouse" && event.pointerType !== "pen") return;
+      if (this.#pointer) {
+        this.#velocity = {
+          x: event.clientX,
+          y: event.clientY,
+          dx: event.clientX - this.#pointer.x,
+          dy: event.clientY - this.#pointer.y,
+          at: Date.now()
+        };
+      }
+      this.#pointer = { x: event.clientX, y: event.clientY };
+    }, true);
     this.#paint(this.element);
     const mount = options.mount ?? document.body;
     mount.appendChild(this.element);
@@ -157,6 +229,7 @@ class ContextMenuImpl implements ContextMenu {
     this.#size = size;
     this.#paint(this.element);
     this.#paintSubs();
+    if (this.isOpen()) this.#limitScrollZones(this.element);
   }
 
   setRadius(radius?: string): void {
@@ -215,10 +288,13 @@ class ContextMenuImpl implements ContextMenu {
     this.element.hidden = false;
     this.element.classList.add(this.#classes.active);
     positionRoot(this.element, event);
+    this.#limitScrollZones(this.element);
     this.#focusFirst(this.element);
   }
 
   close(): void {
+    this.#openGeneration += 1;
+    this.#clearSubTimers();
     const activeElement = document.activeElement;
     const shouldRestoreFocus =
       activeElement instanceof HTMLElement &&
@@ -247,7 +323,7 @@ class ContextMenuImpl implements ContextMenu {
 
   attach(
     target: HTMLElement,
-    getItems: (event: MouseEvent) => MenuItem[] | { items: MenuItem[]; data?: unknown },
+    getItems: (event: MouseEvent) => MenuItemsResult | Promise<MenuItemsResult>,
     options: AttachOptions = {}
   ): () => void {
     const openEvents = options.openEvents ?? ["contextmenu"];
@@ -262,8 +338,7 @@ class ContextMenuImpl implements ContextMenu {
     const onOpen = (event: Event) => {
       if (!(event instanceof MouseEvent)) return;
       clearLongPress();
-      const packed = normalizeItems(getItems(event));
-      this.#open(event, packed.items, packed.data, preventDefault);
+      this.#requestOpen(event, getItems(event), preventDefault);
     };
 
     for (const type of openEvents) {
@@ -297,8 +372,7 @@ class ContextMenuImpl implements ContextMenu {
           suppressNextClick = false;
           suppressClickTimer = undefined;
         }, 1000);
-        const packed = normalizeItems(getItems(event));
-        this.#open(event, packed.items, packed.data, preventDefault);
+        this.#requestOpen(event, getItems(event), preventDefault);
       }, longPressMs);
     };
     const onPointerMove = (event: PointerEvent) => {
@@ -409,6 +483,24 @@ class ContextMenuImpl implements ContextMenu {
     cleanups: Array<() => void> = this.#customCleanups
   ): HTMLLIElement {
     const li = document.createElement("li");
+    if (item.type === "block") {
+      if (item.lines !== undefined) assertScrollLines(item.lines);
+      li.className = "jscm-block";
+      li.dataset.jscmBlock = "true";
+      li.setAttribute("role", "group");
+      const viewport = document.createElement("ul");
+      viewport.className = "jscm-block-items";
+      viewport.setAttribute("role", "presentation");
+      if (item.lines !== undefined) {
+        viewport.dataset.jscmScrollLines = String(item.lines);
+        viewport.style.setProperty("--jscm-scroll-lines", String(item.lines));
+      }
+      for (const child of item.items ?? []) {
+        viewport.appendChild(this.#createItem(child, cleanups));
+      }
+      li.appendChild(viewport);
+      return li;
+    }
     if (item.type === "custom") {
       li.className = this.#classes.custom ?? "jscm-custom";
       li.dataset.jscmCustom = "true";
@@ -457,6 +549,7 @@ class ContextMenuImpl implements ContextMenu {
       li.classList.add(this.#classes.disabled);
       li.setAttribute("aria-disabled", "true");
     }
+    if (item.danger) li.classList.add("jscm-is-danger");
 
     const prefix: HTMLElement[] = [];
     if (item.type === "checkbox" || item.type === "radio") {
@@ -485,7 +578,7 @@ class ContextMenuImpl implements ContextMenu {
 
     const label = document.createElement("label");
     label.className = this.#classes.label;
-    label.textContent = item.label;
+    writeLabel(label, item.label, item.detail);
     const inlineActions = item.inlineActions ?? [];
     if (inlineActions.length > 0) {
       li.classList.add("jscm-has-inline-actions");
@@ -571,7 +664,10 @@ class ContextMenuImpl implements ContextMenu {
       shortcut.title = item.shortcut ?? "";
     }
 
-    if (item.type === undefined && item.subMenu && item.subMenu.length > 0) {
+    const subMenuSource = item.type === undefined ? item.subMenu : undefined;
+    const subMenuLoader = typeof subMenuSource === "function" ? subMenuSource : null;
+    const subMenuItems = Array.isArray(subMenuSource) ? subMenuSource : null;
+    if (subMenuLoader || (subMenuItems && subMenuItems.length > 0)) {
       li.classList.add(this.#classes.hasSub);
       li.setAttribute("aria-haspopup", "menu");
       li.setAttribute("aria-expanded", "false");
@@ -582,7 +678,6 @@ class ContextMenuImpl implements ContextMenu {
 
       const indicator = document.createElement("span");
       indicator.className = `${this.#classes.icon} ${this.#classes.subIndicator}`;
-      indicator.textContent = "▸";
       indicator.setAttribute("aria-hidden", "true");
 
       const sub = document.createElement("ul");
@@ -593,7 +688,8 @@ class ContextMenuImpl implements ContextMenu {
         this.#onMenuKeyDown(event, sub)
       );
       this.#paint(sub);
-      for (const child of item.subMenu) {
+      if (subMenuLoader) this.#subLoaders.set(sub, subMenuLoader);
+      for (const child of subMenuItems ?? []) {
         sub.appendChild(this.#createItem(child, cleanups));
       }
 
@@ -605,13 +701,34 @@ class ContextMenuImpl implements ContextMenu {
       li.appendChild(sub);
 
       li.addEventListener("pointerenter", (event: PointerEvent) => {
-        if (event.pointerType === "mouse" || event.pointerType === "pen") {
-          this.#openSub(li, sub);
+        if (
+          item.disabled ||
+          (event.pointerType !== "mouse" && event.pointerType !== "pen")
+        ) return;
+        this.#clearSubTimer(li);
+        const openSub = this.#openSiblingSubmenu(li);
+        if (openSub && this.#aimingAt(openSub)) {
+          this.#scheduleSub(li, () => this.#openSub(li, sub));
+          return;
         }
+        this.#openSub(li, sub);
       });
       li.addEventListener("pointerleave", (event: PointerEvent) => {
-        if (event.pointerType === "mouse" || event.pointerType === "pen") {
-          this.#closeSub(li);
+        if (event.pointerType !== "mouse" && event.pointerType !== "pen") return;
+        const related = event.relatedTarget;
+        if (related instanceof Node && li.contains(related)) return;
+        if (li.classList.contains(this.#classes.active) && this.#aimingAt(sub)) {
+          this.#scheduleSub(li, () => this.#closeSub(li));
+          return;
+        }
+        this.#closeSub(li);
+      });
+      sub.addEventListener("pointerenter", () => {
+        this.#clearSubTimer(li);
+        const siblings = li.parentElement?.children;
+        if (!siblings) return;
+        for (const sibling of siblings) {
+          if (sibling instanceof HTMLLIElement) this.#clearSubTimer(sibling);
         }
       });
       li.addEventListener("click", (event) => {
@@ -628,6 +745,8 @@ class ContextMenuImpl implements ContextMenu {
     }
 
     const action = resolveAction(item);
+    const href = item.type === undefined ? item.href : undefined;
+    const hrefTarget = item.type === undefined ? item.target : undefined;
     if (item.type === undefined && item.input && action) {
       const input = document.createElement("input");
       input.type = "file";
@@ -643,25 +762,6 @@ class ContextMenuImpl implements ContextMenu {
         event.stopPropagation();
         input.click();
       });
-    } else if (action && (item.type === "checkbox" || item.type === "radio")) {
-      li.addEventListener("click", (event) => {
-        event.stopPropagation();
-        if (item.disabled) return;
-        const nextChecked =
-          item.type === "checkbox"
-            ? li.getAttribute("aria-checked") !== "true"
-            : true;
-        this.#updateChecked(li, item, nextChecked);
-        action(this.#data, undefined, nextChecked);
-        this.close();
-      });
-    } else if (action) {
-      li.addEventListener("click", (event) => {
-        event.stopPropagation();
-        if (item.disabled) return;
-        action(this.#data);
-        this.close();
-      });
     } else if (item.type === "checkbox" || item.type === "radio") {
       li.addEventListener("click", (event) => {
         event.stopPropagation();
@@ -671,6 +771,14 @@ class ContextMenuImpl implements ContextMenu {
             ? li.getAttribute("aria-checked") !== "true"
             : true;
         this.#updateChecked(li, item, nextChecked);
+        action?.(this.#data, undefined, nextChecked);
+      });
+    } else if (action || href) {
+      li.addEventListener("click", (event) => {
+        event.stopPropagation();
+        if (item.disabled) return;
+        action?.(this.#data);
+        if (href) followHref(href, hrefTarget);
         this.close();
       });
     }
@@ -695,56 +803,126 @@ class ContextMenuImpl implements ContextMenu {
     if (mark) mark.textContent = checked ? (item.type === "checkbox" ? "✓" : "●") : "";
 
     if (item.type !== "radio" || !item.radioGroup) return;
-    const siblings = itemElement.parentElement?.children;
-    if (!siblings) return;
-    for (const sibling of siblings) {
-      if (
-        sibling instanceof HTMLLIElement &&
-        sibling !== itemElement &&
-        sibling.dataset.jscmRadioGroup === item.radioGroup
-      ) {
-        const siblingItem = this.#statefulItems.get(sibling);
-        if (siblingItem) siblingItem.checked = false;
-        sibling.setAttribute("aria-checked", "false");
-        this.#itemTargets.get(sibling)?.setAttribute("aria-checked", "false");
-        const siblingMark = sibling.querySelector(".jscm-checkmark");
-        if (siblingMark) siblingMark.textContent = "";
-      }
-    }
+    const menu = this.#ownerMenu(itemElement);
+    if (!menu) return;
+    this.#forEachEntry(menu, (sibling) => {
+      if (sibling === itemElement || sibling.dataset.jscmRadioGroup !== item.radioGroup) return;
+      const siblingItem = this.#statefulItems.get(sibling);
+      if (siblingItem) siblingItem.checked = false;
+      sibling.setAttribute("aria-checked", "false");
+      this.#itemTargets.get(sibling)?.setAttribute("aria-checked", "false");
+      const siblingMark = sibling.querySelector(".jscm-checkmark");
+      if (siblingMark) siblingMark.textContent = "";
+    });
   }
 
-  #menuItems(menu: HTMLElement): HTMLLIElement[] {
-    return Array.from(menu.children).filter(
-      (child): child is HTMLLIElement =>
-        child instanceof HTMLLIElement &&
-        (child.getAttribute("role")?.startsWith("menuitem") === true ||
-          this.#itemTargets.has(child)) &&
-        child.getAttribute("aria-disabled") !== "true"
+  #ownerMenu(node: HTMLElement): HTMLElement | null {
+    let current = node.parentElement;
+    while (current) {
+      if (hasClass(current, this.#classes.root)) return current;
+      current = current.parentElement;
+    }
+    return null;
+  }
+
+  #forEachEntry(menu: HTMLElement, visit: (item: HTMLLIElement) => boolean | void): void {
+    const walk = (parent: Element): boolean => {
+      for (const child of parent.children) {
+        if (!(child instanceof HTMLLIElement)) continue;
+        if (child.dataset.jscmBlock === "true") {
+          const viewport = child.children[0];
+          if (viewport instanceof HTMLElement && walk(viewport)) return true;
+          continue;
+        }
+        if (visit(child)) return true;
+      }
+      return false;
+    };
+    walk(menu);
+  }
+
+  #isNavigable(item: HTMLLIElement): boolean {
+    return (
+      (item.getAttribute("role")?.startsWith("menuitem") === true ||
+        this.#itemTargets.has(item)) &&
+      item.getAttribute("aria-disabled") !== "true"
     );
   }
 
+  #menuItems(menu: HTMLElement): HTMLLIElement[] {
+    const items: HTMLLIElement[] = [];
+    this.#forEachEntry(menu, (child) => {
+      if (this.#isNavigable(child)) items.push(child);
+    });
+    return items;
+  }
+
   #focusFirst(menu: HTMLElement): void {
-    for (const child of menu.children) {
-      if (!(child instanceof HTMLLIElement)) continue;
+    const customControl =
+      'input:not([disabled]), button:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
+    let focused = false;
+    this.#forEachEntry(menu, (child) => {
       if (child.dataset.jscmCustom === "true") {
-        const control = child.querySelector<HTMLElement>(
-          'input:not([disabled]), button:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"]), [contenteditable="true"]'
-        );
-        if (control) {
-          control.focus();
-          return;
-        }
+        const control = child.querySelector<HTMLElement>(customControl);
+        if (!control) return;
+        control.focus();
+        focused = true;
+        return true;
       }
-      if (
-        (child.getAttribute("role")?.startsWith("menuitem") === true ||
-          this.#itemTargets.has(child)) &&
-        child.getAttribute("aria-disabled") !== "true"
-      ) {
-        this.#focusItem(child);
-        return;
+      if (!this.#isNavigable(child)) return;
+      this.#focusItem(child);
+      focused = true;
+      return true;
+    });
+    if (!focused) menu.focus();
+  }
+
+  #limitScrollZones(root: HTMLElement): void {
+    const visit = (node: Element) => {
+      if (node instanceof HTMLElement && node.dataset.jscmScrollLines) this.#capScrollZone(node);
+      for (const child of node.children) {
+        if (child instanceof HTMLElement) visit(child);
+      }
+    };
+    visit(root);
+  }
+
+  #capScrollZone(viewport: HTMLElement): void {
+    const lines = Number(viewport.dataset.jscmScrollLines);
+    if (!Number.isInteger(lines) || lines < 1) return;
+    let row: HTMLElement | null = null;
+    for (const child of viewport.children) {
+      if (child instanceof HTMLElement && hasClass(child, this.#classes.item)) {
+        row = child;
+        break;
       }
     }
-    menu.focus();
+    if (!row) {
+      const first = viewport.children[0];
+      row = first instanceof HTMLElement ? first : null;
+    }
+    if (!row) return;
+    const height = row.getBoundingClientRect().height;
+    if (!(height > 0)) return;
+    viewport.style.setProperty("max-height", `${height * lines}px`);
+  }
+
+  #revealItem(item: HTMLLIElement): void {
+    const itemRect = item.getBoundingClientRect();
+    if (itemRect.height <= 0) return;
+    let viewport = item.parentElement;
+    while (viewport instanceof HTMLElement) {
+      const viewRect = viewport.getBoundingClientRect();
+      if (viewRect.height > 0) {
+        if (itemRect.top < viewRect.top) {
+          viewport.scrollTop -= viewRect.top - itemRect.top;
+        } else if (itemRect.bottom > viewRect.bottom) {
+          viewport.scrollTop += itemRect.bottom - viewRect.bottom;
+        }
+      }
+      if (hasClass(viewport, this.#classes.root)) return;
+      viewport = viewport.parentElement;
+    }
   }
 
   #onMenuKeyDown(event: KeyboardEvent, menu: HTMLElement): void {
@@ -755,7 +933,7 @@ class ContextMenuImpl implements ContextMenu {
     } else if (event.key === "Tab") {
       this.close();
     } else if (
-      event.key === "ArrowLeft" &&
+      event.key === (isRtlElement(menu) ? "ArrowRight" : "ArrowLeft") &&
       menu !== this.element &&
       menu.parentElement instanceof HTMLLIElement
     ) {
@@ -767,12 +945,13 @@ class ContextMenuImpl implements ContextMenu {
 
   #focusItem(item: HTMLLIElement): void {
     (this.#itemTargets.get(item) ?? item).focus();
+    this.#revealItem(item);
   }
 
   #onItemKeyDown(event: KeyboardEvent, item: HTMLLIElement, fromAction = false): void {
     if (!fromAction && event.target !== (this.#itemTargets.get(item) ?? item)) return;
     if (fromAction) event.stopPropagation();
-    const menu = item.parentElement;
+    const menu = this.#ownerMenu(item);
     if (!menu) return;
     const items = this.#menuItems(menu);
     const index = items.indexOf(item);
@@ -796,10 +975,10 @@ class ContextMenuImpl implements ContextMenu {
       }, 700);
       for (let offset = 1; offset <= items.length; offset += 1) {
         const candidate = items[(index + offset) % items.length];
-        const label = candidate
-          ?.querySelector(`.${this.#classes.label}`)
-          ?.textContent?.trim()
-          .toLocaleLowerCase();
+        const label = (
+          candidate?.querySelector(".jscm-label-text") ??
+          candidate?.querySelector(`.${this.#classes.label}`)
+        )?.textContent?.trim().toLocaleLowerCase();
         if (label?.startsWith(this.#typeahead)) {
           if (candidate) this.#focusItem(candidate);
           break;
@@ -821,24 +1000,26 @@ class ContextMenuImpl implements ContextMenu {
       case "End":
         nextIndex = items.length - 1;
         break;
-      case "ArrowRight": {
-        const action = this.#itemActions.get(item)?.find((button) => !button.disabled);
-        if (action) {
-          event.preventDefault();
-          action.focus();
+      case "ArrowRight":
+      case "ArrowLeft": {
+        const forward = isRtlElement(menu) ? "ArrowLeft" : "ArrowRight";
+        if (event.key === forward) {
+          const action = this.#itemActions.get(item)?.find((button) => !button.disabled);
+          if (action) {
+            event.preventDefault();
+            action.focus();
+            return;
+          }
+          const subMenu = item.querySelector(
+            `:scope > .${this.#classes.sub}`
+          );
+          if (subMenu instanceof HTMLUListElement) {
+            event.preventDefault();
+            this.#openSub(item, subMenu);
+            this.#focusFirst(subMenu);
+          }
           return;
         }
-        const subMenu = item.querySelector(
-          `:scope > .${this.#classes.sub}`
-        );
-        if (subMenu instanceof HTMLUListElement) {
-          event.preventDefault();
-          this.#openSub(item, subMenu);
-          this.#focusFirst(subMenu);
-        }
-        return;
-      }
-      case "ArrowLeft": {
         if (menu !== this.element && menu.parentElement instanceof HTMLLIElement) {
           event.preventDefault();
           const owner = menu.parentElement;
@@ -877,6 +1058,123 @@ class ContextMenuImpl implements ContextMenu {
     if (next) this.#focusItem(next);
   }
 
+  #requestOpen(
+    event: MouseEvent,
+    result: MenuItemsResult | Promise<MenuItemsResult>,
+    preventDefault: boolean
+  ): void {
+    const generation = ++this.#openGeneration;
+    const apply = (value: MenuItemsResult) => {
+      if (generation !== this.#openGeneration) return;
+      const packed = normalizeItems(value);
+      this.#open(event, packed.items, packed.data, preventDefault);
+    };
+    if (isPromise(result)) {
+      if (preventDefault) event.preventDefault();
+      event.stopPropagation();
+      void Promise.resolve(result)
+        .then(apply)
+        .catch((error: unknown) => {
+          if (generation !== this.#openGeneration) return;
+          this.element.dispatchEvent(new CustomEvent("contextmenu:error", {
+            bubbles: true,
+            detail: { error }
+          }));
+        });
+      return;
+    }
+    apply(result);
+  }
+
+  #clearSubTimer(item: HTMLLIElement): void {
+    const timer = this.#subTimers.get(item);
+    if (timer === undefined) return;
+    clearTimeout(timer);
+    this.#subTimers.delete(item);
+  }
+
+  #clearSubTimers(): void {
+    for (const timer of this.#subTimers.values()) clearTimeout(timer);
+    this.#subTimers.clear();
+  }
+
+  #scheduleSub(item: HTMLLIElement, run: () => void): void {
+    this.#clearSubTimer(item);
+    const timer = setTimeout(() => {
+      this.#subTimers.delete(item);
+      run();
+    }, SUBMENU_INTENT_MS);
+    this.#subTimers.set(item, timer);
+  }
+
+  #aimingAt(sub: HTMLElement): boolean {
+    const velocity = this.#velocity;
+    if (!velocity || Date.now() - velocity.at > 180) return false;
+    const rect = sub.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return false;
+    const rtl = isRtlElement(sub);
+    if (rtl ? velocity.dx >= -0.5 : velocity.dx <= 0.5) return false;
+    const edge = rtl ? rect.right : rect.left;
+    const yAtEdge = velocity.y + (velocity.dy / velocity.dx) * (edge - velocity.x);
+    const slack = 12;
+    return yAtEdge >= rect.top - slack && yAtEdge <= rect.bottom + slack;
+  }
+
+  #openSiblingSubmenu(item: HTMLLIElement): HTMLElement | null {
+    const menu = this.#ownerMenu(item);
+    if (!menu) return null;
+    let found: HTMLElement | null = null;
+    this.#forEachEntry(menu, (sibling) => {
+      if (found || sibling === item || !sibling.classList.contains(this.#classes.active)) return;
+      const sub = sibling.querySelector(`:scope > .${this.#classes.sub}`);
+      if (sub instanceof HTMLElement) found = sub;
+    });
+    return found;
+  }
+
+  #statusItem(text: string): HTMLLIElement {
+    const li = document.createElement("li");
+    li.className = `${this.#classes.item} ${this.#classes.disabled}`;
+    li.setAttribute("role", "menuitem");
+    li.setAttribute("aria-disabled", "true");
+    const label = document.createElement("label");
+    label.className = this.#classes.label;
+    label.textContent = text;
+    li.appendChild(label);
+    return li;
+  }
+
+  #loadSubmenu(
+    menuItem: HTMLLIElement,
+    subMenu: HTMLUListElement,
+    loader: MenuSubMenuLoader
+  ): void {
+    if (subMenu.dataset.jscmLoaded === "true" || subMenu.dataset.jscmLoading === "true") return;
+    subMenu.dataset.jscmLoading = "true";
+    subMenu.setAttribute("aria-busy", "true");
+    subMenu.replaceChildren(this.#statusItem("Loading…"));
+    const generation = (this.#subGeneration.get(subMenu) ?? 0) + 1;
+    this.#subGeneration.set(subMenu, generation);
+    void Promise.resolve()
+      .then(() => loader(this.#data))
+      .then((items) => {
+        if (this.#subGeneration.get(subMenu) !== generation) return;
+        if (!menuItem.classList.contains(this.#classes.active)) return;
+        subMenu.replaceChildren(...items.map((child) => this.#createItem(child)));
+        delete subMenu.dataset.jscmLoading;
+        subMenu.dataset.jscmLoaded = "true";
+        subMenu.setAttribute("aria-busy", "false");
+        positionSubMenu(subMenu);
+        this.#limitScrollZones(subMenu);
+      })
+      .catch(() => {
+        if (this.#subGeneration.get(subMenu) !== generation) return;
+        subMenu.replaceChildren(this.#statusItem("Unable to load"));
+        delete subMenu.dataset.jscmLoading;
+        subMenu.setAttribute("aria-busy", "false");
+      });
+  }
+
   #closeSub(menuItem: HTMLLIElement): void {
     menuItem.classList.remove(this.#classes.active);
     menuItem.setAttribute("aria-expanded", "false");
@@ -885,18 +1183,22 @@ class ContextMenuImpl implements ContextMenu {
   }
 
   #openSub(menuItem: HTMLLIElement, subMenu: HTMLUListElement): void {
-    const siblings = menuItem.parentElement?.children;
-    if (siblings) {
-      for (const sibling of siblings) {
-        if (sibling !== menuItem && sibling instanceof HTMLLIElement) {
-          this.#closeSub(sibling);
-        }
-      }
+    const menu = this.#ownerMenu(menuItem);
+    if (menu) {
+      this.#forEachEntry(menu, (sibling) => {
+        if (sibling === menuItem) return;
+        this.#clearSubTimer(sibling);
+        this.#closeSub(sibling);
+      });
     }
+    this.#clearSubTimer(menuItem);
     menuItem.classList.add(this.#classes.active);
     menuItem.setAttribute("aria-expanded", "true");
     this.#itemTargets.get(menuItem)?.setAttribute("aria-expanded", "true");
+    const loader = this.#subLoaders.get(subMenu);
+    if (loader) this.#loadSubmenu(menuItem, subMenu, loader);
     positionSubMenu(subMenu);
+    this.#limitScrollZones(subMenu);
   }
 }
 

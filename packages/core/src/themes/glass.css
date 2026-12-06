@@ -24,6 +24,11 @@
   scrollbar-color: var(--jscm-scrollbar) transparent;
 }
 
+.jscm-context-menu[data-jscm-theme="glass"] .jscm-block-items {
+  scrollbar-width: thin;
+  scrollbar-color: var(--jscm-scrollbar) transparent;
+}
+
 .jscm-context-menu[data-jscm-theme="glass"]::before {
   content: "";
   position: absolute;
@@ -45,16 +50,19 @@
   --jscm-radius: 1rem;
 }
 
-.jscm-context-menu[data-jscm-theme="glass"]::-webkit-scrollbar {
+.jscm-context-menu[data-jscm-theme="glass"]::-webkit-scrollbar,
+.jscm-context-menu[data-jscm-theme="glass"] .jscm-block-items::-webkit-scrollbar {
   width: 0.5rem;
   height: 0.5rem;
 }
 
-.jscm-context-menu[data-jscm-theme="glass"]::-webkit-scrollbar-track {
+.jscm-context-menu[data-jscm-theme="glass"]::-webkit-scrollbar-track,
+.jscm-context-menu[data-jscm-theme="glass"] .jscm-block-items::-webkit-scrollbar-track {
   background: transparent;
 }
 
-.jscm-context-menu[data-jscm-theme="glass"]::-webkit-scrollbar-thumb {
+.jscm-context-menu[data-jscm-theme="glass"]::-webkit-scrollbar-thumb,
+.jscm-context-menu[data-jscm-theme="glass"] .jscm-block-items::-webkit-scrollbar-thumb {
   border-radius: 999px;
   background: var(--jscm-scrollbar);
 }

@@ -163,9 +163,42 @@ globalThis.JSContextMenuPresets = {
       subMenu: longMenuItems()
     },
     { type: "separator" },
-    { label: "Delete", icon: "×", disabled: true }
+    { type: "heading", label: "More" },
+    { label: "Rename", icon: "✎", detail: "Change the displayed name" },
+    {
+      label: "Documentation",
+      icon: "?",
+      href: "https://github.com/octolo/js-contextmenu",
+      target: "_blank"
+    },
+    { label: "Recent files", icon: "↻" },
+    { label: "Locked", icon: "⊘", disabled: true },
+    { label: "Delete", icon: "×", danger: true }
   ],
   long: longMenuItems(),
+  scroll: [
+    { label: "New", icon: "＋" },
+    { type: "separator" },
+    {
+      type: "block",
+      lines: 4,
+      items: [
+        { label: "Notes.txt", icon: "▣" },
+        { label: "Budget.xlsx", icon: "▣" },
+        { type: "checkbox", label: "Pin", checked: false },
+        { label: "Shared", icon: "↗", subMenu: [
+          { label: "Team", icon: "👤" },
+          { label: "Public", icon: "🔗" }
+        ] },
+        { type: "heading", label: "Older" },
+        { label: "Draft.docx", icon: "▣" },
+        { label: "Archive.zip", icon: "▣" },
+        { label: "Readme.md", icon: "▣" }
+      ]
+    },
+    { type: "separator" },
+    { label: "Properties", icon: "⚙" }
+  ],
   simple: [
     { label: "Primary action", icon: "▶" },
     { label: "Settings", icon: "⚙" }
@@ -247,6 +280,62 @@ globalThis.JSContextMenuPresets = {
     { type: "checkbox", label: "Locked option", checked: true, disabled: true },
     { type: "radio", label: "Active choice", checked: true, radioGroup: "mode" },
     { type: "radio", label: "Disabled choice", checked: false, radioGroup: "mode", disabled: true }
+  ],
+  danger: [
+    { label: "Rename", icon: "✎" },
+    { label: "Archive", icon: "▣" },
+    { type: "separator" },
+    { label: "Delete", icon: "×", danger: true }
+  ],
+  links: [
+    {
+      label: "Documentation",
+      icon: "?",
+      href: "https://github.com/octolo/js-contextmenu",
+      target: "_blank"
+    },
+    { label: "Project", icon: "↗", href: "https://github.com/octolo/js-contextmenu" }
+  ],
+  details: [
+    { label: "Rename", icon: "✎", detail: "Change the displayed name" },
+    { label: "Duplicate", icon: "⧉", detail: "Make a copy next to this item" },
+    { label: "Delete", icon: "×", danger: true, detail: "Remove it for everyone" }
+  ],
+  lazy: [
+    { label: "Recent", icon: "↻" },
+    { label: "New document", icon: "📄" }
+  ],
+  corridor: [
+    {
+      label: "Share",
+      icon: "↗",
+      subMenu: [
+        { label: "Copy link", icon: "🔗" },
+        { label: "E-mail", icon: "✉" },
+        { label: "Message", icon: "💬" }
+      ]
+    },
+    {
+      label: "Send",
+      icon: "➤",
+      subMenu: [
+        { label: "To the team", icon: "👥" },
+        { label: "To me", icon: "👤" }
+      ]
+    },
+    { label: "Open", icon: "📂" }
+  ],
+  rtl: [
+    {
+      label: "Share",
+      icon: "↗",
+      subMenu: [
+        { label: "Copy link", icon: "🔗" },
+        { label: "E-mail", icon: "✉" }
+      ]
+    },
+    { label: "Rename", icon: "✎", detail: "Change the displayed name" },
+    { label: "Delete", icon: "×", danger: true }
   ],
   "inline-actions": [
     {

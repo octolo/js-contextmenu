@@ -62,21 +62,38 @@ interface MenuItemBase {
   badge?: MenuBadge;
   /** Independent icon actions displayed alongside the label. */
   inlineActions?: MenuInlineAction[];
+  /** Muted second line under the label. */
+  detail?: string;
+  /** Draw the label as a destructive action. */
+  danger?: boolean;
   /** Preferred action handler. */
   action?: MenuAction;
   /** Legacy Octolo name for `action`. */
   function?: MenuAction;
 }
 
+/** Items supplied when a menu or submenu opens. */
+export type MenuItemsResult = MenuItem[] | { items: MenuItem[]; data?: unknown };
+
+/** Loads submenu items the first time that submenu opens. */
+export type MenuSubMenuLoader = (data?: unknown) => MenuItem[] | Promise<MenuItem[]>;
+
 export interface MenuActionItem extends MenuItemBase {
   type?: never;
-  /** Nested items; opens a submenu on hover. */
-  subMenu?: MenuItem[];
+  /**
+   * Nested items, or a loader called the first time the submenu opens.
+   * Opens on hover, click and keyboard.
+   */
+  subMenu?: MenuItem[] | MenuSubMenuLoader;
   /**
    * When true, activating the item opens a hidden file input.
    * The action then receives `(data, file)`.
    */
   input?: boolean;
+  /** Navigate here when the item is activated. `javascript:` URLs are ignored. */
+  href?: string;
+  /** Browsing context for `href`. `_blank` opens a new tab. */
+  target?: string;
 }
 
 export interface MenuCheckboxItem extends MenuItemBase {
@@ -92,6 +109,17 @@ export interface MenuRadioItem extends MenuItemBase {
 
 export interface MenuSeparator {
   type: "separator";
+}
+
+/** Wraps any menu items. `lines` limits how many rows stay visible. */
+export interface MenuBlock {
+  type: "block";
+  items?: MenuItem[];
+  /**
+   * Maximum number of visible rows. Further rows scroll inside the block.
+   * An integer greater than or equal to 1.
+   */
+  lines?: number;
 }
 
 export interface MenuHeading {
@@ -115,7 +143,8 @@ export type MenuItem =
   | MenuRadioItem
   | MenuCustomItem
   | MenuHeading
-  | MenuSeparator;
+  | MenuSeparator
+  | MenuBlock;
 
 export interface ContextMenuClassNames {
   root: string;
@@ -210,7 +239,7 @@ export interface ContextMenu {
    */
   attach(
     target: HTMLElement,
-    getItems: (event: MouseEvent) => MenuItem[] | { items: MenuItem[]; data?: unknown },
+    getItems: (event: MouseEvent) => MenuItemsResult | Promise<MenuItemsResult>,
     options?: AttachOptions
   ): () => void;
 }
@@ -222,12 +251,20 @@ interface PublicMenuItemBase {
   shortcut?: string;
   badge?: MenuBadge;
   inlineActions?: PublicMenuInlineAction[];
+  /** Muted second line under the label. */
+  detail?: string;
+  /** Draw the label as a destructive action. */
+  danger?: boolean;
 }
 
 export interface PublicMenuActionItem extends PublicMenuItemBase {
   type?: never;
   input?: boolean;
   subMenu?: PublicMenuItem[];
+  /** Navigate here when the item is activated. `javascript:` URLs are ignored. */
+  href?: string;
+  /** Browsing context for `href`. `_blank` opens a new tab. */
+  target?: string;
   /** Stable id used by the builder; stripped from runtime configs if unused. */
   id?: string;
 }
@@ -251,6 +288,16 @@ export interface PublicMenuSeparator {
   id?: string;
 }
 
+/** Wraps any menu items. `lines` limits how many rows stay visible. */
+export interface PublicMenuBlock {
+  type: "block";
+  items?: PublicMenuItem[];
+  /** Maximum number of visible rows. An integer greater than or equal to 1. */
+  lines?: number;
+  /** Stable id used by the builder; stripped from runtime configs if unused. */
+  id?: string;
+}
+
 export interface PublicMenuHeading {
   type: "heading";
   label: string;
@@ -263,4 +310,5 @@ export type PublicMenuItem =
   | PublicMenuCheckboxItem
   | PublicMenuRadioItem
   | PublicMenuHeading
-  | PublicMenuSeparator;
+  | PublicMenuSeparator
+  | PublicMenuBlock;

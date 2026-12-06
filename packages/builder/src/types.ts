@@ -8,6 +8,7 @@ import type {
   MenuSize,
   MenuTheme,
   PublicMenuActionItem,
+  PublicMenuBlock,
   PublicMenuCheckboxItem,
   PublicMenuHeading,
   PublicMenuItem,
@@ -22,6 +23,11 @@ export interface EditableActionItem extends Omit<PublicMenuActionItem, "id" | "s
 
 export interface EditableSeparator extends Omit<PublicMenuSeparator, "id"> {
   id: string;
+}
+
+export interface EditableBlock extends Omit<PublicMenuBlock, "id" | "items"> {
+  id: string;
+  items: EditableItem[];
 }
 
 export interface EditableHeading extends Omit<PublicMenuHeading, "id"> {
@@ -41,12 +47,14 @@ export type EditableItem =
   | EditableCheckboxItem
   | EditableRadioItem
   | EditableHeading
-  | EditableSeparator;
+  | EditableSeparator
+  | EditableBlock;
 export type EditableCommand =
   | EditableActionItem
   | EditableCheckboxItem
   | EditableRadioItem
-  | EditableHeading;
+  | EditableHeading
+  | EditableBlock;
 
 export interface ContextMenuBuilderTheme {
   value: string;

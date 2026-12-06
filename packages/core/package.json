@@ -1,10 +1,10 @@
 {
   "name": "@octolo/js-contextmenu",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Vanilla TypeScript context menu with submenus, icons and file actions.",
   "repository": {
     "type": "git",
-    "url": "https://github.com/octolo/js-contextmenu.git",
+    "url": "git+https://github.com/octolo/js-contextmenu.git",
     "directory": "packages/core"
   },
   "type": "module",

@@ -27,17 +27,23 @@ describe("builder model", async () => {
       `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`
     );
     const items = [
-      { label: "Parent", badge: { text: 0 }, subMenu: [
+      { label: "Parent", badge: { text: 0 }, detail: "A file", danger: true, href: "https://example.com", target: "_blank", subMenu: [
         { label: "Child", badge: { backgroundColor: "green", ariaLabel: "New" } },
         { type: "heading", label: "More actions" }
       ] },
-      { type: "checkbox", label: "Check", checked: true, badge: { text: "New" } },
+      { type: "checkbox", label: "Check", checked: true, badge: { text: "New" }, detail: "Show more", danger: true },
       { type: "radio", label: "Radio", checked: false, radioGroup: "group", badge: {} },
-      { type: "heading", label: "Other" }
+      { type: "heading", label: "Other" },
+      { type: "block", lines: 4, items: [
+        { label: "Notes" },
+        { type: "heading", label: "Older" }
+      ] }
     ];
     const editable = cloneItems(items);
     assert.deepEqual(toPublic(editable), items);
     assert.equal(editable[3].type, "heading");
+    assert.equal(editable[4].type, "block");
+    assert.equal(editable[4].lines, 4);
     editable[0].badge.text = 4;
     assert.equal(items[0].badge.text, 0);
     const exported = toPublic(editable);

@@ -6,7 +6,7 @@ Small / Normal / Large sizes.
 The "Add heading" button inserts a non-clickable `{ type: "heading", label }`
 section title at the root or in a submenu. The "Add separator" button inserts
 a `{ type: "separator" }` item. The form also supports checkboxes, radio
-groups, initial states and displayed shortcuts.
+groups, initial states, a second line, a destructive style, links and displayed shortcuts.
 The item editor also supports notification dots and text or number badges,
 with per-item text and background colors and an accessible description.
 Leave badge text empty for a dot. Badges are included in the exported menu JSON.
@@ -20,9 +20,12 @@ including actions in a submenu. Right-click the preview area to open the menu.
 Shortcuts are hidden by default in the preview; pass `showShortcuts: true`
 to display them. The `complete.html` preset enables label wrapping and limits
 menu width to 260px. It shows every item kind together, including a five-level
-submenu that moves left, up or down when it would leave the screen.
+submenu, a submenu loaded on open, a destructive action, a link, a detail line
+and a right-to-left switch. Submenus move left, up or down when they would leave
+the screen. Moving toward an open submenu does not switch to the row underneath.
 Each kind also has its own page, listed in `presets/index.html`. The `long.html` preset tests scrolling
-in a long root menu.
+in a long root menu. The `scroll.html` preset wraps recent files in a block
+capped at four rows with `lines: 4`.
 The `sections.html` preset demonstrates editable headings at the root and in a
 submenu, together with an input, checkbox, select, button and div in the same
 preview menu. The custom renderer cannot be represented in the builder's JSON.

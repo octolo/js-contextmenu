@@ -11,6 +11,7 @@ import type {
 } from "@octolo/js-contextmenu";
 import {
   cloneItems,
+  emptyBlock,
   emptyHeading,
   emptyItem,
   emptySeparator,
@@ -213,16 +214,20 @@ function shell(
     <form method="dialog" data-editor>
       <h2 data-editor-title>Item</h2>
       <div class="jscmb-dialog-body">
-        <label>Label<input name="label" type="text" required></label>
+        <label data-label-field>Label<input name="label" type="text" required></label>
         <label>Type<select name="itemType">
           <option value="action">Action</option>
           <option value="checkbox">Checkbox</option>
           <option value="radio">Radio option</option>
           <option value="heading">Heading</option>
+          <option value="block">Block</option>
         </select></label>
         <label data-item-field>Symbol (Unicode / text)<input name="iconText" type="text" placeholder="★ or content_copy"></label>
         <label data-item-field>CSS class (optional)<input name="iconClass" type="text" placeholder="material-symbols-outlined or fa-solid fa-star"></label>
         <label data-item-field>Displayed shortcut<input name="shortcut" type="text" placeholder="⌘S"></label>
+        <label data-item-field>Detail<input name="detail" type="text" placeholder="Second line"></label>
+        <label data-item-field data-link-field>Link URL<input name="href" type="text" placeholder="https://…"></label>
+        <label data-item-field data-link-field>Link target<input name="target" type="text" placeholder="_self or _blank"></label>
         <label class="jscmb-badge-toggle" data-item-field><input name="badgeEnabled" type="checkbox"> Notification badge</label>
         <fieldset class="jscmb-badge-fields" data-badge-fields data-item-field disabled>
           <legend>Notification badge</legend>
@@ -233,10 +238,12 @@ function shell(
         </fieldset>
         <div class="jscmb-checks" data-item-field>
           <label><input name="disabled" type="checkbox"> Disabled</label>
+          <label><input name="danger" type="checkbox"> Destructive</label>
           <label data-file-input-field><input name="input" type="checkbox"> File picker</label>
           <label data-checked-field><input name="checked" type="checkbox"> Checked / selected</label>
         </div>
         <label data-radio-group-field data-item-field>Radio group<input name="radioGroup" type="text" value="default"></label>
+        <label data-block-field>Visible lines<input name="lines" type="number" min="1" step="1" placeholder="All"></label>
         <fieldset data-item-field data-inline-field>
           <legend>Inline icon actions</legend>
           <div data-inline-actions></div>
@@ -253,6 +260,18 @@ function shell(
 </div>`;
 }
 
+function childList(item: EditableItem): EditableItem[] | null {
+  if (item.type === "block") {
+    if (!item.items) item.items = [];
+    return item.items;
+  }
+  if (item.type === undefined) {
+    if (!item.subMenu) item.subMenu = [];
+    return item.subMenu;
+  }
+  return null;
+}
+
 function runtimeItems(
   items: EditableItem[],
   onAction: (label: string, checked?: boolean) => void
@@ -260,11 +279,20 @@ function runtimeItems(
   return items.map((item) => {
     if (item.type === "heading") return { type: "heading", label: item.label };
     if (item.type === "separator") return { type: "separator" };
+    if (item.type === "block") {
+      return {
+        type: "block",
+        ...(item.lines !== undefined ? { lines: item.lines } : {}),
+        ...(item.items.length > 0 ? { items: runtimeItems(item.items, onAction) } : {})
+      };
+    }
     const base = {
       label: item.label,
       ...(item.icon ? { icon: item.icon } : {}),
       ...(item.disabled ? { disabled: true } : {}),
       ...(item.shortcut ? { shortcut: item.shortcut } : {}),
+      ...(item.detail ? { detail: item.detail } : {}),
+      ...(item.danger ? { danger: true } : {}),
       ...(item.badge ? { badge: { ...item.badge } } : {}),
       ...(item.inlineActions ? {
         inlineActions: item.inlineActions.map((inlineAction) => ({
@@ -304,11 +332,16 @@ function runtimeItems(
       };
     }
     if (item.type === undefined && item.subMenu && item.subMenu.length > 0) {
-      return { ...base, subMenu: runtimeItems(item.subMenu, onAction) };
+      return {
+        ...base,
+        subMenu: runtimeItems(item.subMenu, onAction)
+      };
     }
     return {
       ...base,
       ...(item.input ? { input: true } : {}),
+      ...(item.href ? { href: item.href } : {}),
+      ...(item.target ? { target: item.target } : {}),
       action: (_data?: unknown, file?: File) => {
         onAction(file ? `${item.label} → ${file.name}` : item.label);
       }
@@ -655,6 +688,10 @@ export function createContextMenuBuilder(
     const iconTextInput = form.elements.namedItem("iconText");
     const iconClassInput = form.elements.namedItem("iconClass");
     const shortcutInput = form.elements.namedItem("shortcut");
+    const detailInput = form.elements.namedItem("detail");
+    const hrefInput = form.elements.namedItem("href");
+    const targetInput = form.elements.namedItem("target");
+    const dangerInput = form.elements.namedItem("danger");
     const badgeEnabled = form.elements.namedItem("badgeEnabled");
     const badgeText = form.elements.namedItem("badgeText");
     const badgeColor = form.elements.namedItem("badgeColor");
@@ -664,11 +701,16 @@ export function createContextMenuBuilder(
     const fileInput = form.elements.namedItem("input");
     const checkedInput = form.elements.namedItem("checked");
     const radioGroupInput = form.elements.namedItem("radioGroup");
+    const linesInput = form.elements.namedItem("lines");
     if (!(labelInput instanceof HTMLInputElement)) return;
     if (!(typeInput instanceof HTMLSelectElement)) return;
     if (!(iconTextInput instanceof HTMLInputElement)) return;
     if (!(iconClassInput instanceof HTMLInputElement)) return;
     if (!(shortcutInput instanceof HTMLInputElement)) return;
+    if (!(detailInput instanceof HTMLInputElement)) return;
+    if (!(hrefInput instanceof HTMLInputElement)) return;
+    if (!(targetInput instanceof HTMLInputElement)) return;
+    if (!(dangerInput instanceof HTMLInputElement)) return;
     if (!(badgeEnabled instanceof HTMLInputElement)) return;
     if (!(badgeText instanceof HTMLInputElement)) return;
     if (!(badgeColor instanceof HTMLInputElement)) return;
@@ -678,7 +720,8 @@ export function createContextMenuBuilder(
     if (!(fileInput instanceof HTMLInputElement)) return;
     if (!(checkedInput instanceof HTMLInputElement)) return;
     if (!(radioGroupInput instanceof HTMLInputElement)) return;
-    const actionItem = item?.type === "heading" ? undefined : item;
+    if (!(linesInput instanceof HTMLInputElement)) return;
+    const actionItem = item && item.type !== "heading" && item.type !== "block" ? item : undefined;
     const iconFields = readIconFields(actionItem?.icon);
     typeInput.value =
       item?.type === "checkbox"
@@ -687,12 +730,18 @@ export function createContextMenuBuilder(
           ? "radio"
           : item?.type === "heading"
             ? "heading"
+            : item?.type === "block"
+              ? "block"
           : "action";
-    editorTitle.textContent = item ? "Edit item" : "New action";
-    labelInput.value = item?.label ?? "New action";
+    editorTitle.textContent = item?.type === "block" ? "Edit block" : item ? "Edit item" : "New action";
+    labelInput.value = item?.type === "block" ? "" : item?.label ?? "New action";
     iconTextInput.value = iconFields.text || (item ? "" : "●");
     iconClassInput.value = iconFields.className;
     shortcutInput.value = actionItem?.shortcut ?? "";
+    detailInput.value = actionItem?.detail ?? "";
+    dangerInput.checked = Boolean(actionItem?.danger);
+    hrefInput.value = item && item.type === undefined ? item.href ?? "" : "";
+    targetInput.value = item && item.type === undefined ? item.target ?? "" : "";
     badgeEnabled.checked = actionItem?.badge !== undefined;
     badgeText.value = actionItem?.badge?.text === undefined ? "" : String(actionItem.badge.text);
     badgeColor.value = actionItem?.badge?.color ?? "";
@@ -707,6 +756,8 @@ export function createContextMenuBuilder(
       (item?.type === "checkbox" || item?.type === "radio") &&
       item.checked;
     radioGroupInput.value = item?.type === "radio" ? item.radioGroup : "default";
+    linesInput.value = item && item.type === "block" && item.lines !== undefined ? String(item.lines) : "";
+    linesInput.setCustomValidity("");
     inlineActionsHost.innerHTML = "";
     for (const action of actionItem?.inlineActions ?? []) addInlineAction(action);
     syncEditorTypeFields(typeInput.value);
@@ -817,16 +868,28 @@ export function createContextMenuBuilder(
 
   function syncEditorTypeFields(type: string): void {
     const heading = type === "heading";
+    const block = type === "block";
+    const structural = heading || block;
     for (const field of root.querySelectorAll("[data-item-field]")) {
-      if (field instanceof HTMLElement) field.hidden = heading;
+      if (field instanceof HTMLElement) field.hidden = structural;
     }
+    const labelField = query(container, "[data-label-field]");
+    if (labelField instanceof HTMLElement) labelField.hidden = block;
+    const labelInput = form.elements.namedItem("label");
+    if (labelInput instanceof HTMLInputElement) labelInput.required = !block;
     const checkedField = query(container, "[data-checked-field]");
     const fileInputField = query(container, "[data-file-input-field]");
     const radioGroupField = query(container, "[data-radio-group-field]");
     const inlineField = query(container, "[data-inline-field]");
     if (!(inlineField instanceof HTMLFieldSetElement)) throw new TypeError("Missing inline action controls");
-    inlineField.disabled = heading;
-    checkedField.hidden = type === "action";
+    inlineField.disabled = structural;
+    for (const field of root.querySelectorAll("[data-link-field]")) {
+      if (field instanceof HTMLElement) field.hidden = type !== "action";
+    }
+    for (const field of root.querySelectorAll("[data-block-field]")) {
+      if (field instanceof HTMLElement) field.hidden = !block;
+    }
+    checkedField.hidden = type === "action" || structural;
     fileInputField.hidden = type !== "action";
     radioGroupField.hidden = type !== "radio";
   }
@@ -842,8 +905,9 @@ export function createContextMenuBuilder(
     event.preventDefault();
     const data = new FormData(form);
     const itemType = String(data.get("itemType") ?? "action");
-    if (itemType !== "heading" && data.get("badgeEnabled") === "on" && !validateBadgeColors()) return;
-    const inlineActions = itemType === "heading" ? [] : readInlineActions();
+    const structural = itemType === "heading" || itemType === "block";
+    if (!structural && data.get("badgeEnabled") === "on" && !validateBadgeColors()) return;
+    const inlineActions = structural ? [] : readInlineActions();
     if (!inlineActions) return;
     const label = String(data.get("label") ?? "").trim() || "Untitled";
     const icon = writeIcon(
@@ -851,11 +915,27 @@ export function createContextMenuBuilder(
       String(data.get("iconClass") ?? "")
     );
     const shortcut = String(data.get("shortcut") ?? "").trim();
+    const detail = String(data.get("detail") ?? "").trim();
+    const href = String(data.get("href") ?? "").trim();
+    const target = String(data.get("target") ?? "").trim();
     const disabled = data.get("disabled") === "on";
+    const danger = data.get("danger") === "on";
     const input = data.get("input") === "on";
     const checked = data.get("checked") === "on";
     const radioGroup =
       String(data.get("radioGroup") ?? "").trim() || "default";
+    const linesText = String(data.get("lines") ?? "").trim();
+    const lines = Number(linesText);
+    const linesInput = form.elements.namedItem("lines");
+    if (itemType === "block" && linesText) {
+      if (!(linesInput instanceof HTMLInputElement)) throw new TypeError("Missing lines");
+      const valid = Number.isInteger(lines) && lines >= 1;
+      linesInput.setCustomValidity(valid ? "" : "Enter an integer of at least 1.");
+      if (!valid) {
+        linesInput.reportValidity();
+        return;
+      }
+    }
     const existing = editingId ? findItem(items, editingId)?.item : undefined;
     const badge = readBadge(data, existing && "badge" in existing ? existing.badge : undefined);
     const id = existing?.id ?? emptyItem(label).id;
@@ -865,12 +945,21 @@ export function createContextMenuBuilder(
       ...(icon !== undefined ? { icon } : {}),
       ...(disabled ? { disabled: true } : {}),
       ...(shortcut ? { shortcut } : {}),
+      ...(detail ? { detail } : {}),
+      ...(danger ? { danger: true } : {}),
       ...(badge !== undefined ? { badge } : {}),
       ...(inlineActions.length > 0 ? { inlineActions } : {})
     };
     let updated: EditableCommand;
     if (itemType === "heading") {
       updated = { type: "heading", id, label };
+    } else if (itemType === "block") {
+      updated = {
+        type: "block",
+        id,
+        ...(linesText ? { lines } : {}),
+        items: existing?.type === "block" ? existing.items : []
+      };
     } else if (itemType === "checkbox") {
       updated = { ...base, type: "checkbox", checked };
     } else if (itemType === "radio") {
@@ -879,6 +968,8 @@ export function createContextMenuBuilder(
       updated = {
         ...base,
         ...(input ? { input: true } : {}),
+        ...(href ? { href } : {}),
+        ...(target ? { target } : {}),
         ...(existing && existing.type === undefined && existing.subMenu
           ? { subMenu: existing.subMenu }
           : {})
@@ -967,7 +1058,7 @@ export function createContextMenuBuilder(
     const target = event.target;
     if (
       target instanceof HTMLInputElement &&
-      (target.name === "badgeColor" || target.name === "badgeBackgroundColor")
+      (target.name === "badgeColor" || target.name === "badgeBackgroundColor" || target.name === "lines")
     ) {
       target.setCustomValidity("");
     }
@@ -996,6 +1087,22 @@ export function createContextMenuBuilder(
       openEditor(null);
       return;
     }
+    const addBlock = event.target.closest("[data-add-block]");
+    if (addBlock instanceof HTMLElement && addBlock.dataset.addBlock) {
+      const owner = addBlock.dataset.addBlock;
+      const block = emptyBlock();
+      if (owner === "root") {
+        items.push(block);
+      } else {
+        const found = findItem(items, owner);
+        const children = found ? childList(found.item) : null;
+        if (!children) return;
+        children.push(block);
+      }
+      redraw();
+      openEditor(block);
+      return;
+    }
     const addHeading = event.target.closest("[data-add-heading]");
     if (addHeading instanceof HTMLElement && addHeading.dataset.addHeading) {
       const owner = addHeading.dataset.addHeading;
@@ -1004,9 +1111,9 @@ export function createContextMenuBuilder(
         items.push(heading);
       } else {
         const found = findItem(items, owner);
-        if (!found || found.item.type !== undefined) return;
-        if (!found.item.subMenu) found.item.subMenu = [];
-        found.item.subMenu.push(heading);
+        const children = found ? childList(found.item) : null;
+        if (!children) return;
+        children.push(heading);
       }
       redraw();
       openEditor(heading);
@@ -1021,10 +1128,10 @@ export function createContextMenuBuilder(
     const addChild = event.target.closest("[data-add-child]");
     if (addChild instanceof HTMLElement) {
       const found = findItem(items, addChild.dataset.addChild);
-      if (!found || found.item.type !== undefined) return;
-      if (!found.item.subMenu) found.item.subMenu = [];
+      const children = found ? childList(found.item) : null;
+      if (!children) return;
       const child = emptyItem("Sub-action");
-      found.item.subMenu.push(child);
+      children.push(child);
       redraw();
       openEditor(child);
       return;
@@ -1037,9 +1144,9 @@ export function createContextMenuBuilder(
         items.push(separator);
       } else {
         const found = findItem(items, owner);
-        if (!found || found.item.type !== undefined) return;
-        if (!found.item.subMenu) found.item.subMenu = [];
-        found.item.subMenu.push(separator);
+        const children = found ? childList(found.item) : null;
+        if (!children) return;
+        children.push(separator);
       }
       redraw();
       return;

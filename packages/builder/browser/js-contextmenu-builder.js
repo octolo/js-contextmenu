@@ -47,6 +47,14 @@ var JSContextMenuBuilder = (() => {
         return { type: "heading", id, label: item.label };
       }
       if (item.type === "separator") return { type: "separator", id };
+      if (item.type === "block") {
+        return {
+          type: "block",
+          id,
+          ...item.lines !== void 0 ? { lines: item.lines } : {},
+          items: cloneItems(item.items ?? [])
+        };
+      }
       if (item.type === "checkbox") {
         return {
           type: "checkbox",
@@ -57,7 +65,8 @@ var JSContextMenuBuilder = (() => {
           ...item.disabled !== void 0 ? { disabled: item.disabled } : {},
           ...item.shortcut !== void 0 ? { shortcut: item.shortcut } : {},
           ...item.badge !== void 0 ? { badge: { ...item.badge } } : {},
-          ...item.inlineActions !== void 0 ? { inlineActions: cloneInlineActions(item.inlineActions) } : {}
+          ...item.inlineActions !== void 0 ? { inlineActions: cloneInlineActions(item.inlineActions) } : {},
+          ...presentation(item)
         };
       }
       if (item.type === "radio") {
@@ -71,7 +80,8 @@ var JSContextMenuBuilder = (() => {
           ...item.disabled !== void 0 ? { disabled: item.disabled } : {},
           ...item.shortcut !== void 0 ? { shortcut: item.shortcut } : {},
           ...item.badge !== void 0 ? { badge: { ...item.badge } } : {},
-          ...item.inlineActions !== void 0 ? { inlineActions: cloneInlineActions(item.inlineActions) } : {}
+          ...item.inlineActions !== void 0 ? { inlineActions: cloneInlineActions(item.inlineActions) } : {},
+          ...presentation(item)
         };
       }
       return {
@@ -83,9 +93,23 @@ var JSContextMenuBuilder = (() => {
         ...item.badge !== void 0 ? { badge: { ...item.badge } } : {},
         ...item.inlineActions !== void 0 ? { inlineActions: cloneInlineActions(item.inlineActions) } : {},
         ...item.input !== void 0 ? { input: item.input } : {},
+        ...presentation(item),
+        ...linkFields(item),
         ...item.subMenu ? { subMenu: cloneItems(item.subMenu) } : {}
       };
     });
+  }
+  function presentation(item) {
+    return {
+      ...item.danger ? { danger: true } : {},
+      ...item.detail ? { detail: item.detail } : {}
+    };
+  }
+  function linkFields(item) {
+    return {
+      ...item.href ? { href: item.href } : {},
+      ...item.target ? { target: item.target } : {}
+    };
   }
   function cloneInlineActions(actions) {
     return actions.map((action) => ({ ...action, icon: cloneIcon(action.icon) }));
@@ -104,6 +128,12 @@ var JSContextMenuBuilder = (() => {
         return out2;
       }
       if (item.type === "separator") return { type: "separator" };
+      if (item.type === "block") {
+        const out2 = { type: "block" };
+        if (item.lines !== void 0) out2.lines = item.lines;
+        if (item.items.length > 0) out2.items = toPublic(item.items);
+        return out2;
+      }
       if (item.type === "checkbox") {
         const out2 = {
           type: "checkbox",
@@ -116,6 +146,7 @@ var JSContextMenuBuilder = (() => {
         if (item.shortcut) out2.shortcut = item.shortcut;
         if (item.badge !== void 0) out2.badge = { ...item.badge };
         if (item.inlineActions !== void 0) out2.inlineActions = cloneInlineActions(item.inlineActions);
+        Object.assign(out2, presentation(item));
         return out2;
       }
       if (item.type === "radio") {
@@ -131,6 +162,7 @@ var JSContextMenuBuilder = (() => {
         if (item.shortcut) out2.shortcut = item.shortcut;
         if (item.badge !== void 0) out2.badge = { ...item.badge };
         if (item.inlineActions !== void 0) out2.inlineActions = cloneInlineActions(item.inlineActions);
+        Object.assign(out2, presentation(item));
         return out2;
       }
       const out = { label: item.label };
@@ -141,6 +173,7 @@ var JSContextMenuBuilder = (() => {
       if (item.badge !== void 0) out.badge = { ...item.badge };
       if (item.inlineActions !== void 0) out.inlineActions = cloneInlineActions(item.inlineActions);
       if (item.input) out.input = true;
+      Object.assign(out, presentation(item), linkFields(item));
       if (item.subMenu && item.subMenu.length > 0) out.subMenu = toPublic(item.subMenu);
       return out;
     });
@@ -162,8 +195,9 @@ var JSContextMenuBuilder = (() => {
       const item = items[index];
       if (!item) continue;
       if (item.id === id) return { item, list: items, index };
-      if (item.type === void 0 && item.subMenu) {
-        const nested = findItem(item.subMenu, id);
+      const children = item.type === "block" ? item.items : item.type === void 0 ? item.subMenu : void 0;
+      if (children) {
+        const nested = findItem(children, id);
         if (nested) return nested;
       }
     }
@@ -196,6 +230,9 @@ var JSContextMenuBuilder = (() => {
   function emptyHeading(label = "New section") {
     return { type: "heading", id: nextId(), label };
   }
+  function emptyBlock() {
+    return { type: "block", id: nextId(), items: [] };
+  }
   function readIconFields(icon) {
     if (icon == null || icon === "") return { text: "", className: "" };
     if (typeof icon === "string") return { text: icon, className: "" };
@@ -221,6 +258,7 @@ var JSContextMenuBuilder = (() => {
     if (item.type === "separator") return "separator";
     if (item.type === "checkbox") return `checkbox (${item.checked ? "checked" : "unchecked"})`;
     if (item.type === "radio") return `option (${item.checked ? "selected" : "not selected"})`;
+    if (item.type === "block") return item.lines ? `block, ${item.lines} lines` : "block";
     if (item.subMenu && item.subMenu.length > 0) return "submenu";
     if (item.input) return "file";
     if (item.disabled) return "disabled";
@@ -231,7 +269,7 @@ var JSContextMenuBuilder = (() => {
     return `<span class="jscmb-actions">${actionIcon("edit", id, "Edit", "\u2699")}${addChild}${actionIcon("up", id, "Move up", "\u2191")}${actionIcon("down", id, "Move down", "\u2193")}${actionIcon("remove", id, "Delete", "\xD7")}</span>`;
   }
   function nestedActions(id) {
-    return `<span class="jscmb-actions">${actionIcon("add-child", id, "Add sub-item", "\u25A3")}${actionIcon("add-heading", id, "Add heading", "T")}${actionIcon("add-separator", id, "Add separator", "\u2015")}${actionIcon("edit", id, "Edit", "\u2699")}${actionIcon("up", id, "Move up", "\u2191")}${actionIcon("down", id, "Move down", "\u2193")}${actionIcon("remove", id, "Delete", "\xD7")}</span>`;
+    return `<span class="jscmb-actions">${actionIcon("add-child", id, "Add sub-item", "\u25A3")}${actionIcon("add-heading", id, "Add heading", "T")}${actionIcon("add-separator", id, "Add separator", "\u2015")}${actionIcon("add-block", id, "Add block", "\u25A2")}${actionIcon("edit", id, "Edit", "\u2699")}${actionIcon("up", id, "Move up", "\u2191")}${actionIcon("down", id, "Move down", "\u2193")}${actionIcon("remove", id, "Delete", "\xD7")}</span>`;
   }
   function separatorActions(id) {
     return `<span class="jscmb-actions">${actionIcon("up", id, "Move up", "\u2191")}${actionIcon("down", id, "Move down", "\u2193")}${actionIcon("remove", id, "Delete", "\xD7")}</span>`;
@@ -246,11 +284,17 @@ var JSContextMenuBuilder = (() => {
   function renderLeaf(item) {
     const label = escapeText(item.label);
     const kind = escapeText(itemKind(item));
+    const notes = [
+      kind,
+      item.danger ? "destructive" : "",
+      item.detail ? "detail" : "",
+      item.type === void 0 && item.href ? "link" : ""
+    ].filter(Boolean).join(", ");
     const fields = readIconFields(item.icon);
     const preview = escapeText(iconPreview(item.icon) || (fields.className ? "" : "\xB7"));
     const iconClass = ["jscmb-item-icon", fields.className].filter(Boolean).join(" ");
     const shortcut = item.shortcut ? `<kbd class="jscmb-shortcut">${escapeText(item.shortcut)}</kbd>` : "";
-    return `<div class="jscmb-item" data-node-id="${escapeText(item.id)}"><b class="jscmb-handle" title="${preview || fields.className}">\u2630</b><span class="jscmb-name" title="${label} (${kind})"><span class="${escapeText(iconClass)}" aria-hidden="true">${preview}</span>${label} <small>(${kind})</small></span>${shortcut}${leafActions(item.id, item.type === void 0)}</div>`;
+    return `<div class="jscmb-item" data-node-id="${escapeText(item.id)}"><b class="jscmb-handle" title="${preview || fields.className}">\u2630</b><span class="jscmb-name" title="${label} (${notes})"><span class="${escapeText(iconClass)}" aria-hidden="true">${preview}</span>${label} <small>(${notes})</small></span>${shortcut}${leafActions(item.id, item.type === void 0)}</div>`;
   }
   function renderSeparator(item) {
     return `<div class="jscmb-item jscmb-separator-node" data-node-id="${escapeText(item.id)}"><b class="jscmb-handle" title="Separator">\u2630</b><span class="jscmb-separator-preview" role="separator" aria-label="Separator"></span>${separatorActions(item.id)}</div>`;
@@ -265,9 +309,15 @@ var JSContextMenuBuilder = (() => {
     const children = item.subMenu ?? [];
     return `<div class="jscmb-nested" data-node-id="${escapeText(item.id)}"><div class="jscmb-nested-header"><b class="jscmb-handle" title="${preview}">\u2630</b><strong class="jscmb-name" title="${label}"><span class="jscmb-title">${label}</span><small>submenu</small></strong>${nestedActions(item.id)}</div>${renderList(children, item.id)}</div>`;
   }
+  function renderBlock(item) {
+    const children = item.items ?? [];
+    const kind = item.lines ? `block, ${item.lines} lines` : "block";
+    return `<div class="jscmb-nested" data-node-id="${escapeText(item.id)}"><div class="jscmb-nested-header"><b class="jscmb-handle" title="Block">\u2630</b><strong class="jscmb-name" title="Block"><span class="jscmb-title">Block</span><small>${escapeText(kind)}</small></strong>${nestedActions(item.id)}</div>${renderList(children, item.id)}</div>`;
+  }
   function renderNode(item) {
     if (item.type === "heading") return renderHeading(item);
     if (item.type === "separator") return renderSeparator(item);
+    if (item.type === "block") return renderBlock(item);
     if (item.type === void 0 && item.subMenu && item.subMenu.length > 0) {
       return renderNested(item);
     }
@@ -275,7 +325,7 @@ var JSContextMenuBuilder = (() => {
   }
   function renderTree(items, title = "Menu") {
     const heading = escapeText(title);
-    return `<div class="jscmb-nested jscmb-root"><div class="jscmb-nested-header"><strong class="jscmb-name" title="${heading}"><span class="jscmb-title">${heading}</span><small>menu</small></strong><span class="jscmb-actions">${actionIcon("add-root", "root", "Add action", "\u25A3")}${actionIcon("add-heading", "root", "Add heading", "T")}${actionIcon("add-separator", "root", "Add separator", "\u2015")}</span></div>${renderList(items, "root")}</div>`;
+    return `<div class="jscmb-nested jscmb-root"><div class="jscmb-nested-header"><strong class="jscmb-name" title="${heading}"><span class="jscmb-title">${heading}</span><small>menu</small></strong><span class="jscmb-actions">${actionIcon("add-root", "root", "Add action", "\u25A3")}${actionIcon("add-heading", "root", "Add heading", "T")}${actionIcon("add-separator", "root", "Add separator", "\u2015")}${actionIcon("add-block", "root", "Add block", "\u25A2")}</span></div>${renderList(items, "root")}</div>`;
   }
 
   // src/palette.ts
@@ -467,16 +517,20 @@ var JSContextMenuBuilder = (() => {
     <form method="dialog" data-editor>
       <h2 data-editor-title>Item</h2>
       <div class="jscmb-dialog-body">
-        <label>Label<input name="label" type="text" required></label>
+        <label data-label-field>Label<input name="label" type="text" required></label>
         <label>Type<select name="itemType">
           <option value="action">Action</option>
           <option value="checkbox">Checkbox</option>
           <option value="radio">Radio option</option>
           <option value="heading">Heading</option>
+          <option value="block">Block</option>
         </select></label>
         <label data-item-field>Symbol (Unicode / text)<input name="iconText" type="text" placeholder="\u2605 or content_copy"></label>
         <label data-item-field>CSS class (optional)<input name="iconClass" type="text" placeholder="material-symbols-outlined or fa-solid fa-star"></label>
         <label data-item-field>Displayed shortcut<input name="shortcut" type="text" placeholder="\u2318S"></label>
+        <label data-item-field>Detail<input name="detail" type="text" placeholder="Second line"></label>
+        <label data-item-field data-link-field>Link URL<input name="href" type="text" placeholder="https://\u2026"></label>
+        <label data-item-field data-link-field>Link target<input name="target" type="text" placeholder="_self or _blank"></label>
         <label class="jscmb-badge-toggle" data-item-field><input name="badgeEnabled" type="checkbox"> Notification badge</label>
         <fieldset class="jscmb-badge-fields" data-badge-fields data-item-field disabled>
           <legend>Notification badge</legend>
@@ -487,10 +541,12 @@ var JSContextMenuBuilder = (() => {
         </fieldset>
         <div class="jscmb-checks" data-item-field>
           <label><input name="disabled" type="checkbox"> Disabled</label>
+          <label><input name="danger" type="checkbox"> Destructive</label>
           <label data-file-input-field><input name="input" type="checkbox"> File picker</label>
           <label data-checked-field><input name="checked" type="checkbox"> Checked / selected</label>
         </div>
         <label data-radio-group-field data-item-field>Radio group<input name="radioGroup" type="text" value="default"></label>
+        <label data-block-field>Visible lines<input name="lines" type="number" min="1" step="1" placeholder="All"></label>
         <fieldset data-item-field data-inline-field>
           <legend>Inline icon actions</legend>
           <div data-inline-actions></div>
@@ -506,15 +562,35 @@ var JSContextMenuBuilder = (() => {
   </dialog>
 </div>`;
   }
+  function childList(item) {
+    if (item.type === "block") {
+      if (!item.items) item.items = [];
+      return item.items;
+    }
+    if (item.type === void 0) {
+      if (!item.subMenu) item.subMenu = [];
+      return item.subMenu;
+    }
+    return null;
+  }
   function runtimeItems(items, onAction) {
     return items.map((item) => {
       if (item.type === "heading") return { type: "heading", label: item.label };
       if (item.type === "separator") return { type: "separator" };
+      if (item.type === "block") {
+        return {
+          type: "block",
+          ...item.lines !== void 0 ? { lines: item.lines } : {},
+          ...item.items.length > 0 ? { items: runtimeItems(item.items, onAction) } : {}
+        };
+      }
       const base = {
         label: item.label,
         ...item.icon ? { icon: item.icon } : {},
         ...item.disabled ? { disabled: true } : {},
         ...item.shortcut ? { shortcut: item.shortcut } : {},
+        ...item.detail ? { detail: item.detail } : {},
+        ...item.danger ? { danger: true } : {},
         ...item.badge ? { badge: { ...item.badge } } : {},
         ...item.inlineActions ? {
           inlineActions: item.inlineActions.map((inlineAction) => ({
@@ -551,11 +627,16 @@ var JSContextMenuBuilder = (() => {
         };
       }
       if (item.type === void 0 && item.subMenu && item.subMenu.length > 0) {
-        return { ...base, subMenu: runtimeItems(item.subMenu, onAction) };
+        return {
+          ...base,
+          subMenu: runtimeItems(item.subMenu, onAction)
+        };
       }
       return {
         ...base,
         ...item.input ? { input: true } : {},
+        ...item.href ? { href: item.href } : {},
+        ...item.target ? { target: item.target } : {},
         action: (_data, file) => {
           onAction(file ? `${item.label} \u2192 ${file.name}` : item.label);
         }
@@ -868,6 +949,10 @@ var JSContextMenuBuilder = (() => {
       const iconTextInput = form.elements.namedItem("iconText");
       const iconClassInput = form.elements.namedItem("iconClass");
       const shortcutInput = form.elements.namedItem("shortcut");
+      const detailInput = form.elements.namedItem("detail");
+      const hrefInput = form.elements.namedItem("href");
+      const targetInput = form.elements.namedItem("target");
+      const dangerInput = form.elements.namedItem("danger");
       const badgeEnabled = form.elements.namedItem("badgeEnabled");
       const badgeText = form.elements.namedItem("badgeText");
       const badgeColor = form.elements.namedItem("badgeColor");
@@ -877,11 +962,16 @@ var JSContextMenuBuilder = (() => {
       const fileInput = form.elements.namedItem("input");
       const checkedInput = form.elements.namedItem("checked");
       const radioGroupInput = form.elements.namedItem("radioGroup");
+      const linesInput = form.elements.namedItem("lines");
       if (!(labelInput instanceof HTMLInputElement)) return;
       if (!(typeInput instanceof HTMLSelectElement)) return;
       if (!(iconTextInput instanceof HTMLInputElement)) return;
       if (!(iconClassInput instanceof HTMLInputElement)) return;
       if (!(shortcutInput instanceof HTMLInputElement)) return;
+      if (!(detailInput instanceof HTMLInputElement)) return;
+      if (!(hrefInput instanceof HTMLInputElement)) return;
+      if (!(targetInput instanceof HTMLInputElement)) return;
+      if (!(dangerInput instanceof HTMLInputElement)) return;
       if (!(badgeEnabled instanceof HTMLInputElement)) return;
       if (!(badgeText instanceof HTMLInputElement)) return;
       if (!(badgeColor instanceof HTMLInputElement)) return;
@@ -891,14 +981,19 @@ var JSContextMenuBuilder = (() => {
       if (!(fileInput instanceof HTMLInputElement)) return;
       if (!(checkedInput instanceof HTMLInputElement)) return;
       if (!(radioGroupInput instanceof HTMLInputElement)) return;
-      const actionItem = item?.type === "heading" ? void 0 : item;
+      if (!(linesInput instanceof HTMLInputElement)) return;
+      const actionItem = item && item.type !== "heading" && item.type !== "block" ? item : void 0;
       const iconFields = readIconFields(actionItem?.icon);
-      typeInput.value = item?.type === "checkbox" ? "checkbox" : item?.type === "radio" ? "radio" : item?.type === "heading" ? "heading" : "action";
-      editorTitle.textContent = item ? "Edit item" : "New action";
-      labelInput.value = item?.label ?? "New action";
+      typeInput.value = item?.type === "checkbox" ? "checkbox" : item?.type === "radio" ? "radio" : item?.type === "heading" ? "heading" : item?.type === "block" ? "block" : "action";
+      editorTitle.textContent = item?.type === "block" ? "Edit block" : item ? "Edit item" : "New action";
+      labelInput.value = item?.type === "block" ? "" : item?.label ?? "New action";
       iconTextInput.value = iconFields.text || (item ? "" : "\u25CF");
       iconClassInput.value = iconFields.className;
       shortcutInput.value = actionItem?.shortcut ?? "";
+      detailInput.value = actionItem?.detail ?? "";
+      dangerInput.checked = Boolean(actionItem?.danger);
+      hrefInput.value = item && item.type === void 0 ? item.href ?? "" : "";
+      targetInput.value = item && item.type === void 0 ? item.target ?? "" : "";
       badgeEnabled.checked = actionItem?.badge !== void 0;
       badgeText.value = actionItem?.badge?.text === void 0 ? "" : String(actionItem.badge.text);
       badgeColor.value = actionItem?.badge?.color ?? "";
@@ -911,6 +1006,8 @@ var JSContextMenuBuilder = (() => {
       fileInput.checked = Boolean(item && item.type === void 0 && item.input);
       checkedInput.checked = (item?.type === "checkbox" || item?.type === "radio") && item.checked;
       radioGroupInput.value = item?.type === "radio" ? item.radioGroup : "default";
+      linesInput.value = item && item.type === "block" && item.lines !== void 0 ? String(item.lines) : "";
+      linesInput.setCustomValidity("");
       inlineActionsHost.innerHTML = "";
       for (const action of actionItem?.inlineActions ?? []) addInlineAction(action);
       syncEditorTypeFields(typeInput.value);
@@ -1012,16 +1109,28 @@ var JSContextMenuBuilder = (() => {
     }
     function syncEditorTypeFields(type) {
       const heading = type === "heading";
+      const block = type === "block";
+      const structural = heading || block;
       for (const field of root.querySelectorAll("[data-item-field]")) {
-        if (field instanceof HTMLElement) field.hidden = heading;
+        if (field instanceof HTMLElement) field.hidden = structural;
       }
+      const labelField = query(container, "[data-label-field]");
+      if (labelField instanceof HTMLElement) labelField.hidden = block;
+      const labelInput = form.elements.namedItem("label");
+      if (labelInput instanceof HTMLInputElement) labelInput.required = !block;
       const checkedField = query(container, "[data-checked-field]");
       const fileInputField = query(container, "[data-file-input-field]");
       const radioGroupField = query(container, "[data-radio-group-field]");
       const inlineField = query(container, "[data-inline-field]");
       if (!(inlineField instanceof HTMLFieldSetElement)) throw new TypeError("Missing inline action controls");
-      inlineField.disabled = heading;
-      checkedField.hidden = type === "action";
+      inlineField.disabled = structural;
+      for (const field of root.querySelectorAll("[data-link-field]")) {
+        if (field instanceof HTMLElement) field.hidden = type !== "action";
+      }
+      for (const field of root.querySelectorAll("[data-block-field]")) {
+        if (field instanceof HTMLElement) field.hidden = !block;
+      }
+      checkedField.hidden = type === "action" || structural;
       fileInputField.hidden = type !== "action";
       radioGroupField.hidden = type !== "radio";
     }
@@ -1035,8 +1144,9 @@ var JSContextMenuBuilder = (() => {
       event.preventDefault();
       const data = new FormData(form);
       const itemType = String(data.get("itemType") ?? "action");
-      if (itemType !== "heading" && data.get("badgeEnabled") === "on" && !validateBadgeColors()) return;
-      const inlineActions = itemType === "heading" ? [] : readInlineActions();
+      const structural = itemType === "heading" || itemType === "block";
+      if (!structural && data.get("badgeEnabled") === "on" && !validateBadgeColors()) return;
+      const inlineActions = structural ? [] : readInlineActions();
       if (!inlineActions) return;
       const label = String(data.get("label") ?? "").trim() || "Untitled";
       const icon = writeIcon(
@@ -1044,10 +1154,26 @@ var JSContextMenuBuilder = (() => {
         String(data.get("iconClass") ?? "")
       );
       const shortcut = String(data.get("shortcut") ?? "").trim();
+      const detail = String(data.get("detail") ?? "").trim();
+      const href = String(data.get("href") ?? "").trim();
+      const target = String(data.get("target") ?? "").trim();
       const disabled = data.get("disabled") === "on";
+      const danger = data.get("danger") === "on";
       const input = data.get("input") === "on";
       const checked = data.get("checked") === "on";
       const radioGroup = String(data.get("radioGroup") ?? "").trim() || "default";
+      const linesText = String(data.get("lines") ?? "").trim();
+      const lines = Number(linesText);
+      const linesInput = form.elements.namedItem("lines");
+      if (itemType === "block" && linesText) {
+        if (!(linesInput instanceof HTMLInputElement)) throw new TypeError("Missing lines");
+        const valid = Number.isInteger(lines) && lines >= 1;
+        linesInput.setCustomValidity(valid ? "" : "Enter an integer of at least 1.");
+        if (!valid) {
+          linesInput.reportValidity();
+          return;
+        }
+      }
       const existing = editingId ? findItem(items, editingId)?.item : void 0;
       const badge = readBadge(data, existing && "badge" in existing ? existing.badge : void 0);
       const id = existing?.id ?? emptyItem(label).id;
@@ -1057,12 +1183,21 @@ var JSContextMenuBuilder = (() => {
         ...icon !== void 0 ? { icon } : {},
         ...disabled ? { disabled: true } : {},
         ...shortcut ? { shortcut } : {},
+        ...detail ? { detail } : {},
+        ...danger ? { danger: true } : {},
         ...badge !== void 0 ? { badge } : {},
         ...inlineActions.length > 0 ? { inlineActions } : {}
       };
       let updated;
       if (itemType === "heading") {
         updated = { type: "heading", id, label };
+      } else if (itemType === "block") {
+        updated = {
+          type: "block",
+          id,
+          ...linesText ? { lines } : {},
+          items: existing?.type === "block" ? existing.items : []
+        };
       } else if (itemType === "checkbox") {
         updated = { ...base, type: "checkbox", checked };
       } else if (itemType === "radio") {
@@ -1071,6 +1206,8 @@ var JSContextMenuBuilder = (() => {
         updated = {
           ...base,
           ...input ? { input: true } : {},
+          ...href ? { href } : {},
+          ...target ? { target } : {},
           ...existing && existing.type === void 0 && existing.subMenu ? { subMenu: existing.subMenu } : {}
         };
       }
@@ -1151,7 +1288,7 @@ var JSContextMenuBuilder = (() => {
     });
     form.addEventListener("input", (event) => {
       const target = event.target;
-      if (target instanceof HTMLInputElement && (target.name === "badgeColor" || target.name === "badgeBackgroundColor")) {
+      if (target instanceof HTMLInputElement && (target.name === "badgeColor" || target.name === "badgeBackgroundColor" || target.name === "lines")) {
         target.setCustomValidity("");
       }
       if (target instanceof HTMLInputElement && target.closest("[data-inline-action]")) {
@@ -1177,6 +1314,22 @@ var JSContextMenuBuilder = (() => {
         openEditor(null);
         return;
       }
+      const addBlock = event.target.closest("[data-add-block]");
+      if (addBlock instanceof HTMLElement && addBlock.dataset.addBlock) {
+        const owner = addBlock.dataset.addBlock;
+        const block = emptyBlock();
+        if (owner === "root") {
+          items.push(block);
+        } else {
+          const found = findItem(items, owner);
+          const children = found ? childList(found.item) : null;
+          if (!children) return;
+          children.push(block);
+        }
+        redraw();
+        openEditor(block);
+        return;
+      }
       const addHeading = event.target.closest("[data-add-heading]");
       if (addHeading instanceof HTMLElement && addHeading.dataset.addHeading) {
         const owner = addHeading.dataset.addHeading;
@@ -1185,9 +1338,9 @@ var JSContextMenuBuilder = (() => {
           items.push(heading);
         } else {
           const found = findItem(items, owner);
-          if (!found || found.item.type !== void 0) return;
-          if (!found.item.subMenu) found.item.subMenu = [];
-          found.item.subMenu.push(heading);
+          const children = found ? childList(found.item) : null;
+          if (!children) return;
+          children.push(heading);
         }
         redraw();
         openEditor(heading);
@@ -1202,10 +1355,10 @@ var JSContextMenuBuilder = (() => {
       const addChild = event.target.closest("[data-add-child]");
       if (addChild instanceof HTMLElement) {
         const found = findItem(items, addChild.dataset.addChild);
-        if (!found || found.item.type !== void 0) return;
-        if (!found.item.subMenu) found.item.subMenu = [];
+        const children = found ? childList(found.item) : null;
+        if (!children) return;
         const child = emptyItem("Sub-action");
-        found.item.subMenu.push(child);
+        children.push(child);
         redraw();
         openEditor(child);
         return;
@@ -1218,9 +1371,9 @@ var JSContextMenuBuilder = (() => {
           items.push(separator);
         } else {
           const found = findItem(items, owner);
-          if (!found || found.item.type !== void 0) return;
-          if (!found.item.subMenu) found.item.subMenu = [];
-          found.item.subMenu.push(separator);
+          const children = found ? childList(found.item) : null;
+          if (!children) return;
+          children.push(separator);
         }
         redraw();
         return;

@@ -26,7 +26,8 @@ export function resolveAction(item: MenuItem): MenuAction | undefined {
   if (
     item.type === "separator" ||
     item.type === "heading" ||
-    item.type === "custom"
+    item.type === "custom" ||
+    item.type === "block"
   ) return undefined;
   return item.action ?? item.function;
 }
@@ -93,15 +94,32 @@ export function positionRoot(menu: HTMLElement, event: MouseEvent): void {
   correctRootPosition(menu);
 }
 
+export function isRtlElement(element: HTMLElement): boolean {
+  const view = element.ownerDocument?.defaultView;
+  if (!view || typeof view.getComputedStyle !== "function") return false;
+  try {
+    return view.getComputedStyle(element).direction === "rtl";
+  } catch {
+    return false;
+  }
+}
+
 export function correctSubPosition(subMenu: HTMLElement): void {
   const rect = subMenu.getBoundingClientRect();
   const parent = subMenu.parentElement;
   if (!parent) return;
   const parentRect = parent.getBoundingClientRect();
-  const openRight = parentRect.right + rect.width <= window.innerWidth;
-  const left = openRight
-    ? parentRect.right
-    : Math.max(0, parentRect.left - rect.width);
+  const rtl = isRtlElement(subMenu);
+  const fitsForward = rtl
+    ? parentRect.left - rect.width >= 0
+    : parentRect.right + rect.width <= window.innerWidth;
+  const left = fitsForward
+    ? rtl
+      ? parentRect.left - rect.width
+      : parentRect.right
+    : rtl
+      ? Math.min(parentRect.right, Math.max(0, window.innerWidth - rect.width))
+      : Math.max(0, parentRect.left - rect.width);
   const top = Math.min(
     Math.max(0, parentRect.top),
     Math.max(0, window.innerHeight - rect.height)

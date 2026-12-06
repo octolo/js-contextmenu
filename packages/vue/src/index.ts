@@ -56,7 +56,9 @@ export const contextMenuMixin = {
       payload: {
         menu: MenuItem[];
         menu_data?: unknown;
+        /** @deprecated Accepted for source compatibility; this mixin ignores it. */
         listeners_open?: string[];
+        /** @deprecated Accepted for source compatibility; this mixin ignores it. */
         listeners_close?: string[];
       }
     ): void {

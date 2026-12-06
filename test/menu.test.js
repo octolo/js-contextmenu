@@ -42,6 +42,11 @@ class FakeElement extends EventTarget {
     return child;
   }
 
+  replaceChildren(...nodes) {
+    this.children = [];
+    for (const node of nodes) this.appendChild(node);
+  }
+
   contains(child) {
     if (this === child) return true;
     return this.children.some(
@@ -550,6 +555,54 @@ describe("context menu event bindings", () => {
     menu.destroy();
   });
 
+  it("limits a block to a number of rows", () => {
+    const menu = createContextMenu({ closeOnMouseLeave: false });
+    menu.open(new FakeMouseEvent("contextmenu", { cancelable: true }), [
+      { label: "New" },
+      {
+        type: "block",
+        lines: 3,
+        items: [
+          { label: "One" },
+          { type: "checkbox", label: "Pin", checked: false },
+          { label: "Three" },
+          { label: "Four" }
+        ]
+      },
+      { label: "Properties" }
+    ]);
+
+    const block = menu.element.children[1];
+    const viewport = block.children[0];
+    assert.equal(block.dataset.jscmBlock, "true");
+    assert.equal(viewport.dataset.jscmScrollLines, "3");
+    assert.equal(viewport.style["--jscm-scroll-lines"], "3");
+    assert.equal(viewport.style["max-height"], "300px");
+    assert.deepEqual(
+      viewport.children.map((child) => child.querySelector(".jscm-label").textContent),
+      ["One", "Pin", "Three", "Four"]
+    );
+
+    menu.element.children[0].dispatchEvent(new FakeKeyboardEvent("keydown", { key: "ArrowDown" }));
+    assert.equal(fakeDocument.activeElement, viewport.children[0]);
+    viewport.children[0].dispatchEvent(new FakeKeyboardEvent("keydown", { key: "ArrowDown" }));
+    assert.equal(fakeDocument.activeElement, viewport.children[1]);
+    viewport.children[1].dispatchEvent(new FakeKeyboardEvent("keydown", { key: "End" }));
+    assert.equal(fakeDocument.activeElement, menu.element.children[2]);
+
+    for (const lines of [0, 1.5, -2]) {
+      assert.throws(
+        () => menu.open(new FakeMouseEvent("contextmenu"), [{
+          type: "block",
+          lines,
+          items: [{ label: "One" }]
+        }]),
+        /lines must be an integer/
+      );
+    }
+    menu.destroy();
+  });
+
   it("mounts custom DOM content and cleans it up when the menu closes", () => {
     const menu = createContextMenu({ closeOnMouseLeave: false });
     const data = { source: "test" };
@@ -711,12 +764,14 @@ describe("context menu event bindings", () => {
     checkbox.dispatchEvent(new FakeKeyboardEvent("keydown", { key: " " }));
     assert.equal(checkedValue, true);
     assert.equal(checkbox.getAttribute("aria-checked"), "true");
+    assert.equal(menu.isOpen(), true);
 
     menu.open(new FakeMouseEvent("contextmenu", { cancelable: true }), items);
     const [, first, second] = menu.element.children;
     second.click();
     assert.equal(first.getAttribute("aria-checked"), "false");
     assert.equal(second.getAttribute("aria-checked"), "true");
+    assert.equal(menu.isOpen(), true);
 
     menu.open(new FakeMouseEvent("contextmenu", { cancelable: true }), items);
     assert.equal(items[2].checked, true);
@@ -740,6 +795,138 @@ describe("context menu event bindings", () => {
     target.dispatchEvent(click);
     assert.equal(click.defaultPrevented, true);
     assert.equal(menu.isOpen(), true);
+    menu.destroy();
+  });
+
+  it("renders a detail line, a destructive action and a safe link", () => {
+    const menu = createContextMenu({ closeOnMouseLeave: false });
+    const opened = [];
+    const previousOpen = globalThis.window.open;
+    globalThis.window.open = (url, target) => {
+      opened.push({ url, target });
+      return {};
+    };
+    menu.open(new FakeMouseEvent("contextmenu", { cancelable: true }), [
+      { label: "Rename", detail: "Change the name", danger: true },
+      { label: "Docs", href: "https://example.com/docs", target: "_blank" },
+      { label: "Bad", href: "javascript:alert(1)" }
+    ]);
+    const [rename, docs, bad] = menu.element.children;
+    assert.equal(rename.classList.contains("jscm-is-danger"), true);
+    assert.equal(rename.querySelector(".jscm-label-text").textContent, "Rename");
+    assert.equal(rename.querySelector(".jscm-detail").textContent, "Change the name");
+    docs.click();
+    assert.deepEqual(opened, [{ url: "https://example.com/docs", target: "_blank" }]);
+    assert.equal(menu.isOpen(), false);
+    menu.open(new FakeMouseEvent("contextmenu", { cancelable: true }), [
+      { label: "Bad", href: "javascript:alert(1)" }
+    ]);
+    menu.element.children[0].click();
+    assert.equal(opened.length, 1);
+    globalThis.window.open = previousOpen;
+    menu.destroy();
+    assert.equal(bad.getAttribute("role"), "menuitem");
+  });
+
+  it("opens submenus toward the start edge in RTL", () => {
+    FakeElement.prototype.ownerDocument = {
+      defaultView: { getComputedStyle: () => ({ direction: "rtl" }) }
+    };
+    try {
+      const menu = createContextMenu({ closeOnMouseLeave: false });
+      menu.open(new FakeMouseEvent("contextmenu", { cancelable: true }), [
+        { label: "Parent", subMenu: [{ label: "Child" }] }
+      ]);
+      const parent = menu.element.children[0];
+      parent.style.left = "800px";
+      parent.dispatchEvent(new FakeKeyboardEvent("keydown", { key: "ArrowLeft" }));
+      const subMenu = parent.querySelector(":scope > .jscm-sub-menu");
+      assert.equal(subMenu.style.left, "700px");
+      menu.destroy();
+    } finally {
+      delete FakeElement.prototype.ownerDocument;
+    }
+  });
+
+  it("loads submenu items when the submenu opens", async () => {
+    const menu = createContextMenu({ closeOnMouseLeave: false });
+    menu.open(new FakeMouseEvent("contextmenu", { cancelable: true }), [
+      { label: "Recent", subMenu: () => Promise.resolve([{ label: "Report" }]) }
+    ]);
+    const parent = menu.element.children[0];
+    parent.dispatchEvent(new FakeKeyboardEvent("keydown", { key: "ArrowRight" }));
+    const subMenu = parent.querySelector(":scope > .jscm-sub-menu");
+    assert.equal(subMenu.getAttribute("aria-busy"), "true");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(subMenu.querySelector(".jscm-label").textContent, "Report");
+    assert.equal(subMenu.getAttribute("aria-busy"), "false");
+    menu.destroy();
+  });
+
+  it("opens when getItems returns a promise and ignores a stale one", async () => {
+    const menu = createContextMenu({ closeOnMouseLeave: false });
+    const target = new FakeElement();
+    let resolveItems;
+    menu.attach(target, () => new Promise((resolve) => {
+      resolveItems = resolve;
+    }));
+    const event = new FakeMouseEvent("contextmenu", { cancelable: true });
+    target.dispatchEvent(event);
+    assert.equal(event.defaultPrevented, true);
+    assert.equal(menu.isOpen(), false);
+    menu.close();
+    resolveItems([{ label: "Later" }]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(menu.isOpen(), false);
+
+    menu.attach(target, () => Promise.resolve([{ label: "Ready" }]));
+    target.dispatchEvent(new FakeMouseEvent("contextmenu", { cancelable: true }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(menu.isOpen(), true);
+    assert.equal(menu.element.children[0].querySelector(".jscm-label").textContent, "Ready");
+    menu.destroy();
+  });
+
+  it("reports current getItems promise failures and ignores stale failures", async () => {
+    const menu = createContextMenu({ closeOnMouseLeave: false });
+    const target = new FakeElement();
+    const errors = [];
+    menu.element.addEventListener("contextmenu:error", (event) => {
+      errors.push(event.detail.error);
+    });
+
+    let rejectItems;
+    const unbindStale = menu.attach(target, () => new Promise((_resolve, reject) => {
+      rejectItems = reject;
+    }));
+    target.dispatchEvent(new FakeMouseEvent("contextmenu", { cancelable: true }));
+    menu.close();
+    const staleError = new Error("stale");
+    rejectItems(staleError);
+    unbindStale();
+
+    menu.attach(target, () => Promise.reject(new Error("current")));
+    target.dispatchEvent(new FakeMouseEvent("contextmenu", { cancelable: true }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    assert.equal(menu.isOpen(), false);
+    assert.equal(errors.length, 1);
+    assert.equal(errors[0].message, "current");
+    menu.destroy();
+  });
+
+  it("does not open a disabled submenu on pointer hover", () => {
+    const menu = createContextMenu({ closeOnMouseLeave: false });
+    menu.open(new FakeMouseEvent("contextmenu", { cancelable: true }), [
+      { label: "Unavailable", disabled: true, subMenu: [{ label: "Child" }] }
+    ]);
+    const parent = menu.element.children[0];
+
+    parent.dispatchEvent(new FakePointerEvent("pointerenter", {
+      pointerType: "mouse"
+    }));
+
+    assert.equal(parent.classList.contains("jscm-is-active"), false);
     menu.destroy();
   });
 });

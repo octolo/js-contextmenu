@@ -46,6 +46,24 @@ Use `{ type: "heading", label: "..." }` for a non-clickable title or section
 label, including inside submenus. Headings are not focusable and do not affect
 keyboard navigation.
 
+A block wraps any items — actions, checkboxes, headings, separators, submenus —
+and stays in the menu. Set `lines` to show at most that many rows; further rows
+scroll inside the block. `lines` is an integer of at least 1; any other value
+throws a `TypeError`. Omit it to show every row. The height is `lines` times
+the first action row. Items before and after the block stay put.
+
+```js
+{
+  type: "block",
+  lines: 4,
+  items: [
+    { label: "Notes.txt", action: () => {} },
+    { type: "checkbox", label: "Pin", checked: false },
+    { label: "Draft.docx", action: () => {} }
+  ]
+}
+```
+
 ## Custom content
 
 Use a `custom` item to mount DOM created by your application or another
@@ -72,7 +90,20 @@ behavior and styling. Use DOM APIs rather than inserting untrusted HTML.
 
 Items with `type: "checkbox"` or `type: "radio"` display their `checked` state.
 Their action receives the new state as its third argument; for radio items,
-`radioGroup` makes choices mutually exclusive within the menu.
+`radioGroup` makes choices mutually exclusive within the menu. Toggling a
+checkbox or radio leaves the menu open.
+Set `danger: true` to draw an action in red. Set `detail` for a muted second
+line under the label. Set `href` to navigate when the item is activated;
+`target: "_blank"` opens a new tab. `javascript:` URLs are ignored.
+`getItems` may return a promise: the menu opens when it resolves, and a newer
+open or a close discards a stale result. If it rejects, the menu dispatches a
+bubbling `contextmenu:error` event from `menu.element` with the error in
+`event.detail.error`. A submenu's `subMenu` may be a
+function instead of an array. It runs the first time that submenu opens and
+may return a promise; the row shows "Loading…" until then.
+Moving the pointer toward an open submenu does not switch to the row
+underneath. Submenus open in the reading direction: to the right, or to the
+left when the menu is right-to-left. The arrow keys follow the same direction.
 Visual shortcuts are hidden by default. Set `showShortcuts: true` to display
 them; `shortcut` is only a visual hint, and the application must handle the
 keyboard shortcut itself.
@@ -82,7 +113,8 @@ Navigate menus with the arrow keys, `Home` / `End`, `Enter` / `Space` and
 user moved it outside the menu. Submenus also open on click or touch. On touch
 screens, a long press opens the menu (500 ms by default); pass
 `longPressMs: false` to `attach()` to disable it. Long menus scroll within the
-available height.
+available height. A block with `lines` keeps that row limit when it is shorter
+than the screen.
 
 By default, the menu closes when the mouse or pen leaves it. Pass
 `closeOnMouseLeave: false` to keep it open on pointer exit. It can still close
