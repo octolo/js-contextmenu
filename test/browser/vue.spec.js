@@ -12,3 +12,13 @@ test("opens the Vue context menu and activates an item", async ({ page }) => {
   await expect(page.locator("pre")).toHaveText("Copied");
   await expect(menu).toBeHidden();
 });
+
+test("shows the core tooltip on focus and dismisses it on Escape", async ({ page }) => {
+  await page.goto("/");
+  const button = page.getByRole("button", { name: "Show tooltip" });
+  await button.focus();
+  await expect(page.getByRole("tooltip")).toHaveText("A hint from the core API");
+  await page.keyboard.press("Escape");
+  await expect(page.locator('[role="tooltip"]')).toBeHidden();
+  await expect(button).toBeFocused();
+});

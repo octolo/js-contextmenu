@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tooltip — js-contextmenu</title>
+  <link rel="stylesheet" href="../../core/src/style.css">
+  <link rel="stylesheet" href="../../core/src/themes/glass.css">
+  <link rel="stylesheet" href="../src/style.css">
+  <style>
+    body { margin: 2rem; font: 1rem system-ui, sans-serif; }
+    main { max-width: 68rem; }
+    a { color: inherit; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem; }
+    #appearance .jscmb-layout { display: block; }
+    #appearance .jscmb-layout > :not(.jscmb-theme-bar),
+    #appearance .jscmb > details,
+    #appearance .jscmb-wrap-control,
+    #appearance label:has(input[name="hoverBackground"]),
+    #appearance label:has(input[name="hoverColor"]) { display: none; }
+    .tooltip-text { display: grid; gap: 0.25rem; margin-bottom: 0.75rem; font-size: 0.85rem; font-weight: 600; }
+    .tooltip-text textarea { box-sizing: border-box; width: 100%; padding: 0.4rem; border: 1px solid var(--jscmb-border); border-radius: 0.35rem; background: var(--jscmb-surface-strong); color: inherit; font: inherit; font-weight: 400; resize: vertical; }
+    .example { display: grid; place-items: center; min-height: 15rem; }
+    button { font: inherit; padding: 0.6rem 1rem; }
+    pre { overflow-x: auto; padding: 1rem; background: var(--jscmb-surface); border: 1px solid var(--jscmb-border); border-radius: 0.5rem; }
+    @media (min-width: 701px) { .example { place-items: center start; padding-left: 1rem; } }
+    @media (max-width: 700px) { .layout { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main>
+    <p><a href="./index.html">← Presets</a></p>
+    <h1>Tooltip</h1>
+    <p>Hover over or focus a button to show its tooltip after 500 ms. Press Escape to dismiss it. Touch does not open tooltips.</p>
+    <p>Tooltips use the separate core API; they are not menu items or part of the builder's menu JSON. They can move to the opposite side if needed to fit.</p>
+    <div class="layout">
+      <section>
+        <h2>Appearance</h2>
+        <p>Configure the tooltip text, position and appearance.</p>
+        <div id="appearance"></div>
+        <template id="text-control">
+          <label class="tooltip-text">Tooltip text
+            <textarea name="tooltipText" rows="4">A helpful tooltip.
+This is a second line.</textarea>
+          </label>
+          <div class="jscmb-theme-controls">
+            <label>Position
+              <select name="tooltipPosition">
+                <option value="top">Top</option>
+                <option value="bottom">Bottom</option>
+                <option value="left">Left</option>
+                <option value="right">Right</option>
+              </select>
+            </label>
+          </div>
+        </template>
+      </section>
+      <section>
+        <h2>Preview</h2>
+        <div class="example">
+          <button id="tooltip-target" type="button">Show tooltip</button>
+        </div>
+      </section>
+    </div>
+    <h2>Current options</h2>
+    <pre><code id="example-code"></code></pre>
+  </main>
+  <script src="../../core/browser/js-contextmenu.js"></script>
+  <script src="../browser/js-contextmenu-builder.js"></script>
+  <script>
+    const appearance = { theme: "default", size: "small", colorScheme: "auto", radius: undefined, itemStyle: {} };
+    let tooltip;
+    let updateScheduled = false;
+    let textInput;
+    let positionInput;
+
+    function updateExamples() {
+      const options = {
+        theme: appearance.theme,
+        size: appearance.size,
+        colorScheme: appearance.colorScheme,
+        position: positionInput.value,
+        ...(appearance.radius !== undefined ? { radius: appearance.radius } : {}),
+        ...(Object.keys(appearance.itemStyle).length ? { itemStyle: appearance.itemStyle } : {})
+      };
+      tooltip?.destroy();
+      tooltip = JSContextMenu.createTooltip(document.querySelector("#tooltip-target"), textInput.value, options);
+      document.querySelector("#example-code").textContent =
+        `const tooltip = JSContextMenu.createTooltip(\n  document.querySelector("#tooltip-target"),\n  ${JSON.stringify(textInput.value)},\n  ${JSON.stringify(options, null, 2)}\n);`;
+    }
+
+    function scheduleUpdate() {
+      if (updateScheduled) return;
+      updateScheduled = true;
+      queueMicrotask(() => {
+        updateScheduled = false;
+        updateExamples();
+      });
+    }
+
+    JSContextMenuBuilder.createContextMenuBuilder(document.querySelector("#appearance"), [], {
+      size: appearance.size,
+      onThemeChange(theme) { appearance.theme = theme; scheduleUpdate(); },
+      onSizeChange(size) { appearance.size = size; scheduleUpdate(); },
+      onColorSchemeChange(colorScheme) { appearance.colorScheme = colorScheme; scheduleUpdate(); },
+      onRadiusChange(radius) { appearance.radius = radius; scheduleUpdate(); },
+      onItemStyleChange(style) {
+        appearance.itemStyle = Object.fromEntries(
+          Object.entries(style).filter(([key]) => ["background", "borderColor", "color", "bold", "italic", "underline"].includes(key))
+        );
+        scheduleUpdate();
+      }
+    });
+    document.querySelector("#appearance [data-theme-bar]").prepend(
+      document.querySelector("#text-control").content.cloneNode(true)
+    );
+    textInput = document.querySelector('textarea[name="tooltipText"]');
+    positionInput = document.querySelector('select[name="tooltipPosition"]');
+    textInput.addEventListener("input", scheduleUpdate);
+    positionInput.addEventListener("change", scheduleUpdate);
+    updateExamples();
+  </script>
+</body>
+</html>

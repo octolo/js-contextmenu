@@ -211,6 +211,33 @@ export interface ContextMenuOptions {
   colorScheme?: ColorScheme;
 }
 
+export type TooltipPosition = "top" | "bottom" | "left" | "right";
+
+export interface TooltipOptions {
+  /** Delay before showing the tooltip, in milliseconds. Default: 500. */
+  delay?: number;
+  /** Gap between the tooltip and its target, in pixels. Default: 8. */
+  offset?: number;
+  /** Preferred side of the target. Default: `top`. */
+  position?: TooltipPosition;
+  theme?: MenuTheme;
+  size?: MenuSize;
+  colorScheme?: ColorScheme;
+  /** CSS border radius. Defaults to the size's radius. */
+  radius?: string;
+  /** Visual overrides shared with menu item styling. */
+  itemStyle?: Pick<MenuItemStyle, "background" | "borderColor" | "color" | "bold" | "italic" | "underline">;
+}
+
+export interface Tooltip {
+  readonly element: HTMLElement;
+  setTheme(theme: MenuTheme): void;
+  setSize(size: MenuSize): void;
+  setColorScheme(scheme: ColorScheme): void;
+  setRadius(radius?: string): void;
+  destroy(): void;
+}
+
 export interface AttachOptions {
   /** DOM events that open the menu. Default: `["contextmenu"]`. */
   openEvents?: string[];

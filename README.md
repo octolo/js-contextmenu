@@ -31,6 +31,8 @@ Choose sizes `small` / `normal` / `large`, color schemes `auto` / `light` /
 `createContextMenu({ size, colorScheme, radius: "0.125rem" })` or the builder.
 Rows can also contain independent icon actions before or after their labels;
 see the [core documentation](packages/core/README.md#inline-actions).
+For non-interactive hints, the core also provides a separate
+[`createTooltip`](packages/core/README.md#tooltip) API.
 
 ## Commands
 
@@ -54,6 +56,9 @@ Pages that can be opened without a server after building:
 - `examples/vanilla/index.html`
 - `examples/web-component/index.html`
 - `packages/builder/presets/index.html`
+
+The vanilla, Web Component, React and Vue examples also demonstrate the
+separate core tooltip API. The presets index includes a tooltip preview.
 
 React / Vue :
 
@@ -82,8 +87,8 @@ Give every package the same new version, including each wrapper's
 `v` plus that version and push the tag. For example:
 
 ```bash
-git tag v0.4.0
-git push origin v0.4.0
+git tag v0.5.0
+git push origin v0.5.0
 ```
 
 The workflow publishes every package from that one tag. The version in each

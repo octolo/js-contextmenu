@@ -1,4 +1,5 @@
 export { createContextMenu } from "./menu.ts";
+export { createTooltip } from "./tooltip.ts";
 export {
   DEFAULT_CLASS_NAMES,
   escapeText,
@@ -37,5 +38,8 @@ export type {
   PublicMenuInlineAction,
   PublicMenuHeading,
   PublicMenuRadioItem,
-  PublicMenuSeparator
+  PublicMenuSeparator,
+  Tooltip,
+  TooltipOptions,
+  TooltipPosition
 } from "./types.ts";

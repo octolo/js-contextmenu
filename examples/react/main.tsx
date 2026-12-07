@@ -1,11 +1,17 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ContextMenuTrigger } from "@octolo/js-contextmenu-react";
-import type { MenuItem } from "@octolo/js-contextmenu";
+import { createTooltip, type MenuItem } from "@octolo/js-contextmenu";
 import "@octolo/js-contextmenu/style.css";
 
 function App() {
   const [log, setLog] = useState("Right-click in the area");
+  const tooltipTarget = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!tooltipTarget.current) return;
+    const tooltip = createTooltip(tooltipTarget.current, "A hint from the core API");
+    return () => tooltip.destroy();
+  }, []);
   const items = useMemo<MenuItem[]>(
     () => [
       { label: "Copy", icon: "⧉", action: () => setLog("Copied") },
@@ -33,6 +39,8 @@ function App() {
       <ContextMenuTrigger items={items} className="zone">
         Right-click here
       </ContextMenuTrigger>
+      <p>Hover over or focus the button for a tooltip:</p>
+      <button ref={tooltipTarget} type="button">Show tooltip</button>
       <pre>{log}</pre>
     </>
   );

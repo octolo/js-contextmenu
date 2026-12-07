@@ -23,12 +23,45 @@ var JSContextMenu = (() => {
   __export(index_exports, {
     DEFAULT_CLASS_NAMES: () => DEFAULT_CLASS_NAMES,
     createContextMenu: () => createContextMenu,
+    createTooltip: () => createTooltip,
     escapeText: () => escapeText,
     iconPreview: () => iconPreview,
     mergeClassNames: () => mergeClassNames,
     resolveAction: () => resolveAction,
     resolveIcon: () => resolveIcon
   });
+
+  // src/appearance.ts
+  function validateColor(value, name) {
+    if (value !== void 0 && !CSS.supports("color", value)) {
+      throw new TypeError(`Invalid CSS color for ${name}: ${value}`);
+    }
+  }
+  function validateRadius(radius) {
+    if (radius !== void 0 && !CSS.supports("border-radius", radius)) {
+      throw new TypeError(`Invalid CSS border radius: ${radius}`);
+    }
+  }
+  function applyItemStyle(element, style) {
+    const colors = [
+      ["--jscm-custom-bg", style.background],
+      ["--jscm-custom-border", style.borderColor],
+      ["--jscm-custom-badge-bg", style.badgeBackground],
+      ["--jscm-custom-badge-color", style.badgeColor],
+      ["--jscm-item-color", style.color],
+      ["--jscm-item-hover-bg", style.hoverBackground],
+      ["--jscm-item-hover-color", style.hoverColor]
+    ];
+    for (const [property, value] of colors) {
+      validateColor(value, property);
+    }
+    for (const [property, value] of colors) {
+      if (value !== void 0) element.style.setProperty(property, value);
+    }
+    if (style.bold) element.style.setProperty("--jscm-label-weight", "bold");
+    if (style.italic) element.style.setProperty("--jscm-label-style", "italic");
+    if (style.underline) element.style.setProperty("--jscm-label-decoration", "underline");
+  }
 
   // src/dom.ts
   var DEFAULT_CLASS_NAMES = {
@@ -87,23 +120,11 @@ var JSContextMenu = (() => {
     menu.style.top = `${top}px`;
   }
   function positionRoot(menu, event, anchor, offset = 0) {
-    menu.style.removeProperty("--jscm-available-height");
     if (anchor) {
-      const targetRect = anchor.getBoundingClientRect();
-      const menuRect = menu.getBoundingClientRect();
-      const below = Math.max(0, window.innerHeight - targetRect.bottom - offset);
-      const above = Math.max(0, targetRect.top - offset);
-      const openAbove = menuRect.height > below && above > below;
-      const available = openAbove ? above : below;
-      const height = Math.min(menuRect.height, available);
-      let left = targetRect.left;
-      if (left + menuRect.width > window.innerWidth) left = targetRect.right - menuRect.width;
-      left = Math.max(0, Math.min(left, window.innerWidth - menuRect.width));
-      menu.style.left = `${left}px`;
-      menu.style.top = `${openAbove ? targetRect.top - offset - height : targetRect.bottom + offset}px`;
-      menu.style.setProperty("--jscm-available-height", `${available}px`);
+      positionAnchor(menu, anchor, offset, "below");
       return;
     }
+    menu.style.removeProperty("--jscm-available-height");
     if (event.clientX === 0 && event.clientY === 0 && event.target instanceof HTMLElement) {
       const targetRect = event.target.getBoundingClientRect();
       menu.style.left = `${targetRect.left}px`;
@@ -113,6 +134,25 @@ var JSContextMenu = (() => {
       menu.style.top = `${Math.max(0, event.clientY - 5)}px`;
     }
     correctRootPosition(menu);
+  }
+  function positionAnchor(element, anchor, offset, preferred) {
+    element.style.removeProperty("--jscm-available-height");
+    const targetRect = anchor.getBoundingClientRect();
+    const rect = element.getBoundingClientRect();
+    const below = Math.max(0, window.innerHeight - targetRect.bottom - offset);
+    const above = Math.max(0, targetRect.top - offset);
+    const openAbove = preferred === "above" ? !(rect.height > above && below > above) : rect.height > below && above > below;
+    const available = openAbove ? above : below;
+    const height = Math.min(rect.height, available);
+    let left = targetRect.left;
+    if (left + rect.width > window.innerWidth) left = targetRect.right - rect.width;
+    left = Math.max(0, Math.min(left, window.innerWidth - rect.width));
+    let top = openAbove ? targetRect.top - offset - height : targetRect.bottom + offset;
+    if (preferred === "above") top = Math.max(0, Math.min(top, window.innerHeight - height));
+    element.style.left = `${left}px`;
+    element.style.top = `${top}px`;
+    element.style.setProperty("--jscm-available-height", `${available}px`);
+    return openAbove ? "above" : "below";
   }
   function isRtlElement(element) {
     const view = element.ownerDocument?.defaultView;
@@ -190,34 +230,9 @@ var JSContextMenu = (() => {
     label.appendChild(title);
     label.appendChild(extra);
   }
-  function validateColor(value, name) {
-    if (value !== void 0 && !CSS.supports("color", value)) {
-      throw new TypeError(`Invalid CSS color for ${name}: ${value}`);
-    }
-  }
   function throwCleanupErrors(errors, message) {
     if (errors.length === 1) throw errors[0];
     if (errors.length > 1) throw new AggregateError(errors, message);
-  }
-  function applyItemStyle(element, style) {
-    const colors = [
-      ["--jscm-custom-bg", style.background],
-      ["--jscm-custom-border", style.borderColor],
-      ["--jscm-custom-badge-bg", style.badgeBackground],
-      ["--jscm-custom-badge-color", style.badgeColor],
-      ["--jscm-item-color", style.color],
-      ["--jscm-item-hover-bg", style.hoverBackground],
-      ["--jscm-item-hover-color", style.hoverColor]
-    ];
-    for (const [property, value] of colors) {
-      validateColor(value, property);
-    }
-    for (const [property, value] of colors) {
-      if (value !== void 0) element.style.setProperty(property, value);
-    }
-    if (style.bold) element.style.setProperty("--jscm-label-weight", "bold");
-    if (style.italic) element.style.setProperty("--jscm-label-style", "italic");
-    if (style.underline) element.style.setProperty("--jscm-label-decoration", "underline");
   }
   function createBadge(badge) {
     validateColor(badge.color, "badge.color");
@@ -333,9 +348,7 @@ var JSContextMenu = (() => {
       if (this.isOpen()) this.#limitScrollZones(this.element);
     }
     setRadius(radius) {
-      if (radius !== void 0 && !CSS.supports("border-radius", radius)) {
-        throw new TypeError(`Invalid CSS border radius: ${radius}`);
-      }
+      validateRadius(radius);
       this.#radius = radius;
       for (const node of [this.element, ...this.element.querySelectorAll(`.${this.#classes.root}`)]) {
         if (radius === void 0) node.style.removeProperty("border-radius");
@@ -1173,6 +1186,162 @@ var JSContextMenu = (() => {
   };
   function createContextMenu(options) {
     return new ContextMenuImpl(options);
+  }
+
+  // src/tooltip.ts
+  var nextId = 0;
+  function createTooltip(target, text, options = {}) {
+    const delay = options.delay ?? 500;
+    const offset = options.offset ?? 8;
+    const preferred = options.position ?? "top";
+    if (!Number.isFinite(delay) || delay < 0) throw new TypeError("Tooltip delay must be a non-negative finite number");
+    if (!Number.isFinite(offset) || offset < 0) throw new TypeError("Tooltip offset must be a non-negative finite number");
+    if (!["top", "bottom", "left", "right"].includes(preferred)) throw new TypeError("Invalid tooltip position");
+    validateRadius(options.radius);
+    const doc = target.ownerDocument;
+    const element = doc.createElement("div");
+    if (options.itemStyle) applyItemStyle(element, options.itemStyle);
+    if (options.radius !== void 0) element.style.setProperty("border-radius", options.radius);
+    do {
+      nextId += 1;
+      element.id = `jscm-tooltip-${nextId}`;
+    } while (doc.getElementById(element.id));
+    element.className = `jscm-context-menu jscm-tooltip ${options.size ?? "small"}`;
+    element.dataset.jscmTheme = options.theme ?? "default";
+    element.dataset.jscmColorScheme = options.colorScheme ?? "auto";
+    element.setAttribute("role", "tooltip");
+    element.hidden = true;
+    const content = doc.createElement("span");
+    content.className = "jscm-tooltip-content";
+    content.textContent = text;
+    element.appendChild(content);
+    doc.body.appendChild(element);
+    const descriptions = (target.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean);
+    target.setAttribute("aria-describedby", [...descriptions, element.id].join(" "));
+    let hovered = false;
+    let focused = target.contains(doc.activeElement);
+    let timer;
+    let destroyed = false;
+    function hide() {
+      if (timer !== void 0) clearTimeout(timer);
+      timer = void 0;
+      element.hidden = true;
+      element.classList.remove("jscm-is-active");
+    }
+    function position() {
+      if (element.hidden) return;
+      element.style.removeProperty("--jscm-tooltip-available-width");
+      element.style.removeProperty("--jscm-available-height");
+      const targetRect = target.getBoundingClientRect();
+      let actual;
+      if (preferred === "top" || preferred === "bottom") {
+        actual = positionAnchor(element, target, offset, preferred === "top" ? "above" : "below") === "above" ? "top" : "bottom";
+        const rect2 = element.getBoundingClientRect();
+        const top = Number.parseFloat(element.style.top);
+        const left = targetRect.left + (targetRect.width - rect2.width) / 2;
+        element.style.left = `${Math.max(0, Math.min(left, window.innerWidth - rect2.width))}px`;
+        element.style.top = `${Math.max(0, Math.min(top, window.innerHeight - rect2.height))}px`;
+      } else {
+        const rect2 = element.getBoundingClientRect();
+        const leftSpace = Math.max(0, targetRect.left - offset);
+        const rightSpace = Math.max(0, window.innerWidth - targetRect.right - offset);
+        const preferredSpace = preferred === "left" ? leftSpace : rightSpace;
+        const oppositeSpace = preferred === "left" ? rightSpace : leftSpace;
+        actual = rect2.width > preferredSpace && oppositeSpace > preferredSpace ? preferred === "left" ? "right" : "left" : preferred;
+        const available = actual === "left" ? leftSpace : rightSpace;
+        element.style.setProperty("--jscm-tooltip-available-width", `${available}px`);
+        const fitted = element.getBoundingClientRect();
+        const left = actual === "left" ? targetRect.left - offset - fitted.width : targetRect.right + offset;
+        const top = targetRect.top + (targetRect.height - fitted.height) / 2;
+        element.style.left = `${Math.max(0, Math.min(left, window.innerWidth - fitted.width))}px`;
+        element.style.top = `${Math.max(0, Math.min(top, window.innerHeight - fitted.height))}px`;
+      }
+      element.dataset.jscmPosition = actual;
+      const rect = element.getBoundingClientRect();
+      const vertical = actual === "top" || actual === "bottom";
+      const size = vertical ? rect.width : rect.height;
+      const center = vertical ? targetRect.left + targetRect.width / 2 - rect.left : targetRect.top + targetRect.height / 2 - rect.top;
+      const inset = Math.min(8, size / 2);
+      element.style.setProperty("--jscm-tooltip-arrow-offset", `${Math.max(inset, Math.min(center, size - inset))}px`);
+    }
+    function schedule() {
+      if (timer !== void 0 || !element.hidden) return;
+      timer = setTimeout(() => {
+        timer = void 0;
+        if (destroyed || !target.isConnected || !hovered && !focused) return;
+        element.hidden = false;
+        element.classList.add("jscm-is-active");
+        position();
+      }, delay);
+    }
+    function onEnter(event) {
+      if (event.pointerType === "touch") return;
+      hovered = true;
+      schedule();
+    }
+    function onLeave(event) {
+      if (event.pointerType === "touch") return;
+      hovered = false;
+      if (!focused) hide();
+    }
+    function onFocus() {
+      focused = true;
+      schedule();
+    }
+    function onBlur(event) {
+      if (event.relatedTarget instanceof Node && target.contains(event.relatedTarget)) return;
+      focused = false;
+      if (!hovered) hide();
+    }
+    function onKey(event) {
+      if (event.key === "Escape") hide();
+    }
+    target.addEventListener("pointerenter", onEnter);
+    target.addEventListener("pointerleave", onLeave);
+    target.addEventListener("focusin", onFocus);
+    target.addEventListener("focusout", onBlur);
+    doc.addEventListener("keydown", onKey);
+    window.addEventListener("resize", position);
+    window.addEventListener("scroll", position, true);
+    if (focused) schedule();
+    return {
+      element,
+      setTheme(theme) {
+        element.dataset.jscmTheme = theme;
+        position();
+      },
+      setSize(size) {
+        element.classList.remove("small", "large");
+        if (size === "small" || size === "large") element.classList.add(size);
+        position();
+      },
+      setColorScheme(scheme) {
+        element.dataset.jscmColorScheme = scheme;
+        position();
+      },
+      setRadius(radius) {
+        validateRadius(radius);
+        if (radius === void 0) element.style.removeProperty("border-radius");
+        else element.style.setProperty("border-radius", radius);
+        position();
+      },
+      destroy() {
+        if (destroyed) return;
+        destroyed = true;
+        hide();
+        target.removeEventListener("pointerenter", onEnter);
+        target.removeEventListener("pointerleave", onLeave);
+        target.removeEventListener("focusin", onFocus);
+        target.removeEventListener("focusout", onBlur);
+        doc.removeEventListener("keydown", onKey);
+        window.removeEventListener("resize", position);
+        window.removeEventListener("scroll", position, true);
+        const remaining = (target.getAttribute("aria-describedby") ?? "").split(/\s+/).filter((id) => id && id !== element.id);
+        if (remaining.length) target.setAttribute("aria-describedby", remaining.join(" "));
+        else target.removeAttribute("aria-describedby");
+        element.remove();
+      }
+    };
   }
   return __toCommonJS(index_exports);
 })();

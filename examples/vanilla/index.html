@@ -51,6 +51,8 @@
       </select>
     </label>
     <div id="zone">Right-click here</div>
+    <p>Hover over or focus the button for a tooltip:</p>
+    <button id="tooltip-example" type="button">Show tooltip</button>
     <pre id="log"></pre>
   </main>
   <script src="../../packages/core/browser/js-contextmenu.js"></script>
@@ -60,7 +62,13 @@
 
     const theme = document.querySelector("#theme");
     const menu = JSContextMenu.createContextMenu({ theme: theme.value });
-    theme.addEventListener("change", () => menu.setTheme(theme.value));
+    const tooltipTarget = document.querySelector("#tooltip-example");
+    let tooltip = JSContextMenu.createTooltip(tooltipTarget, "A hint from the core API", { theme: theme.value });
+    theme.addEventListener("change", () => {
+      menu.setTheme(theme.value);
+      tooltip.destroy();
+      tooltip = JSContextMenu.createTooltip(tooltipTarget, "A hint from the core API", { theme: theme.value });
+    });
     menu.attach(document.querySelector("#zone"), () => [
       { label: "Copy", icon: "⧉", action: () => say("Copied") },
       {

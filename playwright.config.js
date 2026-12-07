@@ -26,7 +26,7 @@ export default defineConfig({
     },
     {
       name: "builder",
-      testMatch: "**/builder.spec.js"
+      testMatch: ["**/builder.spec.js", "**/tooltip.spec.js"]
     }
   ],
   webServer: [

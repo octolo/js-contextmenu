@@ -84,23 +84,11 @@ export function positionRoot(
   anchor?: HTMLElement,
   offset = 0
 ): void {
-  menu.style.removeProperty("--jscm-available-height");
   if (anchor) {
-    const targetRect = anchor.getBoundingClientRect();
-    const menuRect = menu.getBoundingClientRect();
-    const below = Math.max(0, window.innerHeight - targetRect.bottom - offset);
-    const above = Math.max(0, targetRect.top - offset);
-    const openAbove = menuRect.height > below && above > below;
-    const available = openAbove ? above : below;
-    const height = Math.min(menuRect.height, available);
-    let left = targetRect.left;
-    if (left + menuRect.width > window.innerWidth) left = targetRect.right - menuRect.width;
-    left = Math.max(0, Math.min(left, window.innerWidth - menuRect.width));
-    menu.style.left = `${left}px`;
-    menu.style.top = `${openAbove ? targetRect.top - offset - height : targetRect.bottom + offset}px`;
-    menu.style.setProperty("--jscm-available-height", `${available}px`);
+    positionAnchor(menu, anchor, offset, "below");
     return;
   }
+  menu.style.removeProperty("--jscm-available-height");
   if (
     event.clientX === 0 &&
     event.clientY === 0 &&
@@ -114,6 +102,33 @@ export function positionRoot(
     menu.style.top = `${Math.max(0, event.clientY - 5)}px`;
   }
   correctRootPosition(menu);
+}
+
+export function positionAnchor(
+  element: HTMLElement,
+  anchor: HTMLElement,
+  offset: number,
+  preferred: "above" | "below"
+): "above" | "below" {
+  element.style.removeProperty("--jscm-available-height");
+  const targetRect = anchor.getBoundingClientRect();
+  const rect = element.getBoundingClientRect();
+  const below = Math.max(0, window.innerHeight - targetRect.bottom - offset);
+  const above = Math.max(0, targetRect.top - offset);
+  const openAbove = preferred === "above"
+    ? !(rect.height > above && below > above)
+    : rect.height > below && above > below;
+  const available = openAbove ? above : below;
+  const height = Math.min(rect.height, available);
+  let left = targetRect.left;
+  if (left + rect.width > window.innerWidth) left = targetRect.right - rect.width;
+  left = Math.max(0, Math.min(left, window.innerWidth - rect.width));
+  let top = openAbove ? targetRect.top - offset - height : targetRect.bottom + offset;
+  if (preferred === "above") top = Math.max(0, Math.min(top, window.innerHeight - height));
+  element.style.left = `${left}px`;
+  element.style.top = `${top}px`;
+  element.style.setProperty("--jscm-available-height", `${available}px`);
+  return openAbove ? "above" : "below";
 }
 
 export function isRtlElement(element: HTMLElement): boolean {

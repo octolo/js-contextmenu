@@ -1,6 +1,6 @@
 {
   "name": "@octolo/js-contextmenu-react",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "React wrapper for js-contextmenu.",
   "repository": {
     "type": "git",
@@ -20,7 +20,7 @@
     "dist"
   ],
   "dependencies": {
-    "@octolo/js-contextmenu": "^0.4.0"
+    "@octolo/js-contextmenu": "^0.5.0"
   },
   "peerDependencies": {
     "react": ">=18",

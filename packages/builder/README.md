@@ -21,6 +21,12 @@ Open `presets/dropdown.html` to try an anchored dropdown with an 8px gap.
 The `previewDropdown: { offset: 8 }` builder option adds the trigger to the
 preview; positioning is configured through the core's `attach` options, not
 the exported menu JSON.
+Open `presets/tooltip.html` to try tooltips above, below, left and right,
+in small, normal and large sizes, including multiline text. Its controls update
+the preview text, position, theme, color scheme, radius, colors and text styles
+and show the corresponding core options.
+Tooltips use
+the core `createTooltip` API and are not edited or exported as menu items.
 Shortcuts are hidden by default in the preview; pass `showShortcuts: true`
 to display them. The `complete.html` preset enables label wrapping and limits
 menu width to 260px. It shows every item kind together, including a five-level

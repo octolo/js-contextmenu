@@ -1,3 +1,4 @@
+import { applyItemStyle, validateColor, validateRadius } from "./appearance.ts";
 import {
   isRtlElement,
   mergeClassNames,
@@ -15,7 +16,6 @@ import type {
   MenuBadge,
   MenuItem,
   MenuItemsResult,
-  MenuItemStyle,
   MenuSize,
   MenuSubMenuLoader,
   MenuTheme
@@ -71,36 +71,9 @@ function writeLabel(label: HTMLElement, text: string, detail?: string): void {
   label.appendChild(extra);
 }
 
-function validateColor(value: string | undefined, name: string): void {
-  if (value !== undefined && !CSS.supports("color", value)) {
-    throw new TypeError(`Invalid CSS color for ${name}: ${value}`);
-  }
-}
-
 function throwCleanupErrors(errors: unknown[], message: string): void {
   if (errors.length === 1) throw errors[0];
   if (errors.length > 1) throw new AggregateError(errors, message);
-}
-
-function applyItemStyle(element: HTMLElement, style: MenuItemStyle): void {
-  const colors = [
-    ["--jscm-custom-bg", style.background],
-    ["--jscm-custom-border", style.borderColor],
-    ["--jscm-custom-badge-bg", style.badgeBackground],
-    ["--jscm-custom-badge-color", style.badgeColor],
-    ["--jscm-item-color", style.color],
-    ["--jscm-item-hover-bg", style.hoverBackground],
-    ["--jscm-item-hover-color", style.hoverColor]
-  ] as const;
-  for (const [property, value] of colors) {
-    validateColor(value, property);
-  }
-  for (const [property, value] of colors) {
-    if (value !== undefined) element.style.setProperty(property, value);
-  }
-  if (style.bold) element.style.setProperty("--jscm-label-weight", "bold");
-  if (style.italic) element.style.setProperty("--jscm-label-style", "italic");
-  if (style.underline) element.style.setProperty("--jscm-label-decoration", "underline");
 }
 
 function createBadge(badge: MenuBadge): HTMLElement {
@@ -233,9 +206,7 @@ class ContextMenuImpl implements ContextMenu {
   }
 
   setRadius(radius?: string): void {
-    if (radius !== undefined && !CSS.supports("border-radius", radius)) {
-      throw new TypeError(`Invalid CSS border radius: ${radius}`);
-    }
+    validateRadius(radius);
     this.#radius = radius;
     for (const node of [this.element, ...this.element.querySelectorAll<HTMLElement>(`.${this.#classes.root}`)]) {
       if (radius === undefined) node.style.removeProperty("border-radius");

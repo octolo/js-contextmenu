@@ -3,6 +3,64 @@
 Vanilla TypeScript core for the context menu, with no framework dependencies.
 The React, Vue and Web Component wrappers build on this API.
 
+## Tooltip
+
+`createTooltip` is a separate, non-interactive text tooltip with an arrow
+pointing toward its target. It opens above the target by default after 500 ms
+on mouse/pen hover or keyboard focus. Choose `position: "top"`, `"bottom"`,
+`"left"` or `"right"`; it flips to the opposite side when the preferred side
+does not fit and the opposite side has more room. It closes when the pointer leaves or focus is lost
+(unless the other is still active), and on Escape. It does not move focus.
+Touch does not open it; essential information should not depend on a tooltip.
+
+```js
+import { createTooltip } from "@octolo/js-contextmenu";
+import "@octolo/js-contextmenu/base.css";
+import "@octolo/js-contextmenu/themes/default.css";
+
+const tooltip = createTooltip(document.querySelector("#save"), "Save the document", {
+  delay: 500,
+  offset: 8,
+  position: "top",
+  theme: "default",
+  size: "small",
+  colorScheme: "auto",
+  radius: "8px",
+  itemStyle: {
+    background: "#333",
+    borderColor: "#666",
+    color: "#fff"
+  }
+});
+
+// Update appearance later, or omit the radius to restore the theme default.
+tooltip.setTheme("glass");
+tooltip.setSize("large");
+tooltip.setColorScheme("dark");
+tooltip.setRadius();
+
+// When the target is no longer used:
+tooltip.destroy();
+```
+
+The tooltip uses the menu themes and defaults to `small`. `delay` is in
+milliseconds and `offset` in pixels; both must be finite and non-negative.
+`offset` measures the gap between the tooltip box and the target; the arrow
+extends into that gap. Top and bottom tooltips are centered on their target
+when space allows. Tooltip text wraps at a maximum width of `20rem` by default;
+set `--jscm-width` on `tooltip.element` to customize that limit.
+Keep tooltip text short: content taller than the available viewport space is
+clipped and cannot be scrolled with the pointer. Use visible content or an
+interactive disclosure for longer information.
+Like a context menu, a tooltip accepts `radius` and `itemStyle` for background,
+border and text colors, plus `bold`, `italic` and `underline`. Colors and radius
+must be valid CSS values. Hover and badge styles do not apply to a tooltip.
+Text is inserted as text, not HTML. The target's existing `aria-describedby`
+is preserved, and `destroy()` removes only the tooltip's reference. Newlines in
+the text are displayed as line breaks.
+
+## Context menu
+
 ```js
 import { createContextMenu } from "@octolo/js-contextmenu";
 import "@octolo/js-contextmenu/base.css";
