@@ -15,30 +15,30 @@ export default defineConfig({
   },
   projects: [
     {
-      name: "react",
-      testMatch: "**/react.spec.js",
-      use: { baseURL: "http://127.0.0.1:4187" }
-    },
-    {
-      name: "vue",
-      testMatch: "**/vue.spec.js",
-      use: { baseURL: "http://127.0.0.1:4188" }
-    },
-    {
       name: "builder",
-      testMatch: ["**/builder.spec.js", "**/tooltip.spec.js"]
+      use: { baseURL: "http://127.0.0.1:4189" },
+      testMatch: [
+        "**/builder.spec.js",
+        "**/context-menu-discovery.spec.js",
+        "**/alert-dialog.spec.js",
+        "**/dialog.spec.js",
+        "**/drawer.spec.js",
+        "**/hover-card.spec.js",
+        "**/lightbox.spec.js",
+        "**/toast.spec.js",
+        "**/snackbar.spec.js",
+        "**/dropdown-menu.spec.js",
+        "**/layout.spec.js",
+        "**/move.spec.js",
+        "**/popover.spec.js",
+        "**/tooltip.spec.js"
+      ]
     }
   ],
   webServer: [
     {
-      command: "npm exec -- vite preview examples/react --host 127.0.0.1 --port 4187 --strictPort",
-      url: "http://127.0.0.1:4187",
-      reuseExistingServer: false,
-      timeout: 120_000
-    },
-    {
-      command: "npm exec -- vite preview examples/vue --host 127.0.0.1 --port 4188 --strictPort",
-      url: "http://127.0.0.1:4188",
+      command: "npm exec -- vite --host 127.0.0.1 --port 4189 --strictPort",
+      url: "http://127.0.0.1:4189/packages/builder/presets/index.html",
       reuseExistingServer: false,
       timeout: 120_000
     }

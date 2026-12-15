@@ -3,80 +3,35 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="js-contextmenu builder presets.">
-  <title>Presets — js-contextmenu</title>
-  <style>
-    :root {
-      color-scheme: light dark;
-      --page: #e6e4df;
-      --text: #1c1b19;
-      --surface: #fff;
-      --border: #d5d0c8;
-      --muted: #666;
-    }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --page: #1a1916;
-        --text: #f3efe8;
-        --surface: #403d39;
-        --border: #5e5952;
-        --muted: #b7b0a6;
-      }
-    }
-    body { margin: 2rem; font: 1rem system-ui, sans-serif; background: var(--page); color: var(--text); }
-    main { max-width: 40rem; }
-    h1 { margin-top: 0; }
-    h2 { margin: 1.5rem 0 0.75rem; font-size: 1.05rem; font-weight: 650; }
-    nav { display: grid; gap: 0.75rem; }
-    a {
-      display: block;
-      padding: 0.85rem 1rem;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      color: inherit;
-      text-decoration: none;
-    }
-    a:hover { border-color: #2979ff; }
-    a small { display: block; margin-top: 0.25rem; color: var(--muted); }
-  </style>
+  <meta name="description" content="Explore interactive js-contextmenu presets.">
+  <title>Interactive presets — js-contextmenu</title>
+  <link rel="stylesheet" href="../../core/src/style.css">
+  <link rel="stylesheet" href="../../core/src/themes/default.css">
+  <link rel="stylesheet" href="../../core/src/themes/glass.css">
+  <link rel="stylesheet" href="../src/style.css">
 </head>
 <body>
-  <main>
-    <h1>Presets</h1>
-    <h2>All together</h2>
-    <nav>
-      <a href="complete.html">Complete menu<small>Every kind at once, including the deep tree, loaded submenu and right-to-left switch</small></a>
-    </nav>
-    <h2>One possibility</h2>
-    <nav>
-      <a href="simple.html">Action<small>A clickable row</small></a>
-      <a href="dropdown.html">Dropdown<small>Click a button to open an anchored menu</small></a>
-      <a href="tooltip.html">Tooltip<small>Non-interactive hints in four positions using the separate core API</small></a>
-      <a href="submenu.html">Submenu<small>One nested menu</small></a>
-      <a href="corridor.html">Submenu corridor<small>Move into a submenu without opening the row underneath</small></a>
-      <a href="nested.html">Deep tree<small>Five levels plus a tall branch, to test left, up and down placement</small></a>
-      <a href="headings.html">Headings<small>Section titles at the root and in a submenu</small></a>
-      <a href="separators.html">Separators<small>Dividers between actions, including in a submenu</small></a>
-      <a href="checkbox.html">Checkbox<small>Checked, unchecked and disabled. The menu stays open</small></a>
-      <a href="radio.html">Radio<small>Two groups, plus a disabled choice. The menu stays open</small></a>
-      <a href="badges.html">Badges<small>Count, dot, text and zero</small></a>
-      <a href="shortcuts.html">Shortcuts<small>Hints shown beside the labels</small></a>
-      <a href="disabled.html">Disabled<small>Action, checkbox and radio that cannot be used</small></a>
-      <a href="danger.html">Destructive<small>A red action, such as Delete</small></a>
-      <a href="links.html">Link<small>Rows that open a URL, in this tab or a new one</small></a>
-      <a href="details.html">Detail<small>A second line under the label</small></a>
-      <a href="lazy.html">Loaded submenu<small>Items fetched the first time the submenu opens</small></a>
-      <a href="rtl.html">Right to left<small>Submenus open toward the left</small></a>
-      <a href="file.html">File<small>Open, share, upload and delete</small></a>
-      <a href="inline-actions.html">Inline icon actions<small>Buttons before and after a label, including a disabled one</small></a>
-      <a href="sections.html">Custom content<small>Headings plus HTML controls added in the preview</small></a>
-      <a href="long.html">Long menu<small>Scrolling and keyboard navigation</small></a>
-      <a href="scroll.html">Block<small>A wrapper capped at four rows</small></a>
-      <a href="styled.html">Styled menu<small>Bold orange text and a custom hover background</small></a>
-      <a href="icons.html">Icons<small>Unicode, Material Symbols and Font Awesome</small></a>
-      <a href="editor.html">Editor<small>Cut, paste and formatting</small></a>
-    </nav>
+  <main class="demo-preset-page">
+    <section class="demo-preset-content" aria-label="Selected preset">
+      <div id="preset-controls" hidden></div>
+      <div id="builder"></div>
+      <div id="preset-renderer" hidden></div>
+      <section id="demo-code-panel" aria-label="Preset configuration" hidden>
+        <fieldset class="demo-code-heading demo-code-tabs demo-segmented-switch"
+          aria-label="Code source">
+          <button type="button" data-demo-source="js"
+            aria-pressed="true" aria-controls="demo-js-panel">JavaScript</button>
+          <button type="button" data-demo-source="html"
+            aria-pressed="false" aria-controls="demo-html-panel">HTML</button>
+        </fieldset>
+        <pre id="demo-js-panel"><code id="demo-code"></code></pre>
+        <pre id="demo-html-panel" hidden><code id="demo-html"></code></pre>
+      </section>
+    </section>
   </main>
+  <script src="../../core/browser/js-contextmenu.js"></script>
+  <script src="../browser/js-contextmenu-builder.js"></script>
+  <script src="presets-data.js"></script>
+  <script src="page.js"></script>
 </body>
 </html>

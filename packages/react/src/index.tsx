@@ -2,12 +2,53 @@ import {
   useEffect,
   useRef,
   type CSSProperties,
+  type RefObject,
   type ReactNode
 } from "react";
-import { createContextMenu } from "@octolo/js-contextmenu";
-import type { ContextMenu, ContextMenuOptions, MenuItem } from "@octolo/js-contextmenu";
+import {
+  createContextMenu,
+  createContextMenuDiscovery,
+  createTooltipDiscovery
+} from "@octolo/js-contextmenu";
+import type {
+  ContextMenu,
+  ContextMenuDiscoveryOptions,
+  ContextMenuOptions,
+  MenuItem,
+  TooltipDiscoveryOptions
+} from "@octolo/js-contextmenu";
 
 export type { MenuItem, ContextMenu, ContextMenuOptions } from "@octolo/js-contextmenu";
+export type {
+  ContextMenuDefinition,
+  ContextMenuDiscoveryOptions,
+  TooltipAction,
+  TooltipDiscoveryOptions
+} from "@octolo/js-contextmenu";
+
+export function useContextMenuDiscovery(
+  root: RefObject<HTMLElement | null>,
+  options?: ContextMenuDiscoveryOptions
+): void {
+  useEffect(() => {
+    const element = root.current;
+    if (!element) return undefined;
+    const discovery = createContextMenuDiscovery(element, options);
+    return () => discovery.destroy();
+  }, [root, options]);
+}
+
+export function useTooltipDiscovery(
+  root: RefObject<HTMLElement | null>,
+  options?: TooltipDiscoveryOptions
+): void {
+  useEffect(() => {
+    const element = root.current;
+    if (!element) return undefined;
+    const discovery = createTooltipDiscovery(element, options);
+    return () => discovery.destroy();
+  }, [root, options]);
+}
 
 export function useContextMenu(options?: ContextMenuOptions): ContextMenu {
   const menuRef = useRef<ContextMenu | null>(null);

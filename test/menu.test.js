@@ -154,7 +154,11 @@ const previousGlobals = {
 };
 
 const fakeDocument = new EventTarget();
-fakeDocument.createElement = () => new FakeElement();
+fakeDocument.createElement = () => {
+  const element = new FakeElement();
+  element.ownerDocument = fakeDocument;
+  return element;
+};
 fakeDocument.body = new FakeElement();
 fakeDocument.activeElement = fakeDocument.body;
 
@@ -171,7 +175,7 @@ beforeEach(() => {
   globalThis.window = { innerWidth: 1000, innerHeight: 800 };
 });
 
-const { createContextMenu } = await import("../packages/core/dist/index.js");
+const { createBlock, createContextMenu, createRow } = await import("../packages/core/dist/index.js");
 
 after(() => {
   for (const key of Object.keys(previousGlobals)) {
@@ -181,6 +185,25 @@ after(() => {
 });
 
 describe("context menu event bindings", () => {
+  it("creates lightweight row and block layout elements", () => {
+    const title = new FakeElement();
+    const actions = new FakeElement();
+    const body = new FakeElement();
+    const row = createRow([title, actions], { columns: 2, className: "header" });
+    const block = createBlock([body], { className: "body" });
+
+    assert.equal(row.className, "jscm-row header");
+    assert.equal(row.dataset.jscmColumns, "2");
+    assert.equal(row.style["--jscm-columns"], "2");
+    assert.deepEqual(row.children, [title, actions]);
+    assert.equal(block.className, "jscm-block body");
+    assert.deepEqual(block.children, [body]);
+    assert.throws(
+      () => createRow([], { columns: 0 }),
+      /columns must be a positive safe integer/
+    );
+  });
+
   it("renders independent inline actions, emits events and optionally closes", () => {
     const menu = createContextMenu({ closeOnMouseLeave: false });
     const data = { id: 1 };
@@ -211,6 +234,31 @@ describe("context menu event bindings", () => {
     remove.click();
     assert.deepEqual(events[1], { name: "delete", item, data });
     assert.equal(menu.isOpen(), false);
+    menu.destroy();
+  });
+
+  it("renders decorative and named icons from the same list", () => {
+    const menu = createContextMenu({ closeOnMouseLeave: false });
+    const calls = [];
+    const events = [];
+    const item = {
+      label: "File",
+      icons: [
+        { icon: "★" },
+        { icon: "✎", name: "edit", label: "Edit", action: () => calls.push("edit") },
+        { icon: "!", position: "right" }
+      ]
+    };
+    menu.element.addEventListener("contextmenu:action", (event) => events.push(event.detail.name));
+    menu.open(new FakeMouseEvent("contextmenu"), [item]);
+    const [decorative, label, action, trailing] = menu.element.children[0].children;
+    assert.equal(decorative.getAttribute("aria-hidden"), "true");
+    assert.equal(trailing.getAttribute("aria-hidden"), "true");
+    assert.equal(label.getAttribute("role"), "menuitem");
+    assert.equal(action.getAttribute("aria-label"), "Edit");
+    action.click();
+    assert.deepEqual(calls, ["edit"]);
+    assert.deepEqual(events, ["edit"]);
     menu.destroy();
   });
 
@@ -249,6 +297,7 @@ describe("context menu event bindings", () => {
   it("rejects inline actions without an identifier, label or icon", () => {
     const menu = createContextMenu();
     for (const action of [
+      { label: "Action", icon: "x" },
       { name: "", label: "Action", icon: "x" },
       { name: "action", label: "", icon: "x" },
       { name: "action", label: "Action", icon: "" }
@@ -257,6 +306,30 @@ describe("context menu event bindings", () => {
         { label: "Item", inlineActions: [action] }
       ]), /require a name, label and icon/);
     }
+    menu.destroy();
+  });
+
+  it("keeps decorative icons out of keyboard navigation", () => {
+    const menu = createContextMenu({ closeOnMouseLeave: false });
+    menu.open(new FakeMouseEvent("contextmenu"), [{
+      label: "File",
+      icons: [
+        { icon: "★" },
+        { name: "edit", label: "Edit", icon: "✎" },
+        { icon: "!", position: "right" },
+        { name: "delete", label: "Delete", icon: "×" }
+      ]
+    }]);
+    const row = menu.element.children[0];
+    const [icon, label, edit, trailing, remove] = row.children;
+    assert.equal(icon.getAttribute("aria-hidden"), "true");
+    assert.equal(trailing.getAttribute("aria-hidden"), "true");
+    edit.dispatchEvent(new FakeKeyboardEvent("keydown", { key: "ArrowRight" }));
+    assert.equal(fakeDocument.activeElement, remove);
+    remove.dispatchEvent(new FakeKeyboardEvent("keydown", { key: "ArrowLeft" }));
+    assert.equal(fakeDocument.activeElement, edit);
+    edit.dispatchEvent(new FakeKeyboardEvent("keydown", { key: "ArrowLeft" }));
+    assert.equal(fakeDocument.activeElement, label);
     menu.destroy();
   });
 
@@ -272,12 +345,12 @@ describe("context menu event bindings", () => {
     ]);
     const [checkbox, parent] = menu.element.children;
     assert.deepEqual(checkbox.children.map((child) => child.className), [
-      "jscm-inline-action", "jscm-checkmark", "jscm-icon", "jscm-label",
-      "jscm-badge", "jscm-shortcut", "jscm-inline-action"
+      "jscm-action jscm-inline-action", "jscm-checkmark", "jscm-inline-icon", "jscm-label",
+      "jscm-badge", "jscm-shortcut", "jscm-action jscm-inline-action"
     ]);
     assert.deepEqual(parent.children.map((child) => child.className), [
-      "jscm-inline-action", "jscm-icon", "jscm-label", "jscm-badge", "jscm-shortcut",
-      "jscm-icon jscm-sub-indicator", "jscm-inline-action", "jscm-sub-menu jscm-context-menu"
+      "jscm-action jscm-inline-action", "jscm-inline-icon", "jscm-label", "jscm-badge", "jscm-shortcut",
+      "jscm-inline-icon jscm-sub-indicator", "jscm-action jscm-inline-action", "jscm-sub-menu jscm-context-menu"
     ]);
     assert.equal(parent.classList.contains("jscm-has-left-actions"), true);
     assert.equal(parent.classList.contains("jscm-has-right-actions"), true);
@@ -415,6 +488,19 @@ describe("context menu event bindings", () => {
     assert.equal(menu.element.style["--jscm-item-color"], "#8a3600");
     assert.equal(menu.element.style["--jscm-item-hover-bg"], "#ffe3c2");
     menu.destroy();
+  });
+
+  it("applies zero border width and rejects invalid widths", () => {
+    const menu = createContextMenu({ itemStyle: { borderWidth: 0 } });
+    menu.open(new FakeMouseEvent("contextmenu"), [{
+      label: "Parent", subMenu: [{ label: "Child" }]
+    }]);
+    assert.equal(menu.element.style["--jscm-custom-border-width"], "0px");
+    menu.destroy();
+    for (const borderWidth of [-1, Number.NaN, Number.POSITIVE_INFINITY, "0"]) {
+      assert.throws(() => createContextMenu({ itemStyle: { borderWidth } }),
+        /Border width must be a non-negative finite number/);
+    }
   });
 
   it("preserves theme defaults and rejects invalid configured colors", () => {
@@ -698,7 +784,7 @@ describe("context menu event bindings", () => {
 
     childItem.dispatchEvent(new FakeKeyboardEvent("keydown", { key: "ArrowLeft" }));
     assert.equal(fakeDocument.activeElement, parentItem);
-    parentItem.dispatchEvent(new FakeKeyboardEvent("keydown", { key: "Escape" }));
+    fakeDocument.dispatchEvent(new FakeKeyboardEvent("keydown", { key: "Escape" }));
     assert.equal(menu.isOpen(), false);
     assert.equal(fakeDocument.activeElement, fakeDocument.body);
     menu.destroy();
@@ -711,7 +797,7 @@ describe("context menu event bindings", () => {
     menu.open(new FakeMouseEvent("contextmenu", { cancelable: true }), []);
     assert.equal(fakeDocument.activeElement, menu.element);
 
-    menu.element.dispatchEvent(new FakeKeyboardEvent("keydown", { key: "Escape" }));
+    fakeDocument.dispatchEvent(new FakeKeyboardEvent("keydown", { key: "Escape" }));
     assert.equal(menu.isOpen(), false);
     assert.equal(fakeDocument.activeElement, target);
     menu.destroy();
@@ -862,8 +948,9 @@ describe("context menu event bindings", () => {
   });
 
   it("opens submenus toward the start edge in RTL", () => {
-    FakeElement.prototype.ownerDocument = {
-      defaultView: { getComputedStyle: () => ({ direction: "rtl" }) }
+    const previousWindow = fakeDocument.defaultView;
+    fakeDocument.defaultView = {
+      getComputedStyle: () => ({ direction: "rtl" })
     };
     try {
       const menu = createContextMenu({ closeOnMouseLeave: false });
@@ -877,7 +964,7 @@ describe("context menu event bindings", () => {
       assert.equal(subMenu.style.left, "700px");
       menu.destroy();
     } finally {
-      delete FakeElement.prototype.ownerDocument;
+      fakeDocument.defaultView = previousWindow;
     }
   });
 

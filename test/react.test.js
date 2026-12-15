@@ -8,7 +8,15 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const stateKey = "__jscmReactStrictModeTest";
 
 it("keeps the React context menu alive through Strict Mode effect replay", async () => {
-  const state = { effects: [], refs: [], refIndex: 0, created: 0, destroyed: 0 };
+  const state = {
+    effects: [],
+    refs: [],
+    refIndex: 0,
+    created: 0,
+    destroyed: 0,
+    discoveriesCreated: 0,
+    discoveriesDestroyed: 0
+  };
   globalThis[stateKey] = state;
   try {
     const result = await build({
@@ -64,6 +72,15 @@ it("keeps the React context menu alive through Strict Mode effect replay", async
                   state.created += 1;
                   return { destroy() { state.destroyed += 1; } };
                 }
+                export function createTooltipDiscovery() {
+                  return { destroy() {} };
+                }
+                export function createContextMenuDiscovery(root, options) {
+                  state.discoveriesCreated += 1;
+                  state.discoveryRoot = root;
+                  state.discoveryOptions = options;
+                  return { destroy() { state.discoveriesDestroyed += 1; } };
+                }
               `
             };
           });
@@ -88,6 +105,16 @@ it("keeps the React context menu alive through Strict Mode effect replay", async
     activeCleanup();
     await Promise.resolve();
     assert.equal(state.destroyed, 1);
+
+    const hookRoot = {};
+    const options = {};
+    module.useContextMenuDiscovery({ current: hookRoot }, options);
+    const discoveryCleanup = state.effects[1]();
+    assert.equal(state.discoveriesCreated, 1);
+    assert.equal(state.discoveryRoot, hookRoot);
+    assert.equal(state.discoveryOptions, options);
+    discoveryCleanup();
+    assert.equal(state.discoveriesDestroyed, 1);
   } finally {
     delete globalThis[stateKey];
   }

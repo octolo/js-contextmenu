@@ -3,15 +3,512 @@
 Vanilla TypeScript core for the context menu, with no framework dependencies.
 The React, Vue and Web Component wrappers build on this API.
 
+## Shared appearance types
+
+Menus, dropdown menus, tooltips, popovers, dialogs, drawers, alert dialogs, and
+lightboxes, toasts, and snackbars share the `theme`, `size`, `colorScheme`, and
+`radius` options through `OverlayAppearanceOptions`. Use `OverlayTheme`,
+`OverlaySize`, and `OverlayColorScheme` when defining APIs for additional
+overlay primitives.
+The existing `MenuTheme`, `MenuSize`, and `ColorScheme` names remain available
+as compatible aliases.
+
+The bundled Default and Glass themes keep the same zero-spacing defaults as
+No theme. Explicit layout `padding` and `margin` options remain available.
+Custom themes can define spacing through CSS, including
+`--jscm-item-pad-block` and `--jscm-item-pad-inline` for menu rows and surfaces.
+Explicit layout spacing takes precedence over normal theme rules; a theme
+can deliberately enforce spacing with `!important`.
+Submenu carets use the same icon cells and glyph size as other row icons.
+Their default is the Unicode character `›` with semibold weight. It inherits
+the text color and mirrors in RTL, without SVG or CSS-drawn shapes.
+
+Overlay surfaces clip their content to the configured rounded outline.
+Menus and popovers retain native scrolling; dialogs, drawers and lightboxes
+scroll their content containers. Toasts and snackbars clip progress bars and
+other children at their outer border. Tooltips use an inner clipped row so
+their positioning arrow remains visible outside the surface. Fixed submenus
+and separately mounted overlays remain independent of this content clipping.
+
+## Layout helpers
+
+`createRow` and `createBlock` create lightweight DOM containers for composing
+overlay content. A row uses flex by default; `columns` switches it to a
+responsive CSS grid. A block arranges its children vertically. Pass existing
+DOM nodes as children; no HTML strings are interpreted. Rows and blocks add no
+spacing between their children by default.
+
+```js
+import { createBlock, createRow } from "@octolo/js-contextmenu";
+
+const header = createRow([title, actions], {
+  padding: "0.75rem 1rem",
+  border: "bottom"
+});
+const body = createBlock([description, form]);
+const preview = createRow([form, previewPanel], { columns: 2 });
+```
+
+Load `@octolo/js-contextmenu/base.css` or `style.css` to apply the layout
+styles. The helpers do not create or manage overlay lifecycle. Both support
+`grow: true` to take remaining space along their parent's flex axis and
+`scroll: true` for vertical overflow. The parent must have a constrained
+height for remaining-height allocation or scrolling to be visible.
+Returned containers expose `destroy()` to dispose their managed descendants.
+Rows and blocks also accept CSS `padding` and `margin`, and a themed `border`
+on `top`, `right`, `bottom`, `left` or `all` edges. These options also work in
+structured content and are editable in the Builder's Composition controls.
+`createContentBlock` accepts either an array of children or a complete
+`{ type: "block", items, padding, margin, border, grow, scroll }` definition to
+configure the root without an extra wrapper.
+
+### Structured content
+
+Set `itemStyle.borderWidth` to a non-negative number of pixels to override the
+overlay surface border. Zero removes it; omit it to keep the theme default.
+
+`createContentRow` renders the same label/detail, icon, badge, shortcut and
+inline-action primitives used by menu rows, without menu navigation. Menu rows
+retain their native list and keyboard semantics while using the shared row
+layout. Direct and discovered tooltips both use content rows and the same
+full-height inline action buttons as menus. Toast, snackbar, lightbox and alert
+dialog controls share the same action-button foundation; their specialized
+appearance and behavior remain specific to their purpose.
+`createContentBlock` composes these rows with nested `{ type: "block", items }`
+containers, headings and separators. Rows can also have `items`: these children
+are laid out inline, not opened as a submenu. An empty `label` allows a row to
+serve only as a container. Children and external content are optional.
+Strings are never interpreted as HTML.
+Pass the resulting DOM to a dialog, drawer, popover or hover card:
+
+```js
+import { createContentBlock, createDialog } from "@octolo/js-contextmenu";
+
+const content = createContentBlock([
+  { label: "Record details", detail: "Optional subtitle", icons: [{ icon: "◇" }] },
+  {
+    type: "block", grow: true, scroll: true,
+    items: [{ label: "The body of the dialog." }]
+  },
+  {
+    label: "Actions",
+    icons: [{ name: "close", label: "Close", icon: "×" }]
+  }
+]);
+const dialog = createDialog(content, { label: "Record details" });
+content.addEventListener("jscm:row-action", ({ detail }) => {
+  if (detail.name === "close") dialog.close();
+});
+dialog.open();
+// On application teardown, dispose the overlay before its owned composition.
+// dialog.destroy();
+// content.destroy();
+```
+
+Header, body and footer are ordinary rows/blocks: omit or reorder them in the
+configuration rather than adding a component-specific content renderer.
+Actions emit `jscm:row-action` with `{ name, item, action }` and invoke their
+optional callback. Content rows have no submenus, file pickers or navigation.
+The `icons` list accepts decorative and interactive icons in the same format.
+An icon without `name` is decorative and hidden from assistive technology; a
+named icon is a button and requires an accessible `label`. Use `position` to
+place either kind before or after the row text. Decorative icons default to
+the left and named icons to the right. Existing `icon` and `inlineActions`
+properties remain supported.
+Decorative and interactive icons share the same cell dimensions and glyph
+size. Tooltip edge spacing does not depend on whether an icon has an action.
+Tooltip labels have no added margin or padding.
+Set a named icon's `showLabel: true` to display its label beside its icon,
+for example for explicit confirmation and cancellation buttons.
+
+Rows and blocks accept `content` alongside or instead of `items`:
+
+- A string renders as plain text.
+- `{ html: "<strong>Details</strong>" }` renders DOMPurify-sanitized HTML.
+  Scripts, event handlers, inline styles and embedded browsing contexts are
+  not accepted. Use CSS classes for styling. No string is evaluated as code.
+- A DOM node is moved without cloning; `destroy()` restores its original
+  position and preserves its state and listeners. Do not mount the same node
+  into multiple active compositions.
+- A trusted application function receives a host element at creation and may
+  return a cleanup function. Use it to mount other components, including
+  framework views, and return their unmount/disposal operation.
+
+```js
+const content = createContentBlock([
+  { label: "", items: [
+    { label: "Title", grow: true },
+    { label: "Status", badge: { text: "Draft" } }
+  ] },
+  { type: "block", grow: true, scroll: true, content: existingForm },
+  { label: "", content(host) {
+    const widget = mountApplicationWidget(host);
+    return () => widget.destroy();
+  } }
+]);
+```
+
+Calling `content.destroy()` is idempotent and disposes nested mounts.
+Destroy a dialog, drawer or popover before destroying its supplied composition:
+these primitives borrow and restore DOM, rather than owning application mounts.
+Toasts and tooltips own the rows they construct and dispose them automatically.
+If content construction fails, already-mounted children are disposed.
+
+## Dropdown menu
+
+`createDropdownMenu` turns a button into an anchored menu trigger while
+reusing the context menu renderer, submenus, keyboard navigation, and
+appearance:
+
+```js
+import { createDropdownMenu } from "@octolo/js-contextmenu";
+import "@octolo/js-contextmenu/base.css";
+
+const dropdown = createDropdownMenu(
+  document.querySelector("#actions"),
+  [
+    { label: "Edit", action: () => editRecord() },
+    { label: "Archive", action: () => archiveRecord() }
+  ],
+  { offset: 8, position: ["bottom-left", "top-left"] }
+);
+
+// The button toggles the menu; application code can also close it directly.
+dropdown.close();
+
+// When the trigger is no longer used:
+dropdown.destroy();
+```
+
+Use a `<button type="button">` trigger. Items may be a static menu result or a
+factory receiving `(trigger, event)`; asynchronous menu results are supported.
+The trigger's `aria-haspopup`, `aria-expanded`, and `aria-controls` are managed
+and restored on destroy. Escape, Tab, selection, and outside pointerdown close
+the menu; `onOpenChange(open)` can observe state changes. `offset` defaults to
+zero. The dropdown stays open while the pointer leaves the menu.
+
+## Optional movement
+
+`createMoveInteraction` adds drag and keyboard movement to a positioned
+element. It is opt-in: existing menus and tooltips do not install these
+listeners or change their positioning. Movement uses the CSS `translate`
+property, so the element's existing `transform` remains intact. Any existing
+`translate` must use pixel values.
+
+```js
+import { createMoveInteraction } from "@octolo/js-contextmenu";
+
+const movement = createMoveInteraction(dialog, {
+  handle: dialog.querySelector("[data-move-handle]"),
+  bounds: "viewport",
+  step: 10
+});
+
+// When the dialog closes:
+movement.destroy();
+```
+
+The handle must have a meaningful accessible name; the interaction adds
+keyboard shortcut and movement instructions, and makes a non-focusable handle
+focusable. Focus the handle and use the arrow keys to move; hold Shift for
+five-times larger steps. `bounds` accepts `"viewport"` (the default) or a
+same-document element whose bounds constrain movement. `step` must be a
+positive finite number. Destroying the interaction removes its listeners and
+restores the original inline styles and accessibility attributes.
+
+## Modal dialog
+
+`createDialog` moves an existing content element into a centered modal. The
+dialog traps keyboard focus, makes the rest of the document inert, and locks
+document scrolling while open. Escape closes the topmost active overlay;
+backdrop clicks do not close by default. Set `closeOnEscape: false` to disable
+Escape dismissal without closing an underlying overlay instead. This option
+also applies to drawers, lightboxes and alert dialogs.
+
+```js
+import {
+  createDialog,
+  createDropdownMenu,
+  createRow
+} from "@octolo/js-contextmenu";
+import "@octolo/js-contextmenu/base.css";
+
+const dialog = createDialog(document.querySelector("#edit-panel"), {
+  label: "Edit record"
+});
+
+// Call from an application action, such as a button click.
+dialog.open();
+dialog.close();
+
+// When the dialog is no longer used:
+dialog.destroy();
+```
+
+The dialog focuses an `[autofocus]` element, the first focusable element, or
+the dialog itself when no focusable content exists. Focus and document
+scrolling are restored on close; `destroy()` also restores the content to its
+original DOM position. Set `closeOnBackdrop: true` to make backdrop clicks
+dismiss it. The default width is `42rem`; override it with
+`--jscm-dialog-width` on `dialog.element`. Use `onOpenChange(open)` to observe
+Escape, backdrop, and programmatic state changes.
+
+Use the layout helpers to compose headers, actions, and bodies. If a menu is
+opened from inside the dialog, set its `mount` to `dialog.element` so it
+remains above the backdrop and inside the focus boundary:
+
+```js
+const header = createRow([title, actions]);
+const menu = createDropdownMenu(trigger, items, { mount: dialog.element });
+```
+
+## Drawer
+
+`createDrawer` reuses the modal Dialog lifecycle and places its panel against
+the left, right, or bottom viewport edge. It traps focus, makes the background
+inert, and locks scrolling while open. The panel slides in unless the user
+prefers reduced motion.
+
+```js
+import { createDrawer } from "@octolo/js-contextmenu";
+import "@octolo/js-contextmenu/base.css";
+
+const drawer = createDrawer(document.querySelector("#filter-panel"), {
+  label: "Filters",
+  side: "right",
+  closeOnBackdrop: true
+});
+
+drawer.open();
+drawer.close();
+drawer.destroy();
+```
+
+`side` defaults to `"right"`; `"left"` and `"bottom"` are also available.
+Backdrop dismissal follows the Dialog default (off) unless
+`closeOnBackdrop: true` is set. The default width for left and right drawers is
+`28rem`; customize it with `--jscm-drawer-width` on `drawer.element`. A bottom
+drawer is limited to 80% of the viewport height by default; adjust it with
+`--jscm-drawer-height`.
+
+## Lightbox
+
+`createLightbox` uses Dialog's modal lifecycle to show caller-supplied media or
+content in an immersive surface. It focuses a close button, closes on Escape
+or backdrop by default, and constrains images and video to the viewport.
+
+```js
+import { createLightbox } from "@octolo/js-contextmenu";
+import "@octolo/js-contextmenu/base.css";
+
+const image = document.querySelector("#gallery-image");
+const lightbox = createLightbox(image, {
+  label: "Image viewer",
+  closeLabel: "Close image viewer"
+});
+
+document.querySelector("#open-image").addEventListener("click", () => {
+  lightbox.open();
+});
+
+// When the image viewer is no longer used:
+lightbox.destroy();
+```
+
+The supplied content is moved into the modal and returned to its original DOM
+position on `destroy()`. Set `closeOnBackdrop: false` to disable backdrop
+dismissal. Localize `label` and `closeLabel`; the default maximum panel width
+is `96rem`, customizable with `--jscm-lightbox-width` on `lightbox.element`.
+Entrance motion respects the user's reduced-motion preference.
+
+## Alert dialog
+
+`createAlertDialog` provides a standard confirmation prompt with a title,
+plain-text description, cancel button, and confirmation button. It uses the
+modal Dialog’s focus management and scroll lock. Clicking the trigger opens
+the alert; the cancel button and Escape close it. Backdrop clicks do not
+dismiss confirmation prompts.
+
+```js
+import { createAlertDialog } from "@octolo/js-contextmenu";
+import "@octolo/js-contextmenu/base.css";
+
+const confirmation = createAlertDialog(
+  document.querySelector("#delete-record"),
+  {
+    title: "Delete record?",
+    description: "This action cannot be undone.",
+    cancelLabel: "Keep record",
+    confirmLabel: "Delete",
+    onConfirm: () => deleteRecord()
+  }
+);
+
+// The trigger opens it; code can also control it directly.
+confirmation.open();
+confirmation.close();
+
+// When the confirmation is no longer used:
+confirmation.destroy();
+```
+
+The cancel button receives initial focus. `onConfirm` runs synchronously when
+the confirmation button is pressed; if it returns normally, the alert closes.
+The trigger’s `aria-haspopup`, `aria-expanded`, and `aria-controls` are managed
+and restored on destroy. Use localized labels and descriptions for your
+application.
+
+Pass an optional `content` element, such as a `createContentBlock(...)` result,
+to add rich supporting rows between the explanation and native action buttons.
+An element moved from an existing parent is restored there on destroy.
+
+For a complete custom composition, pass `layout` instead of `content`.
+Include enabled buttons with `data-jscm-action="cancel"` and
+`data-jscm-action="confirm"`; shared inline actions named `"cancel"` and
+`"confirm"` set these attributes automatically. The native confirmation
+handler and safe initial focus stay attached to those buttons. The layout
+owns the visible title, explanation and footer; `title` and `description`
+remain the accessible name and description. The layout is restored on destroy.
+Lightboxes can set `closeButton: false` when their composition supplies its
+own close action; the default built-in close control remains unchanged.
+
+## Toast
+
+`createToast` displays a non-blocking notification in a shared screen region.
+Status messages dismiss after five seconds by default; pointer hover and focus
+pause the timeout. Each toast has a dismiss button. The message accepts plain
+text or a `ContentRow` with title, detail, icon, badge and inline actions.
+Row actions marked `closeOnActivate` dismiss the notification.
+Set `level` to `"info"`, `"success"`, `"warning"` or `"error"` for a semantic
+accent. The level does not change announcement priority; use `role: "alert"`
+for an assertive announcement. Set `progress: true` to show the remaining
+duration. Its countdown pauses with the timeout on hover or focus and is
+omitted for persistent (`duration: 0`) notifications.
+
+```js
+import { createToast } from "@octolo/js-contextmenu";
+import "@octolo/js-contextmenu/base.css";
+
+const toast = createToast("Record saved", {
+  position: "bottom-right",
+  duration: 5000
+});
+
+// The notification also has a dismiss button.
+toast.close();
+```
+
+Choose `top-left`, `top-center`, `top-right`, `bottom-left`, `bottom-center`,
+or `bottom-right`; toasts at the same position share a container. Set
+`duration: 0` to keep a status message open until dismissed. Alerts
+(`role: "alert"`) persist by default; set `closeLabel` to localize the
+dismiss-button name. The default role is `"status"`. Customize the region's
+stacking order with `--jscm-z-toast` on `document.body`.
+
+## Snackbar
+
+`createSnackbar` uses Toast's lifecycle, rich content rows, levels and countdown
+with a bottom-center default and an optional action button:
+
+```js
+import { createSnackbar } from "@octolo/js-contextmenu";
+import "@octolo/js-contextmenu/base.css";
+
+const snackbar = createSnackbar("Record archived", {
+  action: {
+    label: "Undo",
+    onAction: () => restoreRecord()
+  }
+});
+```
+
+The action button is optional. Its callback runs synchronously; the snackbar
+closes when the callback returns normally and stays open if it throws. The
+action label and `closeLabel` should be localized for the application.
+`duration`, `position`, and appearance options are inherited from Toast.
+
+## Popover
+
+`createPopover` displays interactive DOM content in a non-modal dialog anchored
+to a trigger. The trigger toggles it on click; Escape and pointer interaction
+outside the trigger and popover dismiss it. Opening moves focus to the dialog;
+Escape or a programmatic close restores focus when it was inside. It does not
+trap focus. Supply a non-empty accessible `label` and an `HTMLElement` from the
+same document as the trigger:
+
+```js
+import { createPopover } from "@octolo/js-contextmenu";
+import "@octolo/js-contextmenu/base.css";
+
+const popover = createPopover(
+  document.querySelector("#settings-trigger"),
+  document.querySelector("#settings-panel"),
+  {
+    label: "Settings",
+    position: ["bottom-left", "top-left"],
+    offset: 8,
+    theme: "default",
+    size: "normal",
+    colorScheme: "auto"
+  }
+);
+
+// The trigger opens/closes it; methods are available for application control.
+popover.open();
+popover.close();
+
+// When the trigger is no longer used:
+popover.destroy();
+```
+
+The supplied content node is moved into a dialog mounted under
+`document.body`, then returned to its original position by `destroy()`. The
+popover uses shared placement, appearance, and Escape coordination. It flips
+and stays within the viewport; the default placement order is bottom-left,
+top-left, bottom-right, then top-right. `itemStyle` can customize surface,
+border, and text colors. Appearance setters can update an open popover.
+
+## HoverCard
+
+`createHoverCard` reuses Popover's positioning and dismissal behavior, opening
+after a pointer-hover delay or immediately when its trigger receives keyboard
+focus. Opening on focus does not move focus into the card. Pointer movement
+between trigger and card keeps it open; Escape and outside interaction dismiss
+it.
+
+```js
+import { createHoverCard } from "@octolo/js-contextmenu";
+import "@octolo/js-contextmenu/base.css";
+
+const hoverCard = createHoverCard(
+  document.querySelector("#profile-trigger"),
+  document.querySelector("#profile-preview"),
+  {
+    label: "Profile preview",
+    openDelay: 300,
+    closeDelay: 150
+  }
+);
+
+// Use hoverCard.open(), hoverCard.close(), or hoverCard.destroy() as needed.
+```
+
+Both delays are non-negative finite numbers and default to 300 ms and 150 ms,
+respectively. The trigger's click opens the card without toggling it closed.
+The supplied content is restored to its original DOM position on destroy.
+
 ## Tooltip
 
-`createTooltip` is a separate, non-interactive text tooltip with an arrow
+`createTooltip` accepts plain text or a structured `ContentRow`, with an arrow
 pointing toward its target. It opens above the target by default after 500 ms
 on mouse/pen hover or keyboard focus. Choose `position: "top"`, `"bottom"`,
 `"left"` or `"right"`; it flips to the opposite side when the preferred side
 does not fit and the opposite side has more room. It closes when the pointer leaves or focus is lost
 (unless the other is still active), and on Escape. It does not move focus.
 Touch does not open it; essential information should not depend on a tooltip.
+Plain text and rows without actions remain non-interactive `role="tooltip"`.
+Rows with actions use a non-modal `role="dialog"` and allow pointer/focus
+movement into the action buttons. Menu hierarchy is not supported.
 
 ```js
 import { createTooltip } from "@octolo/js-contextmenu";
@@ -54,12 +551,148 @@ clipped and cannot be scrolled with the pointer. Use visible content or an
 interactive disclosure for longer information.
 Like a context menu, a tooltip accepts `radius` and `itemStyle` for background,
 border and text colors, plus `bold`, `italic` and `underline`. Colors and radius
-must be valid CSS values. Hover and badge styles do not apply to a tooltip.
+must be valid CSS values. Surface overrides omit menu hover and badge styles;
+structured rows can provide individually styled badges.
 Text is inserted as text, not HTML. The target's existing `aria-describedby`
 is preserved, and `destroy()` removes only the tooltip's reference. Newlines in
 the text are displayed as line breaks.
 
+```js
+createTooltip(target, {
+  label: "Save the document",
+  detail: "Changes are stored locally.",
+  icon: "★",
+  inlineActions: [
+    { name: "help", label: "Help", icon: "?", position: "right" }
+  ]
+});
+target.addEventListener("jscm:tooltip-action", ({ detail }) => {
+  console.log(detail.name);
+});
+```
+
+Discovery also accepts `getContent: (target) => contentRow`. Existing
+`data-jscm-tooltip` text and `getActions` remain supported. Action buttons in
+both tooltip modes support `disabled` and `closeOnActivate`.
+
+### Automatic discovery
+
+Use `createTooltipDiscovery` to discover marked elements with delegated events.
+It creates one shared tooltip by default, so a large table does not need a
+tooltip instance or event listeners on every cell. Elements added later work
+without a DOM observer:
+
+```html
+<button data-jscm-tooltip="Save the document">Save</button>
+<button
+  data-jscm-tooltip="Details stay open until dismissed"
+  data-jscm-tooltip-mode="instance"
+  data-jscm-tooltip-position="top,bottom-left,right"
+>Details</button>
+```
+
+```js
+import { createTooltipDiscovery } from "@octolo/js-contextmenu";
+
+const root = document.querySelector("#table");
+root.addEventListener("jscm:tooltip-action", (event) => {
+  const { name, target } = event.detail;
+  console.log(name, target);
+});
+
+const discovery = createTooltipDiscovery(root, {
+  getActions: (target) => target.matches("[data-editable]")
+    ? [
+        { name: "previous", label: "Previous", icon: "‹", position: "left" },
+        { name: "edit", label: "Edit", icon: { class: "material-symbols-outlined", text: "edit" } }
+      ]
+    : []
+});
+
+// When the root is no longer used:
+discovery.destroy();
+```
+
+`data-jscm-tooltip-position` accepts an ordered, comma- or space-separated
+list: `top`, `top-left`, `top-right`, `bottom`, `bottom-left`, `bottom-right`,
+`left`, `left-top`, `left-bottom`, `right`, `right-top` or `right-bottom`.
+The first placement that fits is used; if none fits, the tooltip uses the
+placement with the most room and stays within the viewport. The default order
+is `top,bottom`. A single position, such as `left`, also tries its opposite;
+use a list to choose a different fallback order.
+
+Set `data-jscm-tooltip-mode="instance"` to create an independent tooltip that
+stays open until its close button or Escape is used. Multiple independent
+instances can remain open; Escape closes the most recently opened one.
+`getActions(target)` supplies icon actions for both shared and independent
+tooltips, and is called only when a marked target is activated.
+Each action requires a `name`, accessible `label` and `icon`; `position`
+defaults to `"right"`. Activating an icon dispatches a bubbling
+`jscm:tooltip-action` event from the target with `{ name, target }` in
+`event.detail`. Invalid markup or action configuration dispatches
+`jscm:tooltip-error` from the discovery root with `{ error, target }`.
+
+The React wrapper exports `useTooltipDiscovery(rootRef, options)` and
+`useContextMenuDiscovery(rootRef, options)`; keep `options` stable with
+`useMemo` and each hook destroys discovery on unmount. The Vue wrapper exports
+`createTooltipPlugin(options)` and `createContextMenuPlugin(options)`, which
+register `v-jscm-tooltip` and `v-jscm-menu`. Both directives release targets
+when Vue unmounts them. See the [Vue integration guide](../vue/README.md).
+
 ## Context menu
+
+### Automatic discovery
+
+`createContextMenuDiscovery` uses one delegated listener on the root and a
+shared menu by default. Marked elements can be added later without an observer:
+
+```html
+<button data-jscm-menu="file-actions">File actions</button>
+<button data-jscm-menu="file-actions" data-jscm-menu-mode="instance">
+  Keep this menu independent
+</button>
+```
+
+Resolve a key through a registry or a factory. Factories receive the marked
+target and the context-menu event:
+
+```js
+import { createContextMenuDiscovery } from "@octolo/js-contextmenu";
+
+const root = document.querySelector("#files");
+const discovery = createContextMenuDiscovery(root, {
+  menus: {
+    "file-actions": {
+      items: [
+        { label: "Rename" },
+        { label: "Delete", action: () => deleteFile() }
+      ],
+      data: { source: "file-list" }
+    }
+  },
+  actions: {
+    archive: (data) => archiveFile(data)
+  }
+});
+```
+
+`getMenu(target, key, event)` can resolve registry keys dynamically. Instead of
+a key, `data-jscm-menu` also accepts an item array or `{ "items": [...] }` JSON
+object (optionally prefixed with `json:`). JSON action names resolve through
+`actions`; no code is evaluated. Menus without an explicit action dispatch a
+bubbling `jscm:menu-select` event from the trigger with `{ menu, item, data,
+target }` in `event.detail`. Explicit actions take priority. Invalid
+configuration dispatches `jscm:menu-error` from the discovery root.
+
+Set `data-jscm-menu-mode="instance"` for an independently managed menu.
+`data-jscm-menu-position` accepts the same ordered placement values as
+tooltips; `position` in discovery options sets the fallback order.
+`discovery.remove(target)` destroys a target's instance menu, and
+`discovery.destroy()` removes delegated listeners and all managed menus.
+
+The context menu and tooltip discovery share placement and mode resolution.
+The Builder's [tooltip discovery preset](../builder/presets/index.html#tooltip-discovery)
+demonstrates tooltip attributes; the menu API above covers contextual actions.
 
 ```js
 import { createContextMenu } from "@octolo/js-contextmenu";
@@ -67,7 +700,7 @@ import "@octolo/js-contextmenu/base.css";
 import "@octolo/js-contextmenu/themes/default.css";
 
 const menu = createContextMenu({
-  theme: "default", // "default" | "glass"
+  theme: "default", // "none" | "default" | "glass"
   size: "normal",   // "small" | "normal" | "large"
   radius: "0.125rem", // optional CSS border-radius
   colorScheme: "auto", // "auto" | "light" | "dark"
@@ -213,13 +846,16 @@ menu.element.style.setProperty("--jscm-width", "250px");
 menu.element.style.setProperty("--jscm-max-height", "60vh");
 ```
 
-Long labels are truncated on one line when the width is limited. Pass
-`wrapLabels: true` to `createContextMenu` to wrap them instead, including in
-submenus. Labels use as many lines as necessary, including for long unbroken
-words. Shortcut hints remain single-line and may still be truncated.
+Long titles and subtitles in menus and tooltips are truncated on one line when
+the width is limited. Pass `wrapLabels: true` to `createContextMenu`,
+`createTooltip` or `createTooltipDiscovery` to wrap both instead, including in
+submenus. Text uses as many lines as necessary, including for long unbroken
+words. Shortcut hints remain single-line and may still be truncated. Other
+structured content retains its existing wrapping behavior.
 
 ```js
 const menu = createContextMenu({ wrapLabels: true });
+const tooltip = createTooltip(target, "Long text", { wrapLabels: true });
 ```
 
 ## Corner radius
@@ -286,7 +922,8 @@ Add independent icon buttons before or after a row's text, including on
 checkboxes, radio items and submenu parents. The borderless action area fills
 the row height and is square for a single-line row. Actions are placed at the
 row's left or right edge, outside the item icon, badge, shortcut and submenu
-indicator:
+indicator. Adjacent actions touch in flex-based menu and content rows,
+including tooltips.
 
 ```js
 const menu = createContextMenu({ closeOnMouseLeave: false });
@@ -334,16 +971,24 @@ object. The host page loads the font, not the library.
 { label: "Favorite", icon: { class: "fa-solid fa-star" } }
 ```
 
-See `examples/vanilla/icons.html`.
+See the [Icons preset](../builder/presets/index.html#icons).
 
-CSS is never injected. Load the base styles and the default theme:
+CSS is never injected. Load only the base styles for a minimal black and
+white interface that follows the color scheme:
 
 ```js
 import "@octolo/js-contextmenu/base.css";
+```
+
+Optionally import a theme stylesheet:
+
+```js
 import "@octolo/js-contextmenu/themes/default.css";
 ```
 
-`theme` is `"default"` or `"glass"`. Glass is a frosted, translucent panel;
-load `@octolo/js-contextmenu/themes/glass.css` instead of, or in addition to,
-the Default theme. `@octolo/js-contextmenu/style.css` imports the base styles
-and both themes.
+`theme` is `"none"`, `"default"` or `"glass"`; it defaults to `"default"` for
+compatibility. Choose `"none"` to use only base styling even when theme
+stylesheets are loaded. Glass is a frosted, translucent panel; load
+`@octolo/js-contextmenu/themes/glass.css` instead of, or in addition to, the
+Default theme. `@octolo/js-contextmenu/style.css` imports the base styles and
+both themes.

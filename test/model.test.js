@@ -14,6 +14,20 @@ describe("builder model", async () => {
     assert.equal(typeof builder.createContextMenuBuilder, "function");
   });
 
+  it("exports the shared color palette helpers", () => {
+    assert.deepEqual(builder.parseHexColor("#abc"), [170, 187, 204]);
+    assert.equal(builder.toHex([170, 187, 204]), "#aabbcc");
+    assert.equal(builder.contrastRatio([0, 0, 0], [255, 255, 255]), 21);
+    assert.equal(
+      builder.contrastingColor([0, 0, 0], [255, 255, 255]),
+      "#000000"
+    );
+    assert.deepEqual(
+      builder.mixColor([255, 0, 0], [255, 255, 255], 0.12),
+      [255, 224, 224]
+    );
+  });
+
   it("round-trips and isolates badges on all item types and submenus", async () => {
     const result = await build({
       entryPoints: [resolve(root, "packages/builder/src/model.ts")],
@@ -37,6 +51,9 @@ describe("builder model", async () => {
       { type: "block", lines: 4, items: [
         { label: "Notes" },
         { type: "heading", label: "Older" }
+      ] },
+      { label: "", grow: true, scroll: false, items: [
+        { type: "block", grow: true, scroll: true, content: { html: "<strong>External content</strong>" } }
       ] }
     ];
     const editable = cloneItems(items);
@@ -49,6 +66,57 @@ describe("builder model", async () => {
     const exported = toPublic(editable);
     exported[1].badge.text = "Changed";
     assert.equal(editable[1].badge.text, "New");
+    exported[5].items[0].content.html = "Changed";
+    assert.equal(editable[5].items[0].content.html, "<strong>External content</strong>");
+    editable[5].items[0].content.html = "Edited";
+    assert.equal(items[5].items[0].content.html, "<strong>External content</strong>");
+  });
+
+  it("renders nested menu and block headers consistently", async () => {
+    const result = await build({
+      entryPoints: [resolve(root, "packages/builder/src/model.ts")],
+      bundle: true,
+      format: "esm",
+      platform: "neutral",
+      write: false
+    });
+    const { renderTree } = await import(
+      `data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString("base64")}`
+    );
+    const html = renderTree([
+      {
+        id: "parent",
+        label: "Parent",
+        icon: "folder",
+        subMenu: [{ id: "child", label: "Child" }]
+      },
+      {
+        type: "block",
+        id: "block",
+        lines: 2,
+        items: [{ id: "inside", label: "Inside" }]
+      }
+    ]);
+
+    const submenuHeader = [
+      '<div class="jscmb-nested" data-node-id="parent">',
+      '<div class="jscmb-nested-header">',
+      '<b class="jscmb-handle" title="folder">☰</b>',
+      '<strong class="jscmb-name" title="Parent">',
+      '<span class="jscmb-title">Parent</span><small>submenu</small></strong>'
+    ].join("");
+    const blockHeader = [
+      '<div class="jscmb-nested" data-node-id="block">',
+      '<div class="jscmb-nested-header">',
+      '<b class="jscmb-handle" title="Block">☰</b>',
+      '<strong class="jscmb-name" title="Block">',
+      '<span class="jscmb-title">Block</span>',
+      '<small>block, 2 lines</small></strong>'
+    ].join("");
+
+    assert.ok(html.includes(submenuHeader));
+    assert.ok(html.includes(blockHeader));
+    assert.doesNotMatch(html, /<svg\b/);
   });
 
   it("round-trips and isolates inline actions on items and submenus", async () => {
@@ -75,6 +143,11 @@ describe("builder model", async () => {
     const exported = toPublic(editable);
     exported[1].inlineActions[0].label = "Changed";
     assert.equal(editable[1].inlineActions[0].label, "Edit");
+    const icons = [{ icon: { text: "★" } }, { name: "edit", label: "Edit", icon: "✎" }];
+    const row = cloneItems([{ label: "Row", icons }]);
+    assert.deepEqual(toPublic(row), [{ label: "Row", icons }]);
+    row[0].icons[0].icon.text = "changed";
+    assert.equal(icons[0].icon.text, "★");
   });
 
   it("generates readable text from palette colors against light and dark backgrounds", async () => {
@@ -85,7 +158,10 @@ describe("builder model", async () => {
       platform: "neutral",
       write: false
     });
-    const { parseHexColor, contrastingColor, contrastRatio, mixColor } = await import(
+    const {
+      parseHexColor, contrastingColor, contrastRatio, mixColor,
+      createPaletteItemStyle
+    } = await import(
       `data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString("base64")}`
     );
     assert.deepEqual(parseHexColor("#abc"), [170, 187, 204]);
@@ -101,6 +177,31 @@ describe("builder model", async () => {
     }
     assert.equal(contrastingColor([0, 0, 0], [255, 255, 255]), "#000000");
     assert.deepEqual(mixColor([255, 0, 0], [255, 255, 255], 0.12), [255, 224, 224]);
+    const resolveBackground = (background, overlay) => parseHexColor(overlay ?? background);
+    for (const scheme of ["light", "dark"]) {
+      const palette = createPaletteItemStyle(
+        {}, "#ff0080", "#ffffff", resolveBackground, scheme
+      );
+      const background = parseHexColor(palette.background);
+      assert.ok(background[0] > background[2]);
+      assert.ok(background[2] > background[1]);
+      assert.ok(scheme === "light"
+        ? Math.min(...background) > 220 : Math.max(...background) < 60);
+      assert.ok(contrastRatio(parseHexColor(palette.color), background) >= 4.5);
+      assert.ok(contrastRatio(parseHexColor(palette.borderColor), background) >= 3);
+      const hover = parseHexColor(palette.hoverBackground);
+      assert.ok(contrastRatio(hover, background) >= 1.5);
+      assert.ok(contrastRatio(parseHexColor(palette.hoverColor), hover) >= 4.5);
+      const explicit = {
+        background: "#123456", color: "#ffffff", hoverBackground: "#000000"
+      };
+      const overridden = createPaletteItemStyle(
+        explicit, "#ff0080", "#ffffff", resolveBackground, scheme
+      );
+      for (const [key, value] of Object.entries(explicit)) {
+        assert.equal(overridden[key], value);
+      }
+    }
   });
 });
 

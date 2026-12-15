@@ -31,6 +31,8 @@ function coreGlobal() {
       build.onLoad({ filter: /.*/, namespace: "js-contextmenu-global" }, () => ({
         contents: `const api = globalThis.JSContextMenu;
 export const createContextMenu = api.createContextMenu;
+export const createContextMenuDiscovery = api.createContextMenuDiscovery;
+export const createTooltipDiscovery = api.createTooltipDiscovery;
 export const DEFAULT_CLASS_NAMES = api.DEFAULT_CLASS_NAMES;
 export const escapeText = api.escapeText;
 export const iconPreview = api.iconPreview;
@@ -56,6 +58,7 @@ await esbuild.build({
   entryPoints: [resolve(core, "src/index.ts")],
   outfile: resolve(core, "dist/index.js"),
   bundle: true,
+  minify: true,
   format: "esm",
   platform: "neutral",
   target: "es2022",
@@ -68,6 +71,7 @@ await esbuild.build({
   entryPoints: [resolve(core, "src/index.ts")],
   outfile: resolve(core, "browser/js-contextmenu.js"),
   bundle: true,
+  minify: true,
   format: "iife",
   globalName: "JSContextMenu",
   platform: "browser",
@@ -85,6 +89,7 @@ await esbuild.build({
   entryPoints: [resolve(builder, "src/index.ts")],
   outfile: resolve(builder, "dist/index.js"),
   bundle: true,
+  minify: true,
   format: "esm",
   platform: "neutral",
   target: "es2022",
@@ -98,8 +103,53 @@ await esbuild.build({
   entryPoints: [resolve(builder, "src/index.ts")],
   outfile: resolve(builder, "browser/js-contextmenu-builder.js"),
   bundle: true,
+  minify: true,
   format: "iife",
   globalName: "JSContextMenuBuilder",
+  platform: "browser",
+  target: "es2022",
+  logLevel: "warning",
+  plugins: [coreGlobal()]
+});
+
+await esbuild.build({
+  absWorkingDir: builder,
+  entryPoints: [resolve(builder, "presets/demo-shell.ts")],
+  outfile: resolve(builder, "browser/js-contextmenu-demo.js"),
+  bundle: true,
+  minify: true,
+  format: "iife",
+  globalName: "JSContextMenuDemo",
+  platform: "browser",
+  target: "es2022",
+  loader: { ".css": "css" },
+  logLevel: "warning",
+  plugins: [coreGlobal()]
+});
+
+await esbuild.build({
+  absWorkingDir: builder,
+  entryPoints: [resolve(builder, "presets/framework-preview-react.tsx")],
+  outfile: resolve(builder, "browser/js-contextmenu-react-preview.js"),
+  bundle: true,
+  minify: true,
+  format: "iife",
+  globalName: "JSContextMenuReactPreview",
+  platform: "browser",
+  target: "es2022",
+  jsx: "automatic",
+  logLevel: "warning",
+  plugins: [coreGlobal()]
+});
+
+await esbuild.build({
+  absWorkingDir: builder,
+  entryPoints: [resolve(builder, "presets/framework-preview-vue.ts")],
+  outfile: resolve(builder, "browser/js-contextmenu-vue-preview.js"),
+  bundle: true,
+  minify: true,
+  format: "iife",
+  globalName: "JSContextMenuVuePreview",
   platform: "browser",
   target: "es2022",
   logLevel: "warning",
@@ -116,6 +166,7 @@ await esbuild.build({
   entryPoints: [resolve(webComponent, "src/index.ts")],
   outfile: resolve(webComponent, "dist/index.js"),
   bundle: true,
+  minify: true,
   format: "esm",
   platform: "neutral",
   target: "es2022",
@@ -129,6 +180,7 @@ await esbuild.build({
   entryPoints: [resolve(webComponent, "src/index.ts")],
   outfile: resolve(webComponent, "browser/js-contextmenu-element.js"),
   bundle: true,
+  minify: true,
   format: "iife",
   globalName: "JSContextMenuElement",
   platform: "browser",
@@ -145,6 +197,7 @@ await esbuild.build({
   entryPoints: [resolve(reactPackage, "src/index.tsx")],
   outfile: resolve(reactPackage, "dist/index.js"),
   bundle: true,
+  minify: true,
   format: "esm",
   platform: "neutral",
   target: "es2022",
@@ -161,6 +214,7 @@ await esbuild.build({
   entryPoints: [resolve(vuePackage, "src/index.ts")],
   outfile: resolve(vuePackage, "dist/index.js"),
   bundle: true,
+  minify: true,
   format: "esm",
   platform: "neutral",
   target: "es2022",

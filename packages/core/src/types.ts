@@ -5,9 +5,54 @@ export type MenuAction = (
   checked?: boolean
 ) => void;
 
-export type MenuTheme = "default" | "glass";
-export type MenuSize = "small" | "normal" | "large";
-export type ColorScheme = "auto" | "light" | "dark";
+export type OverlayTheme = "none" | "default" | "glass";
+export type OverlaySize = "small" | "normal" | "large";
+export type OverlayColorScheme = "auto" | "light" | "dark";
+
+export type MenuTheme = OverlayTheme;
+export type MenuSize = OverlaySize;
+export type ColorScheme = OverlayColorScheme;
+
+/** Appearance options shared by overlay primitives. */
+export interface OverlayAppearanceOptions {
+  /** Visual theme selected by `data-jscm-theme`; default: `default`. */
+  theme?: OverlayTheme;
+  /** Control size. Default: `normal`. */
+  size?: OverlaySize;
+  /** Light / dark / system. Default: `auto`. */
+  colorScheme?: OverlayColorScheme;
+  /** CSS border radius. Defaults to the size's radius. */
+  radius?: string;
+}
+
+export interface LayoutOptions {
+  /** CSS inner spacing, for example "0.75rem 1rem". */
+  padding?: string;
+  /** CSS outer spacing, for example "0.5rem 0". */
+  margin?: string;
+  /** Draw a themed border on one edge or all edges. */
+  border?: "top" | "right" | "bottom" | "left" | "all";
+  /** Additional class names for host styling. */
+  className?: string;
+  /** Fill remaining space along the parent's flex axis. */
+  grow?: boolean;
+  /** Scroll overflowing content within the available height. */
+  scroll?: boolean;
+}
+
+export interface LayoutElement extends HTMLDivElement {
+  /** Dispose managed children and mounted content, then remove the element. */
+  destroy(): void;
+}
+
+export type SerializableContent = string | { html: string };
+export type ContentMount = (host: HTMLElement) => void | (() => void);
+export type ExternalContent = SerializableContent | Node | ContentMount;
+
+export interface RowOptions extends LayoutOptions {
+  /** Use a responsive CSS grid with this many columns instead of flex. */
+  columns?: number;
+}
 
 /**
  * Icon descriptor, same idea as js-dynamic-form `CheckboxIcon`.
@@ -38,10 +83,12 @@ export interface PublicMenuInlineAction {
   /** Accessible name and tooltip. */
   label: string;
   icon: string | MenuIcon;
+  /** Show the accessible label beside the icon. Defaults to false. */
+  showLabel?: boolean;
   /** Defaults to "right". */
   position?: "left" | "right";
   disabled?: boolean;
-  /** Close the menu after activation; defaults to false. */
+  /** Request closing the owning overlay after activation; defaults to false. */
   closeOnActivate?: boolean;
 }
 
@@ -49,21 +96,46 @@ export interface MenuInlineAction extends PublicMenuInlineAction {
   action?: (data?: unknown) => void;
 }
 
-interface MenuItemBase {
-  /** Visible label. */
+/** A decorative icon or a named interactive icon. */
+export type PublicRowIcon = PublicMenuInlineAction | {
+  icon: string | MenuIcon;
+  position?: "left" | "right";
+  name?: never;
+};
+
+export type RowIcon = MenuInlineAction | Exclude<PublicRowIcon, PublicMenuInlineAction>;
+
+/** A non-hierarchical content row shared by overlay primitives. */
+export interface ContentRow extends RowOptions {
   label: string;
-  /** Icon shown before the label. */
+  detail?: string;
   icon?: string | MenuIcon;
+  shortcut?: string;
+  badge?: MenuBadge;
+  icons?: RowIcon[];
+  inlineActions?: MenuInlineAction[];
+  /** Optional children in the same flex row, not a submenu. */
+  items?: ContentItem[];
+  /** Strings are text; HTML is sanitized. Functions are trusted application code. */
+  content?: ExternalContent;
+}
+
+export interface ContentBlock extends LayoutOptions {
+  type: "block";
+  items?: ContentItem[];
+  lines?: number;
+  content?: ExternalContent;
+}
+
+export type ContentItem =
+  | (ContentRow & { type?: never })
+  | ContentBlock
+  | MenuHeading
+  | MenuSeparator;
+
+interface MenuItemBase extends ContentRow {
   /** When true the item is not clickable. */
   disabled?: boolean;
-  /** Optional shortcut hint displayed beside the label. */
-  shortcut?: string;
-  /** Optional notification indicator. */
-  badge?: MenuBadge;
-  /** Independent icon actions displayed alongside the label. */
-  inlineActions?: MenuInlineAction[];
-  /** Muted second line under the label. */
-  detail?: string;
   /** Draw the label as a destructive action. */
   danger?: boolean;
   /** Preferred action handler. */
@@ -170,6 +242,8 @@ export interface MenuItemStyle {
   background?: string;
   /** CSS border and separator color for menus and submenus. */
   borderColor?: string;
+  /** Surface border width in pixels. Zero removes the border. */
+  borderWidth?: number;
   /** Default CSS background color for notification badges. */
   badgeBackground?: string;
   /** Default CSS text color for notification badges. */
@@ -182,12 +256,12 @@ export interface MenuItemStyle {
   hoverColor?: string;
 }
 
-export interface ContextMenuOptions {
+export interface ContextMenuOptions extends OverlayAppearanceOptions {
   /** Extra class names merged over the defaults. */
   classNames?: Partial<ContextMenuClassNames>;
   /** Show item shortcut hints; default: false. */
   showShortcuts?: boolean;
-  /** Wrap labels instead of truncating them; default: false. */
+  /** Wrap titles and subtitles instead of truncating them; default: false. */
   wrapLabels?: boolean;
   /** Optional visual overrides for all items. */
   itemStyle?: MenuItemStyle;
@@ -199,43 +273,284 @@ export interface ContextMenuOptions {
   iconClass?: string;
   /** Close when the pointer leaves the root menu. Default: true. */
   closeOnMouseLeave?: boolean;
+  /** Close when focus leaves the root menu. Default: true. */
+  closeOnBlur?: boolean;
+  /** Close on pointerdown outside the menu and its trigger. Default: false. */
+  closeOnOutside?: boolean;
   /** Host element for the menu DOM. Default: `document.body`. */
   mount?: HTMLElement;
-  /** Visual theme selected by `data-jscm-theme`; default: `default`. */
-  theme?: MenuTheme;
-  /** Control size. Default: `normal`. */
-  size?: MenuSize;
-  /** CSS border radius for menus and submenus. Defaults to the size's radius. */
-  radius?: string;
-  /** Light / dark / system. Default: `auto`. */
-  colorScheme?: ColorScheme;
+  /** Ordered placements used for cursor and anchored menus. */
+  position?: TooltipPosition | readonly TooltipPosition[];
+  /** Called after the menu's open state changes. */
+  onOpenChange?: (open: boolean) => void;
 }
 
-export type TooltipPosition = "top" | "bottom" | "left" | "right";
+export interface DropdownMenuOptions extends Omit<
+  ContextMenuOptions,
+  "closeOnBlur" | "closeOnMouseLeave" | "closeOnOutside"
+> {
+  /** Gap between the dropdown menu and its trigger, in pixels. Default: 0. */
+  offset?: number;
+}
 
-export interface TooltipOptions {
+export type TooltipPosition =
+  | "top"
+  | "top-left"
+  | "top-right"
+  | "bottom"
+  | "bottom-left"
+  | "bottom-right"
+  | "left"
+  | "left-top"
+  | "left-bottom"
+  | "right"
+  | "right-top"
+  | "right-bottom";
+
+export type OverlayMode = "shared" | "instance";
+
+export interface ContextMenuOpenOptions {
+  /** Trigger associated with the opened menu. */
+  target?: HTMLElement;
+  /** Source configuration included in `jscm:menu-select`. */
+  menu?: unknown;
+  /** Per-open placement priority. */
+  position?: readonly TooltipPosition[];
+}
+
+export type ContextMenuDefinition =
+  | MenuItemsResult
+  | ((target: HTMLElement, event: MouseEvent) => MenuItemsResult | Promise<MenuItemsResult>);
+
+export interface ContextMenuDiscoveryOptions extends ContextMenuOptions {
+  /** Named configurations; values can be items, results, or dynamic factories. */
+  menus?: Readonly<Record<string, ContextMenuDefinition>>;
+  /** Resolve a menu key when it is not present in `menus`. */
+  getMenu?: (
+    target: HTMLElement,
+    key: string,
+    event: MouseEvent
+  ) => ContextMenuDefinition | undefined;
+  /** Resolve action identifiers found in inline JSON menu definitions. */
+  actions?: Readonly<Record<string, MenuAction>>;
+  /** Delay before opening a discovered menu on touch. Default: 500 ms. */
+  longPressMs?: number | false;
+}
+
+export interface ContextMenuDiscovery {
+  /** Remove a target's instance menu without stopping discovery. */
+  remove(target: HTMLElement): void;
+  destroy(): void;
+}
+
+export interface TooltipOptions extends OverlayAppearanceOptions {
   /** Delay before showing the tooltip, in milliseconds. Default: 500. */
   delay?: number;
   /** Gap between the tooltip and its target, in pixels. Default: 8. */
   offset?: number;
-  /** Preferred side of the target. Default: `top`. */
-  position?: TooltipPosition;
-  theme?: MenuTheme;
-  size?: MenuSize;
-  colorScheme?: ColorScheme;
-  /** CSS border radius. Defaults to the size's radius. */
-  radius?: string;
+  /** Ordered placements to try. Default: `["top", "bottom"]`. */
+  position?: TooltipPosition | readonly TooltipPosition[];
+  /** Wrap titles and subtitles instead of truncating them; default: false. */
+  wrapLabels?: boolean;
   /** Visual overrides shared with menu item styling. */
-  itemStyle?: Pick<MenuItemStyle, "background" | "borderColor" | "color" | "bold" | "italic" | "underline">;
+  itemStyle?: Pick<MenuItemStyle, "background" | "borderColor" | "borderWidth" | "color" | "bold" | "italic" | "underline">;
+}
+
+export interface PopoverOptions extends OverlayAppearanceOptions {
+  /** Accessible name for the non-modal dialog. */
+  label: string;
+  /** Gap between the popover and its trigger, in pixels. Default: 8. */
+  offset?: number;
+  /** Ordered placements. Default: bottom-left, top-left, bottom-right, top-right. */
+  position?: TooltipPosition | readonly TooltipPosition[];
+  /** Visual overrides for the popover surface. */
+  itemStyle?: Pick<MenuItemStyle, "background" | "borderColor" | "borderWidth" | "color">;
+}
+
+export interface HoverCardOptions extends PopoverOptions {
+  /** Delay before opening on pointer hover. Defaults to 300 ms. */
+  openDelay?: number;
+  /** Delay before closing after pointer or focus leaves. Defaults to 150 ms. */
+  closeDelay?: number;
+}
+
+export interface DialogOptions extends OverlayAppearanceOptions {
+  /** Accessible name for the modal dialog. */
+  label: string;
+  /** Close when the backdrop is pressed. Defaults to false. */
+  closeOnBackdrop?: boolean;
+  /** Close on Escape. Defaults to true; false also protects underlying modals. */
+  closeOnEscape?: boolean;
+  /** Called after the open state changes. */
+  onOpenChange?: (open: boolean) => void;
+  /** Visual overrides for the dialog surface. */
+  itemStyle?: Pick<MenuItemStyle, "background" | "borderColor" | "borderWidth" | "color">;
+}
+
+export interface AlertDialogOptions extends Omit<
+  DialogOptions,
+  "label" | "closeOnBackdrop"
+> {
+  /** Visible heading and accessible name. */
+  title: string;
+  /** Plain-text explanation announced with the alert dialog. */
+  description: string;
+  /** Optional structured content between the explanation and action buttons. */
+  content?: HTMLElement;
+  /** Complete composition with data-jscm-action="cancel"/"confirm" buttons. */
+  layout?: HTMLElement;
+  /** Label for the non-destructive dismissal button. */
+  cancelLabel: string;
+  /** Label for the confirmation button. */
+  confirmLabel: string;
+  /** Synchronous action invoked by the confirmation button. */
+  onConfirm: () => void;
+}
+
+export type DrawerSide = "left" | "right" | "bottom";
+
+export interface DrawerOptions extends DialogOptions {
+  /** Viewport edge for the panel. Defaults to `right`. */
+  side?: DrawerSide;
+}
+
+export interface LightboxOptions extends DialogOptions {
+  /** Omit the built-in close control when the composition supplies its own. */
+  closeButton?: boolean;
+  /** Accessible name for the close button. */
+  closeLabel?: string;
+}
+
+export type ToastPosition =
+  | "top-left"
+  | "top-center"
+  | "top-right"
+  | "bottom-left"
+  | "bottom-center"
+  | "bottom-right";
+
+export type ToastLevel = "info" | "success" | "warning" | "error";
+
+export interface ToastOptions extends OverlayAppearanceOptions {
+  /** Automatically dismiss after this many milliseconds. Zero disables it. */
+  duration?: number;
+  /** Screen corner or edge for this toast. Defaults to `bottom-right`. */
+  position?: ToastPosition;
+  /** Announcement priority. Alerts persist unless a duration is specified. */
+  role?: "status" | "alert";
+  /** Accessible name for the dismiss button. */
+  closeLabel?: string;
+  /** Optional semantic accent; announcement priority remains controlled by role. */
+  level?: ToastLevel;
+  /** Show the remaining auto-dismiss time. Persistent messages have no bar. */
+  progress?: boolean;
+  /** Visual overrides for the toast surface. */
+  itemStyle?: Pick<MenuItemStyle, "background" | "borderColor" | "borderWidth" | "color">;
+}
+
+export interface SnackbarAction {
+  /** Visible label for the action button. */
+  label: string;
+  /** Synchronous callback invoked when the action is pressed. */
+  onAction: () => void;
+}
+
+export interface SnackbarOptions extends Omit<ToastOptions, "role"> {
+  /** Optional action displayed beside the message. */
+  action?: SnackbarAction;
+}
+
+export type TooltipAction = PublicMenuInlineAction;
+
+export interface TooltipDiscoveryOptions extends TooltipOptions {
+  /** Resolve plain text or a structured content row for a target. */
+  getContent?: (target: HTMLElement) => string | ContentRow;
+  /** Actions rendered beside a discovered tooltip. */
+  getActions?: (target: HTMLElement) => TooltipAction[];
+}
+
+export interface TooltipDiscovery {
+  /** Remove a target's pending or open tooltip without stopping discovery. */
+  remove(target: HTMLElement): void;
+  destroy(): void;
+}
+
+export type MoveBounds = "viewport" | HTMLElement;
+
+export interface MoveOptions {
+  /** Element users drag or focus to move the overlay. Defaults to the overlay. */
+  handle?: HTMLElement;
+  /** Viewport or containing element that constrains movement. */
+  bounds?: MoveBounds;
+  /** Keyboard movement in pixels. Defaults to 10. */
+  step?: number;
+}
+
+export interface MoveInteraction {
+  /** Remove listeners and restore styles and accessibility attributes. */
+  destroy(): void;
 }
 
 export interface Tooltip {
   readonly element: HTMLElement;
-  setTheme(theme: MenuTheme): void;
-  setSize(size: MenuSize): void;
-  setColorScheme(scheme: ColorScheme): void;
+  setTheme(theme: OverlayTheme): void;
+  setSize(size: OverlaySize): void;
+  setColorScheme(scheme: OverlayColorScheme): void;
   setRadius(radius?: string): void;
   destroy(): void;
+}
+
+export interface Popover {
+  readonly element: HTMLElement;
+  open(): void;
+  close(): void;
+  toggle(): void;
+  isOpen(): boolean;
+  setTheme(theme: OverlayTheme): void;
+  setSize(size: OverlaySize): void;
+  setColorScheme(scheme: OverlayColorScheme): void;
+  setRadius(radius?: string): void;
+  destroy(): void;
+}
+
+export type HoverCard = Popover;
+
+export interface Dialog {
+  readonly element: HTMLElement;
+  open(): void;
+  close(): void;
+  isOpen(): boolean;
+  setTheme(theme: OverlayTheme): void;
+  setSize(size: OverlaySize): void;
+  setColorScheme(scheme: OverlayColorScheme): void;
+  setRadius(radius?: string): void;
+  destroy(): void;
+}
+
+export interface Lightbox extends Dialog {
+  readonly closeButton: HTMLButtonElement;
+}
+
+export interface AlertDialog extends Dialog {
+  readonly cancelButton: HTMLButtonElement;
+  readonly confirmButton: HTMLButtonElement;
+}
+
+export type Drawer = Dialog;
+
+export interface Toast {
+  readonly element: HTMLElement;
+  close(): void;
+  destroy(): void;
+  isOpen(): boolean;
+  setTheme(theme: OverlayTheme): void;
+  setSize(size: OverlaySize): void;
+  setColorScheme(scheme: OverlayColorScheme): void;
+  setRadius(radius?: string): void;
+}
+
+export interface Snackbar extends Toast {
+  readonly actionButton?: HTMLButtonElement;
 }
 
 export interface AttachOptions {
@@ -255,15 +570,20 @@ export interface AttachOptions {
 
 export interface ContextMenu {
   readonly element: HTMLElement;
-  open(event: MouseEvent, items: MenuItem[], data?: unknown): void;
+  open(
+    event: MouseEvent,
+    items: MenuItemsResult | Promise<MenuItemsResult>,
+    data?: unknown,
+    options?: ContextMenuOpenOptions
+  ): void;
   close(): void;
   destroy(): void;
   isOpen(): boolean;
-  setTheme(theme: MenuTheme): void;
-  setSize(size: MenuSize): void;
+  setTheme(theme: OverlayTheme): void;
+  setSize(size: OverlaySize): void;
   /** Set a CSS border radius, or omit it to restore the size's default. */
   setRadius(radius?: string): void;
-  setColorScheme(scheme: ColorScheme): void;
+  setColorScheme(scheme: OverlayColorScheme): void;
   /**
    * Bind open/close listeners on a target.
    * Returns an unbind function.
@@ -275,23 +595,39 @@ export interface ContextMenu {
   ): () => void;
 }
 
-interface PublicMenuItemBase {
+export interface DropdownMenu {
+  readonly element: HTMLElement;
+  close(): void;
+  isOpen(): boolean;
+  setTheme(theme: OverlayTheme): void;
+  setSize(size: OverlaySize): void;
+  setRadius(radius?: string): void;
+  setColorScheme(scheme: OverlayColorScheme): void;
+  destroy(): void;
+}
+
+interface PublicMenuItemBase extends LayoutOptions {
   label: string;
   icon?: string | MenuIcon;
   disabled?: boolean;
   shortcut?: string;
   badge?: MenuBadge;
+  icons?: PublicRowIcon[];
   inlineActions?: PublicMenuInlineAction[];
   /** Muted second line under the label. */
   detail?: string;
   /** Draw the label as a destructive action. */
   danger?: boolean;
+  /** Serializable external content for content-mode builders. */
+  content?: SerializableContent;
 }
 
 export interface PublicMenuActionItem extends PublicMenuItemBase {
   type?: never;
   input?: boolean;
   subMenu?: PublicMenuItem[];
+  /** Content-mode children, laid out inline instead of opening a submenu. */
+  items?: PublicMenuItem[];
   /** Navigate here when the item is activated. `javascript:` URLs are ignored. */
   href?: string;
   /** Browsing context for `href`. `_blank` opens a new tab. */
@@ -320,13 +656,14 @@ export interface PublicMenuSeparator {
 }
 
 /** Wraps any menu items. `lines` limits how many rows stay visible. */
-export interface PublicMenuBlock {
+export interface PublicMenuBlock extends LayoutOptions {
   type: "block";
   items?: PublicMenuItem[];
   /** Maximum number of visible rows. An integer greater than or equal to 1. */
   lines?: number;
   /** Stable id used by the builder; stripped from runtime configs if unused. */
   id?: string;
+  content?: SerializableContent;
 }
 
 export interface PublicMenuHeading {
@@ -343,3 +680,18 @@ export type PublicMenuItem =
   | PublicMenuHeading
   | PublicMenuSeparator
   | PublicMenuBlock;
+
+export type PublicContentRow = Omit<
+  PublicMenuActionItem,
+  "subMenu" | "href" | "target" | "input" | "disabled" | "danger" | "items"
+> & { items?: PublicContentItem[] };
+
+export interface PublicContentBlock extends Omit<PublicMenuBlock, "items"> {
+  items?: PublicContentItem[];
+}
+
+export type PublicContentItem =
+  | PublicContentRow
+  | PublicContentBlock
+  | PublicMenuHeading
+  | PublicMenuSeparator;

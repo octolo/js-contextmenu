@@ -13,12 +13,14 @@ import type {
   PublicMenuHeading,
   PublicMenuItem,
   PublicMenuRadioItem,
-  PublicMenuSeparator
+  PublicMenuSeparator,
+  PublicContentItem
 } from "@octolo/js-contextmenu";
 
-export interface EditableActionItem extends Omit<PublicMenuActionItem, "id" | "subMenu"> {
+export interface EditableActionItem extends Omit<PublicMenuActionItem, "id" | "subMenu" | "items"> {
   id: string;
   subMenu?: EditableItem[];
+  items?: EditableItem[];
 }
 
 export interface EditableSeparator extends Omit<PublicMenuSeparator, "id"> {
@@ -62,6 +64,10 @@ export interface ContextMenuBuilderTheme {
 }
 
 export interface ContextMenuBuilderOptions {
+  /** Create the internal preview; disable when an external playground owns it. */
+  preview?: boolean;
+  /** Edit one content row or a composition of rows/blocks without a menu preview. */
+  contentMode?: "row" | "block";
   structureTitle?: string;
   structureTitleHref?: string;
   previewHint?: string;
@@ -100,6 +106,11 @@ export interface ContextMenuBuilder {
   setWrapLabels(wrap: boolean): void;
   setCloseOnMouseLeave(close: boolean): void;
   destroy(): void;
+}
+
+export interface ContentBuilder extends Omit<ContextMenuBuilder, "getItems" | "setItems"> {
+  getItems(): PublicContentItem[];
+  setItems(items: PublicContentItem[]): void;
 }
 
 export type {

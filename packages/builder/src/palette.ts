@@ -1,3 +1,5 @@
+import type { MenuItemStyle } from "@octolo/js-contextmenu";
+
 export type RGB = [number, number, number];
 
 export function parseHexColor(value: string): RGB | undefined {
@@ -48,4 +50,36 @@ export function contrastingColor(color: RGB, background: RGB, minimum = 4.5): st
     if (contrastRatio(adjusted, background) >= minimum) return toHex(adjusted);
   }
   throw new Error("Unable to generate a contrasting text color");
+}
+
+export function createPaletteItemStyle(
+  style: MenuItemStyle,
+  primaryValue: string,
+  secondaryValue: string,
+  resolveBackground: (background: string, overlay?: string) => RGB,
+  colorScheme: "light" | "dark" = "light"
+): MenuItemStyle {
+  const values = { ...style };
+  const primary = primaryValue ? parseHexColor(primaryValue) : undefined;
+  const secondary = secondaryValue ? parseHexColor(secondaryValue) : undefined;
+  const base = primary ?? secondary;
+  if (!base) return values;
+
+  const text = secondary ?? base;
+  const surface = secondary ? mixColor(base, secondary, 0.7) : base;
+  const dark = colorScheme === "dark";
+  values.background ??= toHex(mixColor(
+    base, dark ? [0, 0, 0] : [255, 255, 255], dark ? 0.18 : 0.12
+  ));
+  const background = resolveBackground(values.background);
+  values.borderColor ??= contrastingColor(surface, background, 3);
+  values.color ??= contrastingColor(text, background);
+  values.hoverBackground ??= contrastingColor(surface, background, 1.5);
+  values.hoverColor ??= contrastingColor(
+    text,
+    resolveBackground(values.background, values.hoverBackground)
+  );
+  values.badgeBackground ??= contrastingColor(surface, background, 3);
+  values.badgeColor ??= contrastingColor(text, background);
+  return values;
 }
