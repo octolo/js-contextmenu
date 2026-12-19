@@ -1,6 +1,6 @@
 {
   "name": "@octolo/js-overlay-web-component",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Web Component wrapper for js-overlay.",
   "repository": {
     "type": "git",
@@ -22,7 +22,7 @@
     "browser"
   ],
   "dependencies": {
-    "@octolo/js-overlay": "^0.6.0"
+    "@octolo/js-overlay": "^0.6.1"
   },
   "license": "MIT",
   "sideEffects": true
