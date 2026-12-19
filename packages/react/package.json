@@ -1,7 +1,7 @@
 {
-  "name": "@octolo/js-contextmenu-react",
+  "name": "@octolo/js-overlay-react",
   "version": "0.5.0",
-  "description": "React wrapper for js-contextmenu.",
+  "description": "React wrapper for js-overlay.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/octolo/js-contextmenu.git",
@@ -20,7 +20,7 @@
     "dist"
   ],
   "dependencies": {
-    "@octolo/js-contextmenu": "^0.5.0"
+    "@octolo/js-overlay": "^0.5.0"
   },
   "peerDependencies": {
     "react": ">=18",

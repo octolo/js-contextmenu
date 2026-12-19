@@ -9,7 +9,7 @@ export function appendExternalContent(
   const doc = parent.ownerDocument;
   const view = doc.defaultView;
   if (!view) throw new TypeError("External content requires a document window");
-  const host = createLayoutElement("jscm-block jscm-external", [], {}, undefined, doc);
+  const host = createLayoutElement("jso-block jso-external", [], {}, undefined, doc);
   parent.append(host);
   if (typeof content === "string") {
     host.textContent = content;
@@ -20,7 +20,7 @@ export function appendExternalContent(
     }
     if (cleanup) addLayoutCleanup(host, cleanup);
   } else if (content instanceof view.Node) {
-    const placeholder = doc.createComment("jscm-external-content");
+    const placeholder = doc.createComment("jso-external-content");
     content.parentNode?.insertBefore(placeholder, content);
     host.append(content);
     addLayoutCleanup(host, () => {

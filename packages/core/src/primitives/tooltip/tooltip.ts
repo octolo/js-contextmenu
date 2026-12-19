@@ -40,14 +40,14 @@ export function createTooltip(
   const element = createTooltipElement(doc, options);
   do {
     nextId += 1;
-    element.id = `jscm-tooltip-${nextId}`;
+    element.id = `jso-tooltip-${nextId}`;
   } while (doc.getElementById(element.id));
   const content = createTooltipContent(doc, text);
   const interactive = content.querySelector(
     "button, a[href], input, select, textarea, [tabindex]"
   ) !== null;
   element.setAttribute("role", interactive ? "dialog" : "tooltip");
-  element.dataset.jscmInteractive = String(interactive);
+  element.dataset.jsoInteractive = String(interactive);
   if (interactive && typeof text !== "string") {
     element.style.pointerEvents = "auto";
     element.setAttribute("aria-label", text.label);
@@ -72,7 +72,7 @@ export function createTooltip(
     unregisterOverlay?.();
     unregisterOverlay = undefined;
     element.hidden = true;
-    element.classList.remove("jscm-is-active");
+    element.classList.remove("jso-is-active");
   }
 
   function position(): void {
@@ -82,7 +82,7 @@ export function createTooltip(
       target.getBoundingClientRect(),
       offset,
       positions,
-      { widthProperty: "--jscm-tooltip-available-width", arrow: true }
+      { widthProperty: "--jso-tooltip-available-width", arrow: true }
     );
   }
 
@@ -92,7 +92,7 @@ export function createTooltip(
       timer = undefined;
       if (destroyed || !target.isConnected || (!hovered && !focused)) return;
       element.hidden = false;
-      element.classList.add("jscm-is-active");
+      element.classList.add("jso-is-active");
       position();
       unregisterOverlay?.();
       unregisterOverlay = registerOverlay(doc, hide);
@@ -139,7 +139,7 @@ export function createTooltip(
     element.addEventListener("pointerleave", onLeave);
     element.addEventListener("focusin", onFocus);
     element.addEventListener("focusout", onBlur);
-    element.addEventListener("jscm:row-action", onAction);
+    element.addEventListener("jso:row-action", onAction);
   }
   window.addEventListener("resize", position);
   window.addEventListener("scroll", position, true);
@@ -151,7 +151,7 @@ export function createTooltip(
       action: { closeOnActivate?: boolean };
     }>).detail;
     const EventClass = doc.defaultView?.CustomEvent ?? CustomEvent;
-    target.dispatchEvent(new EventClass("jscm:tooltip-action", {
+    target.dispatchEvent(new EventClass("jso:tooltip-action", {
       bubbles: true,
       detail: { name: detail.name, target }
     }));
@@ -161,7 +161,7 @@ export function createTooltip(
   return {
     element,
     setTheme(theme) {
-      element.dataset.jscmTheme = theme;
+      element.dataset.jsoTheme = theme;
       position();
     },
     setSize(size) {
@@ -170,7 +170,7 @@ export function createTooltip(
       position();
     },
     setColorScheme(scheme) {
-      element.dataset.jscmColorScheme = scheme;
+      element.dataset.jsoColorScheme = scheme;
       position();
     },
     setRadius(radius) {

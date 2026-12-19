@@ -98,11 +98,14 @@ export function createSettingsFormConfig(
               ? values.colorPreset
               : "",
             services: [{
-              type: "button",
+              type: "checkbox",
               name: "resetPreset",
               title: "Reset preset",
               position: "left",
-              icon: { text: "↻" }
+              stateIcons: {
+                false: { text: "↻" },
+                true: { text: "↻" }
+              }
             }],
             options: [
               { value: "", label: "Custom / none" },

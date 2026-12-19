@@ -31,8 +31,8 @@ function loadDemoScript(url) {
 
 function frameworkPreviewApi(framework) {
   return framework === "react"
-    ? globalThis.JSContextMenuReactPreview
-    : globalThis.JSContextMenuVuePreview;
+    ? globalThis.JSOverlayReactPreview
+    : globalThis.JSOverlayVuePreview;
 }
 
 async function ensureFrameworkPreview(framework) {
@@ -40,7 +40,7 @@ async function ensureFrameworkPreview(framework) {
   const existing = frameworkPreviewApi(framework);
   if (existing && typeof existing.mountPreview === "function") return;
   const bundleUrl = new URL(
-    `../browser/js-contextmenu-${framework}-preview.js`,
+    `../browser/js-overlay-${framework}-preview.js`,
     document.baseURI
   ).href;
   await loadDemoScript(bundleUrl);
@@ -118,14 +118,14 @@ function createClassicDocument(script, title) {
     "<head>",
     '  <meta charset="utf-8">',
     '  <meta name="viewport" content="width=device-width, initial-scale=1">',
-    `  <title>${globalThis.JSContextMenu.escapeText(title)}</title>`,
+    `  <title>${globalThis.JSOverlay.escapeText(title)}</title>`,
     '  <link rel="stylesheet"',
-    '    href="./node_modules/@octolo/js-contextmenu/src/style.css">',
+    '    href="./node_modules/@octolo/js-overlay/src/style.css">',
     "</head>",
     "<body>",
     '  <div id="app"></div>',
     "  <script",
-    '    src="./node_modules/@octolo/js-contextmenu/browser/js-contextmenu.js">',
+    '    src="./node_modules/@octolo/js-overlay/browser/js-overlay.js">',
     "  </script>",
     "  <script>",
     ...script.replaceAll("<", "\\u003c").split("\n")
@@ -198,8 +198,8 @@ function createFrameworkComponentCode(framework, title, label, example) {
     ].join("\n"), title);
   }
   const imports = [
-    'import * as JSContextMenu from "@octolo/js-contextmenu";',
-    'import "@octolo/js-contextmenu/style.css";'
+    'import * as JSOverlay from "@octolo/js-overlay";',
+    'import "@octolo/js-overlay/style.css";'
   ];
   if (framework === "react") {
     imports.unshift(
@@ -234,13 +234,13 @@ function wrapWorkspacePanel(panel, className, title) {
 
 function renderedComponentHTML(snapshots) {
   const elements = Array.from(
-    document.querySelectorAll("[data-jscm-theme]")
+    document.querySelectorAll("[data-jso-theme]")
   ).filter((element) =>
-    !element.closest(".demo-header, .demo-settings-drawer, .jscmb-action-menu, [data-demo-control]") &&
-    !element.parentElement?.closest("[data-jscm-theme]")
+    !element.closest(".demo-header, .demo-settings-drawer, .jsob-action-menu, [data-demo-control]") &&
+    !element.parentElement?.closest("[data-jso-theme]")
   );
   const roots = new Set(elements.map((element) =>
-    element.closest(".jscm-dialog-layer, .jscm-toast-region") ?? element
+    element.closest(".jso-dialog-layer, .jso-toast-region") ?? element
   ));
   return Array.from(roots, (element) => {
     if (!element.hidden || element.hasChildNodes()) {
@@ -367,7 +367,7 @@ export function initializePresetPage(demoShell, presets) {
       presetSelector.setValue(preset.id);
     }
     selectedId = preset.id;
-    document.title = `${preset.title} — js-contextmenu`;
+    document.title = `${preset.title} — js-overlay`;
     document.body.dataset.demoPreset = preset.id;
     code.textContent = JSON.stringify(preset.config, null, 2);
     history.replaceState(null, "", `#${preset.id}`);
@@ -394,7 +394,7 @@ export function initializePresetPage(demoShell, presets) {
       );
       presetTree?.setFramework(selectedFramework);
     };
-    presetTree = globalThis.JSContextMenuComponentTree.renderComponentTree({
+    presetTree = globalThis.JSOverlayComponentTree.renderComponentTree({
       editor, playground: rendererRoot, demoShell,
       presets, catalog: componentCatalog, expandConfig,
       initialPreset: preset, reset,

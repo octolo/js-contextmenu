@@ -5,14 +5,14 @@ import {
 } from "./page.js";
 
 try {
-  if (!globalThis.JSContextMenuDemo) {
+  if (!globalThis.JSOverlayDemo) {
     throw new TypeError(
       "Missing demo shell bundle. Run `npm run build` before opening index.html via file://."
     );
   }
-  const presets = validatePresets(globalThis.JSContextMenuPresetCatalog);
+  const presets = validatePresets(globalThis.JSOverlayPresetCatalog);
   initializePresetPage(
-    globalThis.JSContextMenuDemo.initializeDemoShell(),
+    globalThis.JSOverlayDemo.initializeDemoShell(),
     presets
   );
 } catch (error) {

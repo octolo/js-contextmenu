@@ -1,4 +1,4 @@
-import type { MenuItemStyle, MenuTheme, OverlayColorScheme } from "@octolo/js-contextmenu";
+import type { MenuItemStyle, MenuTheme, OverlayColorScheme } from "@octolo/js-overlay";
 
 /** Appearance bundle: theme + optional radius and itemStyle. */
 export interface AppearanceColorPreset {
@@ -16,7 +16,7 @@ export interface AppearanceColorPreset {
 }
 
 /**
- * Reusable color looks built on itemStyle colors.
+ * Reusable color looks built on theme, radius, scheme and primary/secondary.
  * Pair frosted presets with `theme: "glass"` so the theme's blur and alphas apply.
  */
 export const appearanceColorPresets: AppearanceColorPreset[] = [
@@ -173,6 +173,39 @@ function sameColor(actual: string | undefined, expected: string): boolean {
   return actual?.toLowerCase() === expected.toLowerCase();
 }
 
+function presetRadiusMatches(
+  radiusPx: number | undefined,
+  presetRadius: string | undefined
+): boolean {
+  const presetRadiusPx = appearancePresetRadiusPx(presetRadius);
+  if (presetRadiusPx === undefined) return radiusPx === undefined;
+  return radiusPx !== undefined && Math.abs(radiusPx - presetRadiusPx) < 0.001;
+}
+
+function presetPaletteMatches(
+  options: {
+    primaryColor?: string | undefined;
+    secondaryColor?: string | undefined;
+  },
+  preset: AppearanceColorPreset
+): boolean {
+  return sameColor(options.primaryColor, preset.primaryColor) &&
+    sameColor(options.secondaryColor, preset.secondaryColor);
+}
+
+function presetStyleMatches(
+  style: MenuItemStyle,
+  preset: AppearanceColorPreset,
+  keys: readonly (typeof styleMatchKeys)[number][]
+): boolean {
+  return keys.every((key) => {
+    const expected = preset.itemStyle[key];
+    const actual = style[key];
+    if (expected === undefined) return actual === undefined || actual === false;
+    return actual === expected;
+  });
+}
+
 /** Return the preset id that matches the current theme, radius and colors. */
 export function matchAppearanceColorPreset(options: {
   theme?: string | undefined;
@@ -190,24 +223,9 @@ export function matchAppearanceColorPreset(options: {
     : styleMatchKeys;
   for (const preset of appearanceColorPresets) {
     if (preset.theme !== (options.theme ?? "default")) continue;
-    const presetRadiusPx = appearancePresetRadiusPx(preset.radius);
-    const radiusMatches = presetRadiusPx === undefined
-      ? radiusPx === undefined
-      : radiusPx !== undefined &&
-        Math.abs(radiusPx - presetRadiusPx) < 0.001;
-    if (!radiusMatches) continue;
-    if (matchPalette &&
-      (!sameColor(options.primaryColor, preset.primaryColor) ||
-        !sameColor(options.secondaryColor, preset.secondaryColor))) {
-      continue;
-    }
-    const matchesStyle = keys.every((key) => {
-      const expected = preset.itemStyle[key as keyof MenuItemStyle];
-      const actual = style[key as keyof MenuItemStyle];
-      if (expected === undefined) return actual === undefined || actual === false;
-      return actual === expected;
-    });
-    if (matchesStyle) return preset.id;
+    if (!presetRadiusMatches(radiusPx, preset.radius)) continue;
+    if (matchPalette && !presetPaletteMatches(options, preset)) continue;
+    if (presetStyleMatches(style, preset, keys)) return preset.id;
   }
   return "";
 }

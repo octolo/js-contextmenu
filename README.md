@@ -1,26 +1,26 @@
-# js-contextmenu
+# js-overlay
 
 Context menu monorepo, extracted and modernized from Octolo's
 `contextualmenu` tool using framework-agnostic TypeScript.
 
 ```text
-packages/core            @octolo/js-contextmenu
-packages/builder         @octolo/js-contextmenu-builder
-packages/web-component   @octolo/js-contextmenu-web-component
-packages/react           @octolo/js-contextmenu-react
-packages/vue             @octolo/js-contextmenu-vue
+packages/core            @octolo/js-overlay
+packages/builder         @octolo/js-overlay-builder
+packages/web-component   @octolo/js-overlay-web-component
+packages/react           @octolo/js-overlay-react
+packages/vue             @octolo/js-overlay-vue
 ```
 
-Once published, the core package can be installed with `npm install @octolo/js-contextmenu`.
+Once published, the core package can be installed with `npm install @octolo/js-overlay`.
 The Vue, React and Web Component wrappers reuse the same `createContextMenu` API.
 
 CSS is never injected. Import the base styles for a minimal interface and
 optionally add a theme:
 
 ```js
-import "@octolo/js-contextmenu/base.css";
-import "@octolo/js-contextmenu/themes/default.css";
-// or "@octolo/js-contextmenu/themes/glass.css"
+import "@octolo/js-overlay/base.css";
+import "@octolo/js-overlay/themes/default.css";
+// or "@octolo/js-overlay/themes/glass.css"
 ```
 
 Use `theme: "none"` for base styling even when theme stylesheets are loaded.
@@ -32,9 +32,9 @@ see the [core documentation](packages/core/README.md#inline-actions).
 For non-interactive hints, the core also provides a separate
 [`createTooltip`](packages/core/README.md#tooltip) API.
 For large or dynamic collections, it also supports delegated tooltip discovery
-with `data-jscm-tooltip`; tooltips are shared by default, with independent
+with `data-jso-tooltip`; tooltips are shared by default, with independent
 instances available per target. Context menus can also be discovered from
-`data-jscm-menu`, using a registry, factory or safe inline JSON configuration.
+`data-jso-menu`, using a registry, factory or safe inline JSON configuration.
 React exposes lifecycle hooks and Vue exposes native directives for both over
 the same core API; see the [core documentation](packages/core/README.md).
 
@@ -90,7 +90,7 @@ publishing. First publish each new package manually, then configure its npm
 package settings under **Trusted Publisher** for GitHub Actions:
 
 - Organization: `octolo`
-- Repository: `js-contextmenu`
+- Repository: `js-overlay`
 - Workflow filename: `publish.yml`
 - Allow direct `npm publish`
 
@@ -99,7 +99,7 @@ trusted publisher configuration must publish successfully within two days.
 Protect release tags so only authorized maintainers can create them.
 
 Give every package the same new version, including each wrapper's
-`@octolo/js-contextmenu` dependency, and commit that change. Tag the commit
+`@octolo/js-overlay` dependency, and commit that change. Tag the commit
 `v` plus that version and push the tag. For example:
 
 ```bash
@@ -115,8 +115,8 @@ published again.
 
 | Package | Role |
 | --- | --- |
-| [`@octolo/js-contextmenu`](packages/core/README.md) | Vanilla menu |
-| [`@octolo/js-contextmenu-builder`](packages/builder) | Visual builder |
-| [`@octolo/js-contextmenu-web-component`](packages/web-component) | `<js-contextmenu>` |
-| [`@octolo/js-contextmenu-react`](packages/react) | React hook and component |
-| [`@octolo/js-contextmenu-vue`](packages/vue) | Composable, Octolo mixin and Vue component |
+| [`@octolo/js-overlay`](packages/core/README.md) | Vanilla menu |
+| [`@octolo/js-overlay-builder`](packages/builder) | Visual builder |
+| [`@octolo/js-overlay-web-component`](packages/web-component) | `<js-overlay>` |
+| [`@octolo/js-overlay-react`](packages/react) | React hook and component |
+| [`@octolo/js-overlay-vue`](packages/vue) | Composable, Octolo mixin and Vue component |

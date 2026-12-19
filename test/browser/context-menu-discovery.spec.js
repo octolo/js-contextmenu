@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 test.beforeEach(async ({ page }) => {
   await page.setContent("<main id='root'></main>");
   await page.addScriptTag({
-    path: resolve("packages/core/browser/js-contextmenu.js")
+    path: resolve("packages/core/browser/js-overlay.js")
   });
 });
 
@@ -12,22 +12,22 @@ test("discovers registry menus with one shared menu and emits selection details"
   await page.evaluate(() => {
     const root = document.querySelector("#root");
     root.innerHTML = `
-      <button id="first" data-jscm-menu="files"><span>First file</span></button>
-      <button id="second" data-jscm-menu="files"><span>Second file</span></button>
+      <button id="first" data-jso-menu="files"><span>First file</span></button>
+      <button id="second" data-jso-menu="files"><span>Second file</span></button>
     `;
     window.menuDefinition = {
       items: [{ label: "Select file" }],
       data: { source: "file-list" }
     };
     window.selections = [];
-    root.addEventListener("jscm:menu-select", (event) => {
+    root.addEventListener("jso:menu-select", (event) => {
       window.selections.push({
         ...event.detail,
         keys: Object.keys(event.detail).sort(),
         isMenu: event.detail.menu === window.menuDefinition
       });
     });
-    window.discovery = window.JSContextMenu.createContextMenuDiscovery(root, {
+    window.discovery = window.JSOverlay.createContextMenuDiscovery(root, {
       menus: { files: window.menuDefinition }
     });
   });
@@ -35,7 +35,7 @@ test("discovers registry menus with one shared menu and emits selection details"
   await page.locator("#first span").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Select file" }).click();
   await page.locator("#second span").click({ button: "right" });
-  await expect(page.locator("ul.jscm-context-menu:not(.jscm-sub-menu):visible"))
+  await expect(page.locator("ul.jso-context-menu:not(.jso-sub-menu):visible"))
     .toHaveCount(1);
   const secondTarget = await page.evaluate(() => {
     const selection = window.selections[0];
@@ -61,11 +61,11 @@ test("resolves factories for independent menu instances", async ({ page }) => {
   await page.evaluate(() => {
     const root = document.querySelector("#root");
     root.innerHTML = `
-      <button id="one" data-jscm-menu="dynamic" data-jscm-menu-mode="instance">One</button>
-      <button id="two" data-jscm-menu="dynamic" data-jscm-menu-mode="instance">Two</button>
+      <button id="one" data-jso-menu="dynamic" data-jso-menu-mode="instance">One</button>
+      <button id="two" data-jso-menu="dynamic" data-jso-menu-mode="instance">Two</button>
     `;
     window.factoryCalls = [];
-    window.discovery = window.JSContextMenu.createContextMenuDiscovery(root, {
+    window.discovery = window.JSOverlay.createContextMenuDiscovery(root, {
       closeOnMouseLeave: false,
       getMenu(target, key) {
         window.factoryCalls.push([target.id, key]);
@@ -76,9 +76,9 @@ test("resolves factories for independent menu instances", async ({ page }) => {
 
   await page.locator("#one").click({ button: "right" });
   await page.locator("#two").click({ button: "right" });
-  await expect(page.locator("ul.jscm-context-menu:not(.jscm-sub-menu):visible"))
+  await expect(page.locator("ul.jso-context-menu:not(.jso-sub-menu):visible"))
     .toHaveCount(1);
-  expect(await page.locator("ul.jscm-context-menu:not(.jscm-sub-menu)").count())
+  expect(await page.locator("ul.jso-context-menu:not(.jso-sub-menu)").count())
     .toBe(2);
   await expect(page.getByRole("menuitem", { name: "Action two" })).toBeVisible();
   expect(await page.evaluate(() => window.factoryCalls)).toEqual([
@@ -93,7 +93,7 @@ test("resolves JSON action identifiers and emits events for actionless items", a
     const root = document.querySelector("#root");
     const target = document.createElement("button");
     target.id = "json-target";
-    target.setAttribute("data-jscm-menu", JSON.stringify({
+    target.setAttribute("data-jso-menu", JSON.stringify({
       items: [
         { label: "Save", action: "save" },
         { type: "checkbox", label: "Toggle", checked: false },
@@ -104,7 +104,7 @@ test("resolves JSON action identifiers and emits events for actionless items", a
     root.append(target);
     window.saveCalls = 0;
     window.selections = [];
-    root.addEventListener("jscm:menu-select", (event) => {
+    root.addEventListener("jso:menu-select", (event) => {
       window.selections.push({
         menuData: event.detail.menu.data,
         itemLabel: event.detail.item.label,
@@ -113,7 +113,7 @@ test("resolves JSON action identifiers and emits events for actionless items", a
         checked: event.detail.checked
       });
     });
-    window.discovery = window.JSContextMenu.createContextMenuDiscovery(root, {
+    window.discovery = window.JSOverlay.createContextMenuDiscovery(root, {
       actions: { save: () => { window.saveCalls += 1; } }
     });
   });
@@ -142,7 +142,7 @@ test("resolves callbacks for named icons in JSON menu definitions", async ({ pag
     const root = document.querySelector("#root");
     const target = document.createElement("button");
     target.id = "icons-target";
-    target.setAttribute("data-jscm-menu", JSON.stringify([{
+    target.setAttribute("data-jso-menu", JSON.stringify([{
       label: "File",
       icons: [
         { icon: "★" },
@@ -151,12 +151,12 @@ test("resolves callbacks for named icons in JSON menu definitions", async ({ pag
     }]));
     root.append(target);
     window.iconCalls = 0;
-    window.discovery = JSContextMenu.createContextMenuDiscovery(root, {
+    window.discovery = JSOverlay.createContextMenuDiscovery(root, {
       actions: { editFile: () => { window.iconCalls += 1; } }
     });
   });
   await page.locator("#icons-target").click({ button: "right" });
-  await expect(page.locator('.jscm-item > .jscm-inline-icon[aria-hidden="true"]'))
+  await expect(page.locator('.jso-item > .jso-inline-icon[aria-hidden="true"]'))
     .toHaveText("★");
   await page.getByRole("menuitem", { name: "Edit" }).click();
   expect(await page.evaluate(() => window.iconCalls)).toBe(1);
@@ -166,12 +166,12 @@ test("resolves callbacks for named icons in JSON menu definitions", async ({ pag
 test("reports invalid discovered menu keys", async ({ page }) => {
   await page.evaluate(() => {
     const root = document.querySelector("#root");
-    root.innerHTML = '<button data-jscm-menu="missing">Missing</button>';
+    root.innerHTML = '<button data-jso-menu="missing">Missing</button>';
     window.menuErrors = [];
-    root.addEventListener("jscm:menu-error", (event) => {
+    root.addEventListener("jso:menu-error", (event) => {
       window.menuErrors.push(event.detail.error.message);
     });
-    window.discovery = window.JSContextMenu.createContextMenuDiscovery(root);
+    window.discovery = window.JSOverlay.createContextMenuDiscovery(root);
   });
 
   await page.locator("#root button").click({ button: "right" });

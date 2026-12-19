@@ -31,7 +31,7 @@ export function createHoverCard(
     popoverOptions,
     { triggerClick: "open", focusOnOpen: false }
   );
-  popover.element.classList.add("jscm-hover-card");
+  popover.element.classList.add("jso-hover-card");
 
   let pointerOnTrigger = false;
   let pointerOnCard = false;

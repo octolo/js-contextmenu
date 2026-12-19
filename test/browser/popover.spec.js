@@ -5,7 +5,7 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 600 });
   await page.setContent(`
     <button id="trigger" type="button"
-      aria-controls="existing-panel jscm-popover-1"
+      aria-controls="existing-panel jso-popover-1"
       style="position:fixed; left:200px; top:200px; width:100px; height:40px">
       Settings
     </button>
@@ -16,10 +16,10 @@ test.beforeEach(async ({ page }) => {
   `);
   await page.addStyleTag({ path: resolve("packages/core/src/base.css") });
   await page.addScriptTag({
-    path: resolve("packages/core/browser/js-contextmenu.js")
+    path: resolve("packages/core/browser/js-overlay.js")
   });
   await page.evaluate(() => {
-    window.popover = JSContextMenu.createPopover(
+    window.popover = JSOverlay.createPopover(
       document.querySelector("#trigger"),
       document.querySelector("#content"),
       { label: "Settings" }
@@ -35,9 +35,9 @@ test("opens as an accessible anchored dialog and closes on Escape", async ({ pag
   await expect(popover).toBeVisible();
   await expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
   await expect(trigger).toHaveAttribute("aria-expanded", "true");
-  await expect(trigger).toHaveAttribute("aria-controls", /existing-panel jscm-popover-/);
+  await expect(trigger).toHaveAttribute("aria-controls", /existing-panel jso-popover-/);
   await expect(popover).toBeFocused();
-  await expect(popover).toHaveAttribute("data-jscm-position", "bottom-left");
+  await expect(popover).toHaveAttribute("data-jso-position", "bottom-left");
 
   await page.keyboard.press("Tab");
   await expect(page.locator("#inside")).toBeFocused();
@@ -70,9 +70,9 @@ test("flips above the trigger near the viewport edge and updates appearance", as
   await page.locator("#trigger").click();
 
   const popover = page.getByRole("dialog", { name: "Settings" });
-  await expect(popover).toHaveAttribute("data-jscm-position", "top-left");
-  await expect(popover).toHaveAttribute("data-jscm-theme", "glass");
-  await expect(popover).toHaveAttribute("data-jscm-color-scheme", "dark");
+  await expect(popover).toHaveAttribute("data-jso-position", "top-left");
+  await expect(popover).toHaveAttribute("data-jso-theme", "glass");
+  await expect(popover).toHaveAttribute("data-jso-color-scheme", "dark");
   await expect(popover).toHaveCSS("font-size", "15px");
   await expect(popover).toHaveCSS("border-radius", "12px");
 });
@@ -89,11 +89,11 @@ test("destroy restores content and trigger attributes while preserving other con
   await expect(page.locator("#content").locator("xpath=..")).toHaveAttribute("id", "origin");
   await expect(page.locator("#trigger")).toHaveAttribute(
     "aria-controls",
-    "existing-panel jscm-popover-1 another-panel"
+    "existing-panel jso-popover-1 another-panel"
   );
   await expect(page.locator("#trigger")).not.toHaveAttribute("aria-haspopup");
   await expect(page.locator("#trigger")).not.toHaveAttribute("aria-expanded");
-  await expect(page.locator(".jscm-popover")).toHaveCount(0);
+  await expect(page.locator(".jso-popover")).toHaveCount(0);
 });
 
 test("invalid options do not move content or modify the trigger", async ({ page }) => {
@@ -104,7 +104,7 @@ test("invalid options do not move content or modify the trigger", async ({ page 
   ];
   for (const options of invalidOptions) {
     await expect(page.evaluate((popoverOptions) => {
-      JSContextMenu.createPopover(
+      JSOverlay.createPopover(
         document.querySelector("#trigger"),
         document.querySelector("#content"),
         popoverOptions
@@ -114,5 +114,5 @@ test("invalid options do not move content or modify the trigger", async ({ page 
 
   await expect(page.locator("#content").locator("xpath=..")).toHaveAttribute("id", "origin");
   await expect(page.locator("#trigger")).not.toHaveAttribute("aria-haspopup");
-  await expect(page.locator(".jscm-popover")).toHaveCount(0);
+  await expect(page.locator(".jso-popover")).toHaveCount(0);
 });

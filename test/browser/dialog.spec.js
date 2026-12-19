@@ -16,16 +16,16 @@ test.beforeEach(async ({ page }) => {
   `);
   await page.addStyleTag({ path: resolve("packages/core/src/base.css") });
   await page.addScriptTag({
-    path: resolve("packages/core/browser/js-contextmenu.js")
+    path: resolve("packages/core/browser/js-overlay.js")
   });
   await page.evaluate(() => {
     document.documentElement.style.overflow = "clip";
     document.body.style.overflow = "auto";
-    window.dialog = JSContextMenu.createDialog(
+    window.dialog = JSOverlay.createDialog(
       document.querySelector("#content"),
       { label: "Edit record" }
     );
-    window.secondDialog = JSContextMenu.createDialog(
+    window.secondDialog = JSOverlay.createDialog(
       document.querySelector("#second-content"),
       { label: "Confirm changes" }
     );
@@ -69,7 +69,7 @@ test("keeps an empty dialog focused", async ({ page }) => {
     window.dialog.destroy();
     const emptyContent = document.createElement("section");
     document.querySelector("#origin").append(emptyContent);
-    window.dialog = JSContextMenu.createDialog(
+    window.dialog = JSOverlay.createDialog(
       emptyContent,
       { label: "Read only details" }
     );
@@ -85,7 +85,7 @@ test("keeps an empty dialog focused", async ({ page }) => {
 test("disabling Escape keeps the modal and underlying dialog open", async ({ page }) => {
   await page.evaluate(() => {
     window.secondDialog.destroy();
-    window.secondDialog = JSContextMenu.createDialog(
+    window.secondDialog = JSOverlay.createDialog(
       document.querySelector("#second-content"),
       { label: "Confirm changes", closeOnEscape: false }
     );
@@ -107,7 +107,7 @@ test("keeps background clicks from dismissing unless enabled", async ({ page }) 
 
   await page.evaluate(() => {
     window.dialog.destroy();
-    window.dialog = JSContextMenu.createDialog(
+    window.dialog = JSOverlay.createDialog(
       document.querySelector("#content"),
       { label: "Edit record", closeOnBackdrop: true }
     );
@@ -146,7 +146,7 @@ test("keeps a dialog-mounted dropdown above the backdrop and on the Escape stack
     trigger.textContent = "Actions";
     window.dialog.element.append(trigger);
     window.dialog.open();
-    window.dropdown = JSContextMenu.createDropdownMenu(
+    window.dropdown = JSOverlay.createDropdownMenu(
       trigger,
       [{ label: "Archive" }],
       { mount: window.dialog.element }
@@ -156,7 +156,7 @@ test("keeps a dialog-mounted dropdown above the backdrop and on the Escape stack
 
   const menu = page.getByRole("menu");
   await expect(menu).toBeVisible();
-  await expect(menu).toHaveAttribute("data-jscm-position");
+  await expect(menu).toHaveAttribute("data-jso-position");
   await page.keyboard.press("Escape");
 
   await expect(menu).toBeHidden();
@@ -170,7 +170,7 @@ test("destroy restores content and invalid options leave it untouched", async ({
     "id",
     "origin"
   );
-  await expect(page.locator(".jscm-dialog-layer")).toHaveCount(1);
+  await expect(page.locator(".jso-dialog-layer")).toHaveCount(1);
 
   await page.evaluate(() => {
     window.secondDialog.destroy();
@@ -180,7 +180,7 @@ test("destroy restores content and invalid options leave it untouched", async ({
     "origin"
   );
   await expect(page.evaluate(() => {
-    JSContextMenu.createDialog(
+    JSOverlay.createDialog(
       document.querySelector("#content"),
       { label: " " }
     );

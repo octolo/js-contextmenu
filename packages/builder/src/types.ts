@@ -17,7 +17,7 @@ import type {
   PublicMenuRadioItem,
   PublicMenuSeparator,
   PublicContentItem
-} from "@octolo/js-contextmenu";
+} from "@octolo/js-overlay";
 
 export type TriggerKind =
   | "toast"

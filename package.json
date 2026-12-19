@@ -1,5 +1,5 @@
 {
-  "name": "js-contextmenu-monorepo",
+  "name": "js-overlay-monorepo",
   "private": true,
   "type": "module",
   "workspaces": [

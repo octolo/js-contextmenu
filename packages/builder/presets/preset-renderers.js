@@ -103,4 +103,4 @@ function createMenuBehavior(config) {
   return {};
 }
 
-globalThis.JSContextMenuPresetRenderers = { createMenuBehavior };
+globalThis.JSOverlayPresetRenderers = { createMenuBehavior };

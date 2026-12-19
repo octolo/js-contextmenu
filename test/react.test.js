@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const stateKey = "__jscmReactStrictModeTest";
+const stateKey = "__jsoReactStrictModeTest";
 
 it("keeps the React context menu alive through Strict Mode effect replay", async () => {
   const state = {
@@ -37,7 +37,7 @@ it("keeps the React context menu alive through Strict Mode effect replay", async
             path: "jsx-runtime",
             namespace: "react-hook-test"
           }));
-          build.onResolve({ filter: /^@octolo\/js-contextmenu$/ }, () => ({
+          build.onResolve({ filter: /^@octolo\/js-overlay$/ }, () => ({
             path: "context-menu",
             namespace: "react-hook-test"
           }));

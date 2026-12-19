@@ -28,8 +28,8 @@ export function createSnackbar(
   if (action === undefined) return toast;
 
   const actionButton = createActionButton(toast.element.ownerDocument, action.label);
-  actionButton.classList.add("jscm-snackbar-action");
-  toast.element.insertBefore(actionButton, toast.element.querySelector(".jscm-toast-dismiss"));
+  actionButton.classList.add("jso-snackbar-action");
+  toast.element.insertBefore(actionButton, toast.element.querySelector(".jso-toast-dismiss"));
   actionButton.addEventListener("click", () => {
     if (!toast.isOpen()) return;
     action.onAction();

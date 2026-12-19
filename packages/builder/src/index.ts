@@ -1,4 +1,4 @@
-import { createContextMenu, escapeText } from "@octolo/js-contextmenu";
+import { createContextMenu, escapeText } from "@octolo/js-overlay";
 import { destroyForm, renderForm } from "@octolo/js-dynamic-form";
 import type { FormConfig } from "@octolo/js-dynamic-form";
 import type {
@@ -14,7 +14,7 @@ import type {
   LayoutOptions,
   SerializableContent,
   PublicContentItem
-} from "@octolo/js-contextmenu";
+} from "@octolo/js-overlay";
 import {
   cloneItems,
   emptyBlock,
@@ -41,7 +41,6 @@ import {
 import type { AppearanceColorPreset } from "./appearance-presets.ts";
 import {
   createPaletteItemStyle,
-  finalizePaletteItemStyle,
   contrastRatio,
   contrastingColor,
   mixColor,
@@ -50,7 +49,6 @@ import {
 } from "./palette.ts";
 import type { RGB } from "./palette.ts";
 import type {
-  AppearanceOverrides,
   BuilderAddKind,
   ContextMenuBuilder,
   ContentBuilder,
@@ -206,9 +204,9 @@ function inlineActionMarkup(
     <fieldset data-icon-action-options${optionsState}>
       <legend>Action options</legend>
       <label>Accessible label<input data-inline-label type="text" value="${escapeText(actionLabel)}"></label>
-      <label class="jscmb-switch"><input data-inline-disabled type="checkbox"${disabledState}> Disabled</label>
-      <label class="jscmb-switch"><input data-inline-show-label type="checkbox"${showLabelState}> Show button label</label>
-      <label class="jscmb-switch"><input data-inline-close type="checkbox"${closeState}> Close ${closeTarget} on activation</label>
+      <label class="jsob-switch"><input data-inline-disabled type="checkbox"${disabledState}> Disabled</label>
+      <label class="jsob-switch"><input data-inline-show-label type="checkbox"${showLabelState}> Show button label</label>
+      <label class="jsob-switch"><input data-inline-close type="checkbox"${closeState}> Close ${closeTarget} on activation</label>
     </fieldset>
     <button type="button" data-remove-inline-action>Remove icon</button>`;
 }
@@ -311,7 +309,7 @@ function schemeButtons(selected: ColorScheme): string {
 }
 
 function colorControl(label: string, name: string, value = "", placeholder = "Default"): string {
-  return `<label>${label}<span class="jscmb-color-control">
+  return `<label>${label}<span class="jsob-color-control">
     <input type="text" name="${name}" value="${escapeText(value)}" placeholder="${placeholder}" aria-label="${label}">
     <input type="color" data-color-for="${name}" aria-label="Choose ${label.toLowerCase()}">
   </span></label>`;
@@ -323,7 +321,7 @@ function surfaceColorControl(
   style: MenuItemStyle,
   placeholder = "Theme default"
 ): string {
-  return `<div class="jscmb-surface-color" data-surface-color="${name}">
+  return `<div class="jsob-surface-color" data-surface-color="${name}">
     ${colorControl(label, name, style[name], placeholder)}
   </div>`;
 }
@@ -346,21 +344,21 @@ function itemStyleControls(
   const checked = (value?: boolean) => value ? " checked" : "";
   return `<fieldset data-item-style>
     <legend>Item style</legend>
-    <div class="jscmb-theme-controls jscmb-color-preset">
+    <div class="jsob-theme-controls jsob-color-preset">
       <label>Color preset<select name="colorPreset" data-color-preset
         aria-label="Color preset">${colorPresetOptions(selectedPreset)}</select></label>
     </div>
-    <div class="jscmb-style-flags">
+    <div class="jsob-style-flags">
       <label><input type="checkbox" name="bold"${checked(style.bold)}> Bold</label>
       <label><input type="checkbox" name="italic"${checked(style.italic)}> Italic</label>
       <label><input type="checkbox" name="underline"${checked(style.underline)}> Underline</label>
     </div>
-    <div class="jscmb-theme-controls">
+    <div class="jsob-theme-controls">
       ${colorControl("Primary color", "primaryColor", "", "#rrggbb")}
       ${colorControl("Secondary color", "secondaryColor", "", "#rrggbb")}
     </div>
     <small>The primary color is the menu background; the secondary influences the text and accents. Either color can be used alone.</small>
-    <div class="jscmb-theme-controls jscmb-surface-colors">
+    <div class="jsob-theme-controls jsob-surface-colors">
       ${surfaceColorControl("Background", "background", style)}
       ${surfaceColorControl("Border and separator", "borderColor", style)}
       ${surfaceColorControl("Text color", "color", style)}
@@ -420,7 +418,7 @@ function appearanceOverridesPanel(): string {
     ["hoverColor", "Hover text"]
   ] as const).map(([name, label]) => `
     <label>${label}
-      <span class="jscmb-color-control">
+      <span class="jsob-color-control">
         <input type="text" data-appearance-style="${name}"
           aria-label="Override ${label.toLowerCase()}"
           placeholder="Default" spellcheck="false">
@@ -429,17 +427,17 @@ function appearanceOverridesPanel(): string {
       </span>
     </label>`).join("");
   return `
-        <div class="jscmb-editor-panel" data-editor-panel="appearance" data-appearance-overrides hidden>
-          <p class="jscmb-appearance-hint">
+        <div class="jsob-editor-panel" data-editor-panel="appearance" data-appearance-overrides hidden>
+          <p class="jsob-appearance-hint">
             These settings apply to this element only. Leave a field empty to keep its current look.
           </p>
-          <section class="jscmb-editor-section">
+          <section class="jsob-editor-section">
             <h3>Colors</h3>
-            <div class="jscmb-editor-grid">${colorFields}</div>
+            <div class="jsob-editor-grid">${colorFields}</div>
           </section>
-          <section class="jscmb-editor-section">
+          <section class="jsob-editor-section">
             <h3>Appearance</h3>
-            <div class="jscmb-editor-grid">
+            <div class="jsob-editor-grid">
               <label>Theme
                 <select data-appearance="theme" aria-label="Override theme">${themeOptions}</select>
               </label>
@@ -464,9 +462,9 @@ function appearanceOverridesPanel(): string {
               </label>
             </div>
           </section>
-          <section class="jscmb-editor-section">
+          <section class="jsob-editor-section">
             <h3>Text</h3>
-            <div class="jscmb-appearance-flags" data-appearance-flags></div>
+            <div class="jsob-appearance-flags" data-appearance-flags></div>
           </section>
         </div>`;
 }
@@ -483,26 +481,26 @@ function shell(
   const schemeAttr =
     appearance.colorScheme === "auto"
       ? ""
-      : ` data-jscm-color-scheme="${appearance.colorScheme}"`;
+      : ` data-jso-color-scheme="${appearance.colorScheme}"`;
   const appearanceTab = true;
-  return `<div class="jscmb"${schemeAttr}${options.preview === false ? ' data-preview-disabled' : ""}>
-  <div class="jscmb-layout">
-    <div class="jscmb-section-heading jscmb-structure-heading">${structureHeading(options, name)}</div>
-    <div class="jscmb-section-heading jscmb-preview-heading">
+  return `<div class="jsob"${schemeAttr}${options.preview === false ? ' data-preview-disabled' : ""}>
+  <div class="jsob-layout">
+    <div class="jsob-section-heading jsob-structure-heading">${structureHeading(options, name)}</div>
+    <div class="jsob-section-heading jsob-preview-heading">
       <h2>Preview</h2>
-      <span class="jscmb-preview-name" data-preview-name>${escapeText(name)}</span>
+      <span class="jsob-preview-name" data-preview-name>${escapeText(name)}</span>
     </div>
-    <div class="jscmb-preview-bar jscmb-theme-bar" data-theme-bar>
+    <div class="jsob-preview-bar jsob-theme-bar" data-theme-bar>
       <fieldset>
         <legend>Mode</legend>
-        <div class="jscmb-scheme">${schemeButtons(appearance.colorScheme)}</div>
+        <div class="jsob-scheme">${schemeButtons(appearance.colorScheme)}</div>
       </fieldset>
-      <div class="jscmb-theme-controls">
+      <div class="jsob-theme-controls">
         <label>Theme<select name="theme" data-theme>${themeOptions(themes, appearance.theme)}</select></label>
         <label>Size<select name="size" data-size>${sizeOptions(appearance.size)}</select></label>
         <label>Radius<input type="text" name="radius" data-radius value="${escapeText(options.radius ?? "")}" placeholder="Size default" aria-label="Menu border radius"></label>
       </div>
-      <div class="jscmb-style-flags jscmb-wrap-control">
+      <div class="jsob-style-flags jsob-wrap-control">
         <label><input type="checkbox" name="wrapLabels" data-wrap-labels${options.wrapLabels ? " checked" : ""}> Wrap long labels</label>
         <label><input type="checkbox" name="closeOnMouseLeave" data-close-on-mouse-leave${options.closeOnMouseLeave !== false ? " checked" : ""}> Close when pointer leaves menu</label>
       </div>
@@ -515,38 +513,38 @@ function shell(
         })
       )}
     </div>
-    <div class="jscmb-preview-bar jscmb-notes">
+    <div class="jsob-preview-bar jsob-notes">
       <p>The left panel edits the structure. The preview applies the theme, color scheme, size and radius. The JSON configuration is at the bottom of the page.</p>
     </div>
-    <div class="jscmb-structure" data-tree></div>
-    <div class="jscmb-preview-column">
-      <section class="jscmb-preview-panel" data-preview tabindex="0">
+    <div class="jsob-structure" data-tree></div>
+    <div class="jsob-preview-column">
+      <section class="jsob-preview-panel" data-preview tabindex="0">
         <strong>Test area</strong>
         <p>${hint}</p>
         ${options.previewDropdown ? '<button type="button" data-preview-dropdown>Open dropdown <span aria-hidden="true">▾</span></button>' : ""}
         ${options.previewDropdown ? "" : '<button type="button" data-preview-menu-trigger><span aria-hidden="true">☰</span> Open menu</button>'}
-        <p class="jscmb-log" data-log></p>
+        <p class="jsob-log" data-log></p>
       </section>
       <details>
         <summary>Menu data</summary>
-        <pre class="jscmb-json" data-form-json></pre>
+        <pre class="jsob-json" data-form-json></pre>
       </details>
     </div>
   </div>
   <details>
     <summary>Configuration JSON</summary>
-    <pre class="jscmb-json" data-json></pre>
+    <pre class="jsob-json" data-json></pre>
   </details>
   <details>
     <summary>Menu options JSON</summary>
-    <pre class="jscmb-json" data-options-json></pre>
+    <pre class="jsob-json" data-options-json></pre>
   </details>
-  <dialog class="jscmb-dialog" data-dialog>
+  <dialog class="jsob-dialog" data-dialog>
     <form method="dialog" data-editor>
-      <header class="jscmb-dialog-header">
+      <header class="jsob-dialog-header">
         <h2 data-editor-title>Item</h2>
         <p data-editor-intro>Configure the content and behavior of this item.</p>
-        <div class="jscmb-scheme jscmb-editor-sections" role="radiogroup" aria-label="Editor section">
+        <div class="jsob-scheme jsob-editor-sections" role="radiogroup" aria-label="Editor section">
           <label data-editor-section="general"><input type="radio" name="editorSection" value="general" checked> General</label>
           <label data-editor-section="icons"><input type="radio" name="editorSection" value="icons"> Icons</label>
           ${appearanceTab
@@ -554,11 +552,11 @@ function shell(
     : ""}
         </div>
       </header>
-      <div class="jscmb-dialog-body">
-        <div class="jscmb-editor-panel" data-editor-panel="general">
-        <section class="jscmb-editor-section">
+      <div class="jsob-dialog-body">
+        <div class="jsob-editor-panel" data-editor-panel="general">
+        <section class="jsob-editor-section">
           <h3>Content</h3>
-          <div class="jscmb-editor-grid">
+          <div class="jsob-editor-grid">
             <label data-label-field>Label${options.contentMode
     ? '<textarea name="label" rows="3" required></textarea>'
     : '<input name="label" type="text" required>'}</label>
@@ -574,15 +572,15 @@ function shell(
             <label data-block-field>Visible lines<input name="lines" type="number" min="1" step="1" placeholder="All"></label>
           </div>
         </section>
-        <section class="jscmb-editor-section" data-item-field>
+        <section class="jsob-editor-section" data-item-field>
           <h3>Badge and shortcut</h3>
-          <label class="jscmb-switch"><input name="shortcutEnabled" type="checkbox"> Shortcut</label>
-          <fieldset class="jscmb-option-fields" data-shortcut-fields disabled>
+          <label class="jsob-switch"><input name="shortcutEnabled" type="checkbox"> Shortcut</label>
+          <fieldset class="jsob-option-fields" data-shortcut-fields disabled>
             <legend>Shortcut</legend>
             <label>Displayed shortcut<input name="shortcut" type="text" placeholder="⌘S"></label>
           </fieldset>
-          <label class="jscmb-switch"><input name="badgeEnabled" type="checkbox"> Notification badge</label>
-          <fieldset class="jscmb-option-fields" data-badge-fields disabled>
+          <label class="jsob-switch"><input name="badgeEnabled" type="checkbox"> Notification badge</label>
+          <fieldset class="jsob-option-fields" data-badge-fields disabled>
             <legend>Notification badge</legend>
             <label>Text or number (empty for a dot)<input name="badgeText" type="text"></label>
             ${colorControl("Text color", "badgeColor")}
@@ -590,31 +588,29 @@ function shell(
             <label>Accessible description (optional)<input name="badgeAriaLabel" type="text"></label>
           </fieldset>
         </section>
-        <section class="jscmb-editor-section" data-item-field data-menu-behavior>
+        <section class="jsob-editor-section" data-item-field data-menu-behavior>
           <h3>Behavior</h3>
-          <div data-link-field class="jscmb-editor-option">
-            <label class="jscmb-switch"><input name="linkEnabled" type="checkbox"> Link</label>
-            <fieldset class="jscmb-option-fields" data-link-fields disabled>
+          <div data-link-field class="jsob-editor-option">
+            <label class="jsob-switch"><input name="linkEnabled" type="checkbox"> Link</label>
+            <fieldset class="jsob-option-fields" data-link-fields disabled>
               <legend>Link</legend>
               <label>Link URL<input name="href" type="text" placeholder="https://…"></label>
               <label>Link target<input name="target" type="text" placeholder="_self or _blank"></label>
             </fieldset>
           </div>
-          <div class="jscmb-editor-grid">
+          <div class="jsob-editor-grid">
             <label data-radio-group-field>Radio group<input name="radioGroup" type="text" value="default"></label>
           </div>
-          <div class="jscmb-checks">
-            <label class="jscmb-switch"><input name="disabled" type="checkbox"> Disabled</label>
-            <label class="jscmb-switch"><input name="danger" type="checkbox"> Destructive</label>
-            <label class="jscmb-switch" data-file-input-field><input name="input" type="checkbox"> File picker</label>
-            <label class="jscmb-switch" data-checked-field><input name="checked" type="checkbox"> Checked / selected</label>
+          <div class="jsob-checks">
+            <label class="jsob-switch"><input name="disabled" type="checkbox"> Disabled</label>
+            <label class="jsob-switch"><input name="danger" type="checkbox"> Destructive</label>
+            <label class="jsob-switch" data-file-input-field><input name="input" type="checkbox"> File picker</label>
+            <label class="jsob-switch" data-checked-field><input name="checked" type="checkbox"> Checked / selected</label>
           </div>
         </section>
-        <fieldset class="jscmb-editor-section" data-content-fields${options.contentMode ? "" : " hidden"}>
+        <fieldset class="jsob-editor-section" data-content-fields${options.contentMode ? "" : " hidden"}>
           <legend>Layout and content</legend>
-          <div class="jscmb-editor-grid">
-            <label>Padding<input name="padding" type="text" placeholder="None"></label>
-            <label>Margin<input name="margin" type="text" placeholder="None"></label>
+          <div class="jsob-editor-grid">
             <label>Border<select name="border">
               <option value="">None</option>
               <option value="top">Top</option>
@@ -630,13 +626,13 @@ function shell(
             </select></label>
             <label>Content<textarea name="externalContent" rows="5"></textarea></label>
           </div>
-          <div class="jscmb-checks">
-            <label class="jscmb-switch"><input name="grow" type="checkbox"> Fill available space</label>
-            <label class="jscmb-switch"><input name="scroll" type="checkbox"> Scroll overflowing content</label>
+          <div class="jsob-checks">
+            <label class="jsob-switch"><input name="grow" type="checkbox"> Fill available space</label>
+            <label class="jsob-switch"><input name="scroll" type="checkbox"> Scroll overflowing content</label>
           </div>
         </fieldset>
         </div>
-        <div class="jscmb-editor-panel" data-editor-panel="icons" hidden>
+        <div class="jsob-editor-panel" data-editor-panel="icons" hidden>
         <fieldset data-item-field data-inline-field>
           <legend>Icons</legend>
           <div data-inline-actions></div>
@@ -646,7 +642,7 @@ function shell(
         ${appearanceTab ? appearanceOverridesPanel() : ""}
       </div>
       <menu>
-        <button type="button" class="jscmb-danger" data-delete hidden>Delete</button>
+        <button type="button" class="jsob-danger" data-delete hidden>Delete</button>
         <button value="cancel">Cancel</button>
         <button value="save">Save</button>
       </menu>
@@ -815,20 +811,48 @@ function configureContentMode(
   }
 }
 
+function cloneRootAppearance(
+  appearance: ElementAppearance | undefined
+): ElementAppearance {
+  return {
+    ...appearance,
+    ...(appearance?.style ? { style: { ...appearance.style } } : {})
+  };
+}
+
+function mountAppearanceFlagsForm(form: HTMLFormElement): HTMLFormElement | null {
+  const host = form.querySelector<HTMLElement>("[data-appearance-flags]");
+  if (!host) return null;
+  const scratch = document.createElement("div");
+  const flagsForm = renderForm(scratch, appearanceFlagsConfig());
+  host.replaceChildren(flagsForm);
+  return flagsForm;
+}
+
+function requireSelect(element: HTMLElement, message: string): HTMLSelectElement {
+  if (!(element instanceof HTMLSelectElement)) throw new TypeError(message);
+  return element;
+}
+
+function requireInput(element: HTMLElement, message: string): HTMLInputElement {
+  if (!(element instanceof HTMLInputElement)) throw new TypeError(message);
+  return element;
+}
+
 /**
  * Mount the visual menu or content builder.
  */
-export function createContextMenuBuilder(
+export function createOverlayBuilder(
   container: HTMLElement,
   initialItems: PublicContentItem[],
   options: ContextMenuBuilderOptions & { contentMode: "row" | "block" }
 ): ContentBuilder;
-export function createContextMenuBuilder(
+export function createOverlayBuilder(
   container: HTMLElement,
   initialItems?: PublicMenuItem[],
   options?: ContextMenuBuilderOptions
 ): ContextMenuBuilder;
-export function createContextMenuBuilder(
+export function createOverlayBuilder(
   container: HTMLElement,
   initialItems: PublicMenuItem[] = [],
   options: ContextMenuBuilderOptions = {}
@@ -838,12 +862,7 @@ export function createContextMenuBuilder(
   let editingId: string | null = null;
   let editingRoot = false;
   let appearanceDirty = false;
-  let rootAppearance: ElementAppearance = {
-    ...options.rootAppearance,
-    ...(options.rootAppearance?.style
-      ? { style: { ...options.rootAppearance.style } }
-      : {})
-  };
+  let rootAppearance: ElementAppearance = cloneRootAppearance(options.rootAppearance);
   let menu: ContextMenu | null = null;
   let previewBindings: Array<() => void> = [];
   let theme = normalizeTheme(options.theme);
@@ -858,17 +877,14 @@ export function createContextMenuBuilder(
   const title = options.structureTitle || "Menu";
 
   container.innerHTML = shell(options, title, { theme, size, colorScheme });
-  const root = query(container, ".jscmb");
+  const root = query(container, ".jsob");
   const treeHost = query(container, "[data-tree]");
   const preview = query(container, "[data-preview]");
   const jsonOut = query(container, "[data-json]");
   const optionsJson = query(container, "[data-options-json]");
   const styleControls = query(container, "[data-item-style]");
   const colorPresetSelectEl = query(container, "[data-color-preset]");
-  if (!(colorPresetSelectEl instanceof HTMLSelectElement)) {
-    throw new TypeError("Missing color preset select");
-  }
-  const colorPresetSelect = colorPresetSelectEl;
+  const colorPresetSelect = requireSelect(colorPresetSelectEl, "Missing color preset select");
   const formJson = query(container, "[data-form-json]");
   const log = query(container, "[data-log]");
   const themeSelectEl = query(container, "[data-theme]");
@@ -884,29 +900,16 @@ export function createContextMenuBuilder(
   if (!(dialogEl instanceof HTMLDialogElement) || !(formEl instanceof HTMLFormElement)) {
     throw new TypeError("Missing builder dialog");
   }
-  const appearanceFlagsHost = formEl.querySelector<HTMLElement>("[data-appearance-flags]");
-  if (appearanceFlagsHost) {
-    const scratch = document.createElement("div");
-    appearanceFlagsForm = renderForm(scratch, appearanceFlagsConfig());
-    appearanceFlagsHost.replaceChildren(appearanceFlagsForm);
-  }
-  if (!(themeSelectEl instanceof HTMLSelectElement) || !(sizeSelectEl instanceof HTMLSelectElement)) {
-    throw new TypeError("Missing theme controls");
-  }
-  if (!(wrapLabelsEl instanceof HTMLInputElement)) {
-    throw new TypeError("Missing label wrapping control");
-  }
-  if (!(closeOnMouseLeaveEl instanceof HTMLInputElement)) {
-    throw new TypeError("Missing pointer leave control");
-  }
-  if (!(radiusEl instanceof HTMLInputElement)) throw new TypeError("Missing radius control");
   const dialog = dialogEl;
   const form = formEl;
-  const themeSelect = themeSelectEl;
-  const sizeSelect = sizeSelectEl;
-  const radiusInput = radiusEl;
-  const wrapLabelsInput = wrapLabelsEl;
-  const closeOnMouseLeaveInput = closeOnMouseLeaveEl;
+  appearanceFlagsForm = mountAppearanceFlagsForm(form);
+  const themeSelect = requireSelect(themeSelectEl, "Missing theme controls");
+  const sizeSelect = requireSelect(sizeSelectEl, "Missing theme controls");
+  const wrapLabelsInput = requireInput(wrapLabelsEl, "Missing label wrapping control");
+  const closeOnMouseLeaveInput = requireInput(
+    closeOnMouseLeaveEl, "Missing pointer leave control"
+  );
+  const radiusInput = requireInput(radiusEl, "Missing radius control");
   const darkPreference = window.matchMedia("(prefers-color-scheme: dark)");
   configureContentMode(root, form, options.contentMode);
 
@@ -957,18 +960,18 @@ export function createContextMenuBuilder(
     }
   }
 
-  for (const input of root.querySelectorAll<HTMLInputElement>('.jscmb-color-control input[type="text"]')) {
+  for (const input of root.querySelectorAll<HTMLInputElement>('.jsob-color-control input[type="text"]')) {
     syncColorPicker(input);
   }
 
   function applyDocumentScheme(): void {
     if (colorScheme === "auto") {
-      delete document.documentElement.dataset.jscmColorScheme;
-      delete root.dataset.jscmColorScheme;
+      delete document.documentElement.dataset.jsoColorScheme;
+      delete root.dataset.jsoColorScheme;
       return;
     }
-    document.documentElement.dataset.jscmColorScheme = colorScheme;
-    root.dataset.jscmColorScheme = colorScheme;
+    document.documentElement.dataset.jsoColorScheme = colorScheme;
+    root.dataset.jsoColorScheme = colorScheme;
   }
 
   function emitAppearance(): void {
@@ -1001,13 +1004,9 @@ export function createContextMenuBuilder(
     optionsJson.textContent = JSON.stringify({ itemStyle, wrapLabels, closeOnMouseLeave, ...(radius !== undefined ? { radius } : {}) }, null, 2);
   }
 
-  function bindPreview(): void {
-    if (options.contentMode || options.preview === false) return;
-    for (const unbind of previewBindings) unbind();
-    previewBindings = [];
-    menu?.destroy();
+  function previewMenuOptions() {
     const previewRadius = rootAppearance.radius ?? radius;
-    const previewMenu = createContextMenu({
+    return {
       mount: document.body,
       theme: (rootAppearance.theme ?? theme) as MenuTheme,
       size: rootAppearance.size ?? size,
@@ -1021,19 +1020,27 @@ export function createContextMenuBuilder(
       ...(options.showShortcuts !== undefined
         ? { showShortcuts: options.showShortcuts }
         : {})
-    });
+    };
+  }
+
+  function logPreviewAction(label: string, checked: boolean | undefined): void {
+    log.textContent = checked === undefined
+      ? `Action: ${label}`
+      : `${label}: ${checked ? "checked" : "unchecked"}`;
+    if (checked === undefined) return;
+    treeHost.innerHTML = renderTree(items, title, options.contentMode);
+    emit();
+  }
+
+  function bindPreview(): void {
+    if (options.contentMode || options.preview === false) return;
+    for (const unbind of previewBindings) unbind();
+    previewBindings = [];
+    menu?.destroy();
+    const previewMenu = createContextMenu(previewMenuOptions());
     menu = previewMenu;
     const getPreviewItems = () => {
-      const previewItems = runtimeItems(items, (label, checked) => {
-        log.textContent =
-          checked === undefined
-            ? `Action: ${label}`
-            : `${label}: ${checked ? "checked" : "unchecked"}`;
-        if (checked !== undefined) {
-          treeHost.innerHTML = renderTree(items, title, options.contentMode);
-          emit();
-        }
-      });
+      const previewItems = runtimeItems(items, logPreviewAction);
       return options.transformPreviewItems?.(previewItems, previewMenu) ?? previewItems;
     };
     previewBindings.push(previewMenu.attach(preview, getPreviewItems));
@@ -1139,18 +1146,13 @@ export function createContextMenuBuilder(
     const palette = { primaryColor: "", secondaryColor: "" };
     if (!readStyleControls(values, palette)) return;
     hasPalette = Boolean(palette.primaryColor || palette.secondaryColor);
-    const explicitStyle = { ...values };
-    const generatedStyle = finalizePaletteItemStyle(
-      createPaletteItemStyle(
-        values,
-        palette.primaryColor,
-        palette.secondaryColor,
-        renderedBackground,
-        colorScheme === "dark" || (colorScheme === "auto" && darkPreference.matches)
-          ? "dark" : "light"
-      ),
-      explicitStyle,
-      { theme }
+    const generatedStyle = createPaletteItemStyle(
+      values,
+      palette.primaryColor,
+      palette.secondaryColor,
+      renderedBackground,
+      colorScheme === "dark" || (colorScheme === "auto" && darkPreference.matches)
+        ? "dark" : "light"
     );
     syncGeneratedStyle(generatedStyle);
     itemStyle = generatedStyle;
@@ -1164,10 +1166,17 @@ export function createContextMenuBuilder(
   }
 
   function syncColorPresetSelect(): void {
+    const values: MenuItemStyle = {};
+    const palette = { primaryColor: "", secondaryColor: "" };
+    if (!readStyleControls(values, palette)) {
+      colorPresetSelect.value = "";
+      return;
+    }
     colorPresetSelect.value = matchAppearanceColorPreset({
       theme,
       radius,
-      itemStyle
+      itemStyle: values,
+      ...(palette.primaryColor || palette.secondaryColor ? palette : {})
     });
   }
 
@@ -1176,7 +1185,7 @@ export function createContextMenuBuilder(
     if (!input) return;
     input.value = value;
     input.setCustomValidity("");
-    if (input.parentElement?.classList.contains("jscmb-color-control")) {
+    if (input.parentElement?.classList.contains("jsob-color-control")) {
       syncColorPicker(input);
     }
   }
@@ -1189,22 +1198,15 @@ export function createContextMenuBuilder(
     writeStyleControlValue("primaryColor", preset.primaryColor);
     writeStyleControlValue("secondaryColor", preset.secondaryColor);
     for (const key of styleColorNames) {
-      writeStyleControlValue(key, preset.itemStyle[key] ?? "");
+      writeStyleControlValue(key, "");
     }
     for (const key of ["bold", "italic", "underline"] as const) {
       const input = styleControls.querySelector<HTMLInputElement>(`input[name="${key}"]`);
       if (input) input.checked = preset.itemStyle[key] === true;
     }
-    hasPalette = true;
-    itemStyle = { ...preset.itemStyle };
     colorPresetSelect.value = preset.id;
     emitAppearance();
-    emitOptions();
-    bindPreview();
-    options.onItemStyleChange?.({ ...itemStyle });
-    container.dispatchEvent(
-      new CustomEvent("contextmenubuilder:itemstylechange", { detail: { ...itemStyle } })
-    );
+    updateItemStyle();
   }
 
   function readStyleControls(
@@ -1337,11 +1339,6 @@ export function createContextMenuBuilder(
       ? item : undefined;
     formInput(form, "grow").checked = composition?.grow ?? false;
     formInput(form, "scroll").checked = composition?.scroll ?? false;
-    for (const name of ["padding", "margin"] as const) {
-      const input = formInput(form, name);
-      input.value = composition?.[name] ?? "";
-      input.setCustomValidity("");
-    }
     formSelect(form, "border").value = composition?.border ?? "";
     populateExternalContent(composition?.content);
   }
@@ -1352,6 +1349,34 @@ export function createContextMenuBuilder(
     const external = form.elements.namedItem("externalContent");
     if (!(external instanceof HTMLTextAreaElement)) throw new TypeError("Missing external content input");
     external.value = typeof content === "string" ? content : content?.html ?? "";
+  }
+
+  function editorLabelValue(item: EditableCommand | null): string {
+    if (item?.type === "block" || item?.type === "separator") return "";
+    return item?.label ?? (options.contentMode ? "Row" : "New action");
+  }
+
+  function focusEditorField(
+    typeInput: HTMLSelectElement,
+    labelInput: HTMLInputElement | HTMLTextAreaElement
+  ): void {
+    if (typeInput.value === "separator") {
+      typeInput.focus();
+      return;
+    }
+    labelInput.focus();
+    labelInput.select();
+  }
+
+  function syncEditorChrome(
+    item: EditableCommand | null,
+    typeInput: HTMLSelectElement
+  ): void {
+    const typeField = typeInput.closest("label");
+    if (typeField instanceof HTMLElement) {
+      typeField.hidden = Boolean(item && isFixedContentRoot(item));
+    }
+    deleteBtn.hidden = !item || isFixedContentRoot(item);
   }
 
   function openEditor(item: EditableCommand | null): void {
@@ -1370,9 +1395,7 @@ export function createContextMenuBuilder(
     typeInput.value = item?.type ?? "action";
     editorTitle.textContent = editorHeading(item);
     dialog.setAttribute("aria-label", editorTitle.textContent);
-    labelInput.value = item?.type === "block" || item?.type === "separator"
-      ? ""
-      : item?.label ?? (options.contentMode ? "Row" : "New action");
+    labelInput.value = editorLabelValue(item);
     populateActionEditor(actionItem);
     if (!item) addInlineAction({ icon: "●" });
     populateActionTypeEditor(item);
@@ -1380,17 +1403,9 @@ export function createContextMenuBuilder(
     populateAppearanceOverrides();
     setEditorSection("general");
     syncEditorTypeFields(typeInput.value);
-    const typeField = typeInput.closest("label");
-    if (typeField instanceof HTMLElement) {
-      typeField.hidden = Boolean(item && isFixedContentRoot(item));
-    }
-    deleteBtn.hidden = !item || isFixedContentRoot(item);
+    syncEditorChrome(item, typeInput);
     dialog.showModal();
-    if (typeInput.value === "separator") typeInput.focus();
-    else {
-      labelInput.focus();
-      labelInput.select();
-    }
+    focusEditorField(typeInput, labelInput);
   }
 
   function beginAdd(owner: string | undefined): void {
@@ -1475,29 +1490,37 @@ export function createContextMenuBuilder(
     if (first && first.type !== "separator") openEditor(first);
   }
 
-  function setRootEditorMode(active: boolean): void {
-    editingRoot = active;
+  function setRootEditorSections(active: boolean): void {
     for (const name of ["general", "icons"] as const) {
       const section = form.querySelector<HTMLElement>(
-        `.jscmb-editor-sections [data-editor-section="${name}"]`
+        `.jsob-editor-sections [data-editor-section="${name}"]`
       );
       if (!section) continue;
       section.hidden = active;
       const radio = section.querySelector("input");
       if (radio instanceof HTMLInputElement) radio.disabled = active;
     }
+  }
+
+  function setRootEditorCopy(active: boolean): void {
     const intro = form.querySelector("[data-editor-intro]");
     if (intro) {
       intro.textContent = active
         ? "Configure this component. Its settings stay separate from its children."
         : "Configure the content and behavior of this item.";
     }
-    const hint = form.querySelector(".jscmb-appearance-hint");
+    const hint = form.querySelector(".jsob-appearance-hint");
     if (hint) {
       hint.textContent = active
         ? "These settings apply to this component only. They do not change its children. Leave a field empty to keep its current look."
         : "These settings apply to this element only. Leave a field empty to keep its current look.";
     }
+  }
+
+  function setRootEditorMode(active: boolean): void {
+    editingRoot = active;
+    setRootEditorSections(active);
+    setRootEditorCopy(active);
   }
 
   function openRootEditor(): void {
@@ -1703,6 +1726,44 @@ export function createContextMenuBuilder(
     return found.item;
   }
 
+  function populateAppearanceSpacing(
+    root: HTMLElement,
+    overrides: ElementAppearance
+  ): void {
+    for (const name of ["padding", "margin"] as const) {
+      const control = root.querySelector<HTMLInputElement>(`[data-appearance="${name}"]`);
+      if (!control) throw new TypeError(`Missing ${name}`);
+      control.value = overrides[name] ?? itemSpacing(editedItem(), name);
+      control.setCustomValidity("");
+    }
+  }
+
+  function populateAppearanceColors(root: HTMLElement, style: MenuItemStyle): void {
+    const borderWidth = root.querySelector<HTMLInputElement>(
+      '[data-appearance-style="borderWidth"]'
+    );
+    if (!borderWidth) throw new TypeError("Missing borderWidth");
+    borderWidth.value = style.borderWidth === undefined ? "" : String(style.borderWidth);
+    for (const key of [
+      "background", "borderColor", "color", "hoverBackground", "hoverColor"
+    ] as const) {
+      const control = root.querySelector<HTMLInputElement>(
+        `[data-appearance-style="${key}"]`
+      );
+      if (!control) throw new TypeError(`Missing ${key}`);
+      control.value = typeof style[key] === "string" ? style[key] : "";
+      syncColorPicker(control);
+    }
+  }
+
+  function populateAppearanceFlags(root: HTMLElement, style: MenuItemStyle): void {
+    for (const key of ["bold", "italic", "underline"] as const) {
+      const control = appearanceFlagInput(root, key);
+      if (!control) throw new TypeError(`Missing ${key}`);
+      control.checked = style[key] === true;
+    }
+  }
+
   function populateAppearanceOverrides(): void {
     const root = appearanceOverridesRoot();
     if (!root) return;
@@ -1718,64 +1779,23 @@ export function createContextMenuBuilder(
     }
     theme.value = overrides.theme ?? "";
     sizeControl.value = overrides.size ?? "";
-    for (const name of ["padding", "margin"] as const) {
-      const control = root.querySelector<HTMLInputElement>(`[data-appearance="${name}"]`);
-      if (!control) throw new TypeError(`Missing ${name}`);
-      control.value = overrides[name] ?? itemSpacing(editedItem(), name);
-      control.setCustomValidity("");
-    }
+    populateAppearanceSpacing(root, overrides);
     const radius = readCssPx(overrides.radius);
     radiusControl.value = radius === undefined ? "" : String(Math.round(radius));
     truncate.checked = overrides.wrapLabels !== true;
     closeLeave.checked = overrides.closeOnMouseLeave !== false;
-    for (const key of ["borderWidth"] as const) {
-      const control = root.querySelector<HTMLInputElement>(
-        `[data-appearance-style="${key}"]`
-      );
-      if (!control) throw new TypeError(`Missing ${key}`);
-      const value = style[key];
-      control.value = value === undefined || value === null ? "" : String(value);
-    }
-    for (const key of [
-      "background", "borderColor", "color", "hoverBackground", "hoverColor"
-    ] as const) {
-      const control = root.querySelector<HTMLInputElement>(
-        `[data-appearance-style="${key}"]`
-      );
-      if (!control) throw new TypeError(`Missing ${key}`);
-      control.value = typeof style[key] === "string" ? style[key] : "";
-      syncColorPicker(control);
-    }
-    for (const key of ["bold", "italic", "underline"] as const) {
-      const control = appearanceFlagInput(root, key);
-      if (!control) throw new TypeError(`Missing ${key}`);
-      control.checked = style[key] === true;
-    }
+    populateAppearanceColors(root, style);
+    populateAppearanceFlags(root, style);
   }
 
-  function readAppearanceOverrides(): ElementAppearance {
-    const root = appearanceOverridesRoot();
-    if (!root) return {};
-    const next: ElementAppearance = {};
-    const theme = root.querySelector<HTMLSelectElement>('[data-appearance="theme"]')?.value;
-    if (theme === "none" || theme === "default" || theme === "glass") next.theme = theme;
-    const sizeValue = root.querySelector<HTMLSelectElement>('[data-appearance="size"]')
-      ?.value;
-    if (sizeValue === "small" || sizeValue === "normal" || sizeValue === "large") {
-      next.size = sizeValue;
-    }
-    const radiusRaw = root.querySelector<HTMLInputElement>('[data-appearance="radius"]')
-      ?.value;
-    if (radiusRaw) next.radius = `${Number(radiusRaw)}px`;
+  function readAppearanceSpacing(root: HTMLElement, next: ElementAppearance): void {
     for (const name of ["padding", "margin"] as const) {
       const spacing = spacingValue(root, name);
       if (spacing) next[name] = spacing;
     }
-    const truncate = appearanceFlagInput(root, "truncateLabels");
-    if (truncate) next.wrapLabels = !truncate.checked;
-    const closeLeave = appearanceFlagInput(root, "closeOnMouseLeave");
-    if (closeLeave) next.closeOnMouseLeave = closeLeave.checked;
+  }
 
+  function readAppearanceStyle(root: HTMLElement): MenuItemStyle {
     const style: MenuItemStyle = {};
     for (const key of [
       "background", "borderColor", "color", "hoverBackground", "hoverColor"
@@ -1792,6 +1812,36 @@ export function createContextMenuBuilder(
       '[data-appearance-style="borderWidth"]'
     )?.value;
     if (borderWidth) style.borderWidth = Number(borderWidth);
+    return style;
+  }
+
+  function readAppearanceThemeSize(
+    root: HTMLElement,
+    next: ElementAppearance
+  ): void {
+    const theme = root.querySelector<HTMLSelectElement>('[data-appearance="theme"]')?.value;
+    if (theme === "none" || theme === "default" || theme === "glass") next.theme = theme;
+    const sizeValue = root.querySelector<HTMLSelectElement>('[data-appearance="size"]')
+      ?.value;
+    if (sizeValue === "small" || sizeValue === "normal" || sizeValue === "large") {
+      next.size = sizeValue;
+    }
+    const radiusRaw = root.querySelector<HTMLInputElement>('[data-appearance="radius"]')
+      ?.value;
+    if (radiusRaw) next.radius = `${Number(radiusRaw)}px`;
+  }
+
+  function readAppearanceOverrides(): ElementAppearance {
+    const root = appearanceOverridesRoot();
+    if (!root) return {};
+    const next: ElementAppearance = {};
+    readAppearanceThemeSize(root, next);
+    readAppearanceSpacing(root, next);
+    const truncate = appearanceFlagInput(root, "truncateLabels");
+    if (truncate) next.wrapLabels = !truncate.checked;
+    const closeLeave = appearanceFlagInput(root, "closeOnMouseLeave");
+    if (closeLeave) next.closeOnMouseLeave = closeLeave.checked;
+    const style = readAppearanceStyle(root);
     if (Object.keys(style).length) next.style = style;
     return next;
   }
@@ -1807,7 +1857,21 @@ export function createContextMenuBuilder(
     const item = editedItem();
     if (!item) return;
     item.appearance = appearance;
+    syncLayoutSpacing(item, appearance);
     redraw();
+  }
+
+  function syncLayoutSpacing(
+    item: EditableCommand,
+    appearance: ElementAppearance
+  ): void {
+    if (!options.contentMode || item.type === "heading" || item.type === "separator") {
+      return;
+    }
+    if (appearance.padding) item.padding = appearance.padding;
+    else delete item.padding;
+    if (appearance.margin) item.margin = appearance.margin;
+    else delete item.margin;
   }
 
   function syncEditorTypeFields(type: string): void {
@@ -1902,7 +1966,10 @@ export function createContextMenuBuilder(
     existing: EditableItem | undefined
   ): T {
     if (!appearanceDirty && !existing?.appearance) return command;
-    return { ...command, appearance: readAppearanceOverrides() };
+    const appearance = readAppearanceOverrides();
+    const next = { ...command, appearance };
+    syncLayoutSpacing(next, appearance);
+    return next;
   }
 
   function editedLabel(data: FormData): string {
@@ -1933,21 +2000,11 @@ export function createContextMenuBuilder(
     const border = (["top", "right", "bottom", "left", "all"] as const)
       .find((edge) => edge === data.get("border"));
     return {
-      ...readLayoutSpacing(data),
       ...(border ? { border } : {}),
       ...(className !== undefined ? { className } : {}),
       ...(data.get("grow") === "on" ? { grow: true } : {}),
       ...(data.get("scroll") === "on" ? { scroll: true } : {}),
       ...externalContentFields(data)
-    };
-  }
-
-  function readLayoutSpacing(data: FormData): Pick<LayoutOptions, "padding" | "margin"> {
-    const padding = formText(data, "padding");
-    const margin = formText(data, "margin");
-    return {
-      ...(padding ? { padding } : {}),
-      ...(margin ? { margin } : {})
     };
   }
 
@@ -1983,25 +2040,22 @@ export function createContextMenuBuilder(
     return valid;
   }
 
-  form.addEventListener("submit", (event) => {
-    const submitter = event.submitter;
-    const value =
-      submitter instanceof HTMLButtonElement ? submitter.value : "cancel";
-    if (value !== "save") {
-      editingId = null;
-      editingRoot = false;
-      insertOwner = null;
-      insertAsSibling = false;
-      return;
-    }
-    if (editingRoot) {
-      event.preventDefault();
-      rootAppearance = readAppearanceOverrides();
-      editingRoot = false;
-      dialog.close();
-      redraw();
-      return;
-    }
+  function resetEditorSession(): void {
+    editingId = null;
+    editingRoot = false;
+    insertOwner = null;
+    insertAsSibling = false;
+  }
+
+  function saveRootEditor(event: Event): void {
+    event.preventDefault();
+    rootAppearance = readAppearanceOverrides();
+    editingRoot = false;
+    dialog.close();
+    redraw();
+  }
+
+  function saveItemEditor(event: Event): void {
     event.preventDefault();
     const data = new FormData(form);
     const itemType = data.get("itemType");
@@ -2018,6 +2072,21 @@ export function createContextMenuBuilder(
     insertAsSibling = false;
     dialog.close();
     redraw();
+  }
+
+  form.addEventListener("submit", (event) => {
+    const submitter = event.submitter;
+    const value =
+      submitter instanceof HTMLButtonElement ? submitter.value : "cancel";
+    if (value !== "save") {
+      resetEditorSession();
+      return;
+    }
+    if (editingRoot) {
+      saveRootEditor(event);
+      return;
+    }
+    saveItemEditor(event);
   });
 
   let invalidSectionSelected = false;
@@ -2031,20 +2100,24 @@ export function createContextMenuBuilder(
     queueMicrotask(() => { invalidSectionSelected = false; });
   }, true);
 
+  function insertNewEditedCommand(updated: EditableCommand): void {
+    const owner = insertOwner ?? "root";
+    const asSibling = insertAsSibling;
+    insertOwner = null;
+    insertAsSibling = false;
+    if (asSibling && owner !== "root") {
+      const found = findItem(items, owner);
+      if (found && !found.triggerParent) {
+        found.list.splice(found.index + 1, 0, updated);
+        return;
+      }
+    }
+    if (!insertIntoOwner(owner, updated)) items.push(updated);
+  }
+
   function saveEditedCommand(updated: EditableCommand): void {
     if (!editingId) {
-      const owner = insertOwner ?? "root";
-      const asSibling = insertAsSibling;
-      insertOwner = null;
-      insertAsSibling = false;
-      if (asSibling && owner !== "root") {
-        const found = findItem(items, owner);
-        if (found && !found.triggerParent) {
-          found.list.splice(found.index + 1, 0, updated);
-          return;
-        }
-      }
-      if (!insertIntoOwner(owner, updated)) items.push(updated);
+      insertNewEditedCommand(updated);
       return;
     }
     const found = findItem(items, editingId);
@@ -2069,7 +2142,7 @@ export function createContextMenuBuilder(
       if (styleControls.contains(target)) updateItemStyle();
       return true;
     }
-    if (target.parentElement?.classList.contains("jscmb-color-control")) {
+    if (target.parentElement?.classList.contains("jsob-color-control")) {
       syncColorPicker(target);
     }
     return false;
@@ -2109,39 +2182,56 @@ export function createContextMenuBuilder(
     controlChanges.set(radio, () => setEditorSection(section));
   }
 
-  root.addEventListener("change", (event) => {
-    const target = event.target;
-    if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return;
+  function handleColorPresetChange(): void {
+    const preset = appearanceColorPreset(colorPresetSelect.value);
+    if (preset) applyColorPreset(preset);
+    else syncColorPresetSelect();
+  }
+
+  function handleMappedControl(target: HTMLInputElement | HTMLSelectElement): boolean {
+    const changeControl = controlChanges.get(target);
+    if (!changeControl) return false;
+    changeControl();
+    syncColorPresetSelect();
+    return true;
+  }
+
+  function handleStyleRootChange(target: HTMLInputElement | HTMLSelectElement): boolean {
+    if (!styleControls.contains(target)) return false;
+    updateItemStyle();
+    return true;
+  }
+
+  function handleNamedRootChange(target: HTMLInputElement | HTMLSelectElement): boolean {
+    if (target.name === "colorScheme") {
+      setColorScheme(normalizeScheme(target.value));
+      return true;
+    }
+    if (target.name === "itemType") {
+      syncEditorTypeFields(target.value);
+      return true;
+    }
+    return false;
+  }
+
+  function handleRootChange(target: HTMLInputElement | HTMLSelectElement): void {
     if (target === colorPresetSelect) {
-      const preset = appearanceColorPreset(colorPresetSelect.value);
-      if (preset) applyColorPreset(preset);
-      else syncColorPresetSelect();
+      handleColorPresetChange();
       return;
     }
     if (handleColorChange(target)) {
       if (appearanceOverridesRoot()?.contains(target)) commitAppearanceOverrides();
       return;
     }
-    const changeControl = controlChanges.get(target);
-    if (changeControl) {
-      changeControl();
-      syncColorPresetSelect();
-      return;
-    }
-    if (styleControls.contains(target)) {
-      updateItemStyle();
-      return;
-    }
-    if (target.name === "colorScheme") {
-      setColorScheme(normalizeScheme(target.value));
-      return;
-    }
-    if (target.name === "itemType") {
-      syncEditorTypeFields(target.value);
-      return;
-    }
-    const appearanceRoot = appearanceOverridesRoot();
-    if (appearanceRoot?.contains(target)) commitAppearanceOverrides();
+    if (handleMappedControl(target)) return;
+    if (handleStyleRootChange(target) || handleNamedRootChange(target)) return;
+    if (appearanceOverridesRoot()?.contains(target)) commitAppearanceOverrides();
+  }
+
+  root.addEventListener("change", (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return;
+    handleRootChange(target);
   });
 
   form.addEventListener("input", (event) => {
@@ -2161,13 +2251,6 @@ export function createContextMenuBuilder(
 
   radiusInput.addEventListener("input", () => radiusInput.setCustomValidity(""));
   for (const name of ["padding", "margin"] as const) {
-    const input = formInput(form, name);
-    input.addEventListener("input", () => {
-      input.setCustomValidity(
-        !input.value || CSS.supports(name, input.value)
-          ? "" : `Enter valid CSS ${name}, for example 0.75rem 1rem.`
-      );
-    });
     const appearanceInput = form.querySelector<HTMLInputElement>(
       `[data-appearance="${name}"]`
     );

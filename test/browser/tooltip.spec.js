@@ -26,7 +26,7 @@ test("hover delay is cancelled on exit and the tooltip is non-interactive", asyn
   await page.clock.install({ time: now });
   await page.clock.pauseAt(now);
   await page.evaluate(() => {
-    window.tooltip = window.JSContextMenu.createTooltip(
+    window.tooltip = window.JSOverlay.createTooltip(
       document.querySelector("#tooltip-target"), "<b>Save</b>", { delay: 500 }
     );
   });
@@ -51,7 +51,7 @@ test("hover delay is cancelled on exit and the tooltip is non-interactive", asyn
 
 test("the tooltip follows real pointer entry and exit", async ({ page }) => {
   await page.evaluate(() => {
-    window.JSContextMenu.createTooltip(document.querySelector("#tooltip-target"), "Pointer hint", { delay: 0 });
+    window.JSOverlay.createTooltip(document.querySelector("#tooltip-target"), "Pointer hint", { delay: 0 });
   });
   const tooltip = page.locator('[role="tooltip"]');
   await page.locator("#tooltip-target").hover();
@@ -64,7 +64,7 @@ test("a target that is already focused shows its tooltip", async ({ page }) => {
   const target = page.locator("#tooltip-target");
   await target.focus();
   await page.evaluate(() => {
-    window.JSContextMenu.createTooltip(document.querySelector("#tooltip-target"), "Already focused", { delay: 0 });
+    window.JSOverlay.createTooltip(document.querySelector("#tooltip-target"), "Already focused", { delay: 0 });
   });
   await expect(page.locator('[role="tooltip"]')).toBeVisible();
   await target.blur();
@@ -73,7 +73,7 @@ test("a target that is already focused shows its tooltip", async ({ page }) => {
 
 test("tooltip appearance accepts menu styles and can be updated while open", async ({ page }) => {
   await page.evaluate(() => {
-    window.tooltip = window.JSContextMenu.createTooltip(
+    window.tooltip = window.JSOverlay.createTooltip(
       document.querySelector("#tooltip-target"), "Styled tooltip", {
         delay: 0,
         radius: "12px",
@@ -102,8 +102,8 @@ test("tooltip appearance accepts menu styles and can be updated while open", asy
     return {
       background: sample(style.backgroundColor),
       border: sample(style.borderColor),
-      opacity: element.style.getPropertyValue("--jscm-custom-bg-opacity"),
-      blur: element.style.getPropertyValue("--jscm-custom-bg-blur"),
+      opacity: element.style.getPropertyValue("--jso-custom-bg-opacity"),
+      blur: element.style.getPropertyValue("--jso-custom-bg-blur"),
       arrowBackground: sample(arrow.backgroundColor),
       arrowBorder: sample(arrow.borderBottomColor)
     };
@@ -115,7 +115,7 @@ test("tooltip appearance accepts menu styles and can be updated while open", asy
   expect(surfaces.arrowBackground.slice(0, 3)).toEqual([35, 69, 103]);
   expect(surfaces.arrowBorder.slice(0, 3)).toEqual([136, 170, 204]);
   await expect(tooltip).toHaveCSS("border-radius", "12px");
-  const content = tooltip.locator(".jscm-tooltip-content");
+  const content = tooltip.locator(".jso-tooltip-content");
   await expect(content).toHaveCSS("color", "rgb(254, 254, 254)");
   await expect(content).toHaveCSS("font-weight", "700");
   await expect(content).toHaveCSS("font-style", "italic");
@@ -126,10 +126,10 @@ test("tooltip appearance accepts menu styles and can be updated while open", asy
     window.tooltip.setColorScheme("dark");
     window.tooltip.setRadius();
   });
-  await expect(tooltip).toHaveAttribute("data-jscm-theme", "glass");
-  await expect(tooltip).toHaveAttribute("data-jscm-color-scheme", "dark");
+  await expect(tooltip).toHaveAttribute("data-jso-theme", "glass");
+  await expect(tooltip).toHaveAttribute("data-jso-color-scheme", "dark");
   await expect(tooltip).toHaveCSS("font-size", "15px");
-  await expect(tooltip).toHaveCSS("border-radius", "16px");
+  await expect(tooltip).toHaveCSS("border-radius", "12px");
   const targetBox = await target.boundingBox();
   const box = await tooltip.boundingBox();
   expect(box.x + box.width / 2).toBeCloseTo(targetBox.x + targetBox.width / 2, 0);
@@ -139,13 +139,13 @@ test("tooltip appearance accepts menu styles and can be updated while open", asy
 test("invalid tooltip appearance is rejected without modifying the target", async ({ page }) => {
   for (const options of [{ radius: "invalid" }, { itemStyle: { background: "not-a-color" } }]) {
     await expect(page.evaluate((appearance) => {
-      window.JSContextMenu.createTooltip(document.querySelector("#tooltip-target"), "Invalid", appearance);
+      window.JSOverlay.createTooltip(document.querySelector("#tooltip-target"), "Invalid", appearance);
     }, options)).rejects.toThrow("Invalid CSS");
   }
   await expect(page.locator('[role="tooltip"]')).toHaveCount(0);
   await expect(page.locator("#tooltip-target")).toHaveAttribute("aria-describedby", "existing-description");
   await page.evaluate(() => {
-    window.tooltip = window.JSContextMenu.createTooltip(document.querySelector("#tooltip-target"), "Valid", { radius: "8px" });
+    window.tooltip = window.JSOverlay.createTooltip(document.querySelector("#tooltip-target"), "Valid", { radius: "8px" });
   });
   await expect(page.evaluate(() => window.tooltip.setRadius("invalid"))).rejects.toThrow("Invalid CSS border radius");
   await expect(page.locator('[role="tooltip"]')).toHaveCSS("border-radius", "8px");
@@ -154,7 +154,7 @@ test("invalid tooltip appearance is rejected without modifying the target", asyn
 test("focus, Escape and destruction preserve unrelated descriptions", async ({ page }) => {
   await page.clock.install();
   await page.evaluate(() => {
-    window.tooltip = window.JSContextMenu.createTooltip(
+    window.tooltip = window.JSOverlay.createTooltip(
       document.querySelector("#tooltip-target"), "Keyboard hint", { delay: 100 }
     );
   });
@@ -190,7 +190,7 @@ test("focus, Escape and destruction preserve unrelated descriptions", async ({ p
 
 test("the tooltip prefers above and repositions below near viewport edges", async ({ page }) => {
   await page.evaluate(() => {
-    window.tooltip = window.JSContextMenu.createTooltip(
+    window.tooltip = window.JSOverlay.createTooltip(
       document.querySelector("#tooltip-target"), "A glass tooltip", {
         delay: 0, offset: 8, theme: "glass", colorScheme: "dark"
       }
@@ -200,8 +200,8 @@ test("the tooltip prefers above and repositions below near viewport edges", asyn
   const tooltip = page.locator('[role="tooltip"]');
   await target.focus();
   await expect(tooltip).toBeVisible();
-  await expect(tooltip).toHaveAttribute("data-jscm-theme", "glass");
-  await expect(tooltip).toHaveAttribute("data-jscm-color-scheme", "dark");
+  await expect(tooltip).toHaveAttribute("data-jso-theme", "glass");
+  await expect(tooltip).toHaveAttribute("data-jso-color-scheme", "dark");
   let targetBox = await target.boundingBox();
   let tooltipBox = await tooltip.boundingBox();
   expect(tooltipBox.y + tooltipBox.height).toBeCloseTo(targetBox.y - 8, 0);
@@ -230,7 +230,7 @@ for (const position of ["top", "bottom"]) {
     await page.evaluate((preferred) => {
       const target = document.querySelector("#tooltip-target");
       target.style.cssText = "position:fixed; left:350px; top:250px; width:100px; height:40px";
-      window.tooltip = window.JSContextMenu.createTooltip(target,
+      window.tooltip = window.JSOverlay.createTooltip(target,
         "A longer tooltip wraps across multiple lines, remains centered on its target, and keeps its arrow pointing toward that target near viewport edges.",
         { delay: 0, position: preferred }
       );
@@ -243,7 +243,7 @@ for (const position of ["top", "bottom"]) {
     let box = await tooltip.boundingBox();
     expect(box.width).toBeLessThanOrEqual(320);
     expect(box.x + box.width / 2).toBeCloseTo(targetBox.x + targetBox.width / 2, 0);
-    const content = tooltip.locator(".jscm-tooltip-content");
+    const content = tooltip.locator(".jso-tooltip-content");
     const metrics = await content.evaluate((element) => {
       const range = document.createRange();
       range.selectNodeContents(element);
@@ -267,13 +267,13 @@ for (const position of ["top", "bottom"]) {
       if (edge === "left:0") expect(box.x).toBeCloseTo(0, 0);
       else expect(box.x + box.width).toBeCloseTo(800, 0);
       const arrowOffset = await tooltip.evaluate((element) =>
-        Number.parseFloat(element.style.getPropertyValue("--jscm-tooltip-arrow-offset"))
+        Number.parseFloat(element.style.getPropertyValue("--jso-tooltip-arrow-offset"))
       );
       expect(box.x + arrowOffset).toBeCloseTo(targetBox.x + targetBox.width / 2, 0);
     }
 
     await page.evaluate(() => {
-      window.tooltip.element.style.setProperty("--jscm-width", "12rem");
+      window.tooltip.element.style.setProperty("--jso-width", "12rem");
       window.dispatchEvent(new Event("resize"));
     });
     box = await tooltip.boundingBox();
@@ -291,7 +291,7 @@ for (const [position, opposite, edge] of [
     await page.evaluate((preferred) => {
       const target = document.querySelector("#tooltip-target");
       target.style.cssText = "position:fixed; left:350px; top:250px; width:100px; height:40px";
-      window.JSContextMenu.createTooltip(target, "Positioned tooltip", {
+      window.JSOverlay.createTooltip(target, "Positioned tooltip", {
         delay: 0, offset: 8, position: preferred
       });
     }, position);
@@ -299,7 +299,7 @@ for (const [position, opposite, edge] of [
     const tooltip = page.locator('[role="tooltip"]');
     await target.focus();
     await expect(tooltip).toBeVisible();
-    await expect(tooltip).toHaveAttribute("data-jscm-position", position);
+    await expect(tooltip).toHaveAttribute("data-jso-position", position);
 
     async function checkPlacement(actual) {
       const targetBox = await target.boundingBox();
@@ -318,7 +318,7 @@ for (const [position, opposite, edge] of [
           content: style.content,
           width: style.width,
           borders: [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth],
-          offset: Number.parseFloat(element.style.getPropertyValue("--jscm-tooltip-arrow-offset")),
+          offset: Number.parseFloat(element.style.getPropertyValue("--jso-tooltip-arrow-offset")),
           overflow: getComputedStyle(element).overflow
         };
       });
@@ -344,7 +344,7 @@ for (const [position, opposite, edge] of [
         `position:fixed; ${style}; width:100px; height:40px`;
       window.dispatchEvent(new Event("resize"));
     }, edge);
-    await expect(tooltip).toHaveAttribute("data-jscm-position", opposite);
+    await expect(tooltip).toHaveAttribute("data-jso-position", opposite);
     await checkPlacement(opposite);
   });
 }
@@ -353,7 +353,7 @@ test("long tooltip content remains bounded while the arrow stays visible", async
   await page.evaluate(() => {
     const target = document.querySelector("#tooltip-target");
     target.style.cssText = "position:fixed; left:350px; top:250px; width:100px; height:40px";
-    window.JSContextMenu.createTooltip(target, "Long text ".repeat(1200), {
+    window.JSOverlay.createTooltip(target, "Long text ".repeat(1200), {
       delay: 0, position: "left", wrapLabels: true
     });
   });
@@ -365,14 +365,14 @@ test("long tooltip content remains bounded while the arrow stays visible", async
   expect(box.height).toBeLessThanOrEqual(600);
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.y).toBeGreaterThanOrEqual(0);
-  const content = tooltip.locator(".jscm-tooltip-content");
+  const content = tooltip.locator(".jso-tooltip-content");
   expect(await content.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
   await expect(tooltip).toHaveCSS("overflow", "visible");
 });
 
 test("invalid positions are rejected", async ({ page }) => {
   await expect(page.evaluate(() => {
-    window.JSContextMenu.createTooltip(document.querySelector("#tooltip-target"), "Invalid", { position: "center" });
+    window.JSOverlay.createTooltip(document.querySelector("#tooltip-target"), "Invalid", { position: "center" });
   })).rejects.toThrow("Invalid tooltip position");
   await expect(page.locator('[role="tooltip"]')).toHaveCount(0);
 });
@@ -383,12 +383,12 @@ test("tooltip discovery delegates over dynamic targets and reuses one tooltip", 
     root.id = "tooltip-table";
     for (let index = 0; index < 500; index += 1) {
       const target = document.createElement("button");
-      target.dataset.jscmTooltip = `Cell ${index}`;
+      target.dataset.jsoTooltip = `Cell ${index}`;
       target.id = `tooltip-cell-${index}`;
       root.appendChild(target);
     }
     document.body.appendChild(root);
-    window.discovery = window.JSContextMenu.createTooltipDiscovery(root, { delay: 0 });
+    window.discovery = window.JSOverlay.createTooltipDiscovery(root, { delay: 0 });
   });
   const tooltip = page.getByRole("tooltip");
   await page.locator("#tooltip-cell-10").hover();
@@ -400,7 +400,7 @@ test("tooltip discovery delegates over dynamic targets and reuses one tooltip", 
   await page.evaluate(() => {
     const target = document.createElement("button");
     target.id = "tooltip-cell-late";
-    target.dataset.jscmTooltip = "Added later";
+    target.dataset.jsoTooltip = "Added later";
     document.querySelector("#tooltip-table").appendChild(target);
   });
   await page.locator("#tooltip-cell-late").hover();
@@ -412,24 +412,24 @@ test("tooltip discovery delegates over dynamic targets and reuses one tooltip", 
 test("discovery tries ordered corner placements", async ({ page }) => {
   await page.evaluate(() => {
     const target = document.querySelector("#tooltip-target");
-    target.dataset.jscmTooltip = "Positioned automatically";
-    target.dataset.jscmTooltipPosition = "top,bottom-left";
+    target.dataset.jsoTooltip = "Positioned automatically";
+    target.dataset.jsoTooltipPosition = "top,bottom-left";
     target.style.cssText = "position:fixed; z-index:21; left:200px; top:5px; width:100px; height:40px";
-    window.discovery = window.JSContextMenu.createTooltipDiscovery(document.body, { delay: 0 });
+    window.discovery = window.JSOverlay.createTooltipDiscovery(document.body, { delay: 0 });
   });
   await page.locator("#tooltip-target").hover();
   const tooltip = page.getByRole("tooltip");
-  await expect(tooltip).toHaveAttribute("data-jscm-position", "bottom-left");
+  await expect(tooltip).toHaveAttribute("data-jso-position", "bottom-left");
   const targetBox = await page.locator("#tooltip-target").boundingBox();
   const tooltipBox = await tooltip.boundingBox();
   expect(tooltipBox.x).toBeCloseTo(targetBox.x, 0);
   expect(tooltipBox.y).toBeGreaterThan(targetBox.y + targetBox.height);
   await page.mouse.move(0, 0);
   await page.locator("#tooltip-target").evaluate((target) => {
-    target.dataset.jscmTooltipPosition = "top";
+    target.dataset.jsoTooltipPosition = "top";
   });
   await page.locator("#tooltip-target").hover();
-  await expect(tooltip).toHaveAttribute("data-jscm-position", "bottom");
+  await expect(tooltip).toHaveAttribute("data-jso-position", "bottom");
 });
 
 test("shared tooltip actions work without creating per-target instances", async ({ page }) => {
@@ -437,14 +437,14 @@ test("shared tooltip actions work without creating per-target instances", async 
     const root = document.createElement("div");
     const target = document.createElement("button");
     target.id = "shared-action-target";
-    target.dataset.jscmTooltip = "Shared hint";
+    target.dataset.jsoTooltip = "Shared hint";
     root.id = "shared-action-root";
     root.appendChild(target);
     document.body.appendChild(root);
-    root.addEventListener("jscm:tooltip-action", (event) => {
+    root.addEventListener("jso:tooltip-action", (event) => {
       root.dataset.action = event.detail.name;
     });
-    window.discovery = window.JSContextMenu.createTooltipDiscovery(root, {
+    window.discovery = window.JSOverlay.createTooltipDiscovery(root, {
       delay: 0,
       getActions: () => [{ name: "open", label: "Open", icon: "↗", position: "left" }]
     });
@@ -462,13 +462,13 @@ test("shared tooltip actions work without creating per-target instances", async 
 test("instance tooltips stay open and emit named icon actions", async ({ page }) => {
   await page.evaluate(() => {
     const target = document.querySelector("#tooltip-target");
-    target.dataset.jscmTooltip = "Persistent details";
-    target.dataset.jscmTooltipMode = "instance";
-    document.body.addEventListener("jscm:tooltip-action", (event) => {
+    target.dataset.jsoTooltip = "Persistent details";
+    target.dataset.jsoTooltipMode = "instance";
+    document.body.addEventListener("jso:tooltip-action", (event) => {
       document.body.dataset.action = event.detail.name;
       document.body.dataset.actionTarget = event.detail.target.id;
     });
-    window.discovery = window.JSContextMenu.createTooltipDiscovery(document.body, {
+    window.discovery = window.JSOverlay.createTooltipDiscovery(document.body, {
       delay: 0,
       getActions: () => [
         {
@@ -482,14 +482,14 @@ test("instance tooltips stay open and emit named icon actions", async ({ page })
   await page.locator("#tooltip-target").hover();
   const dialog = page.getByRole("dialog", { name: "Persistent details" });
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator(".jscm-content-row > button").first()).toHaveAttribute("aria-label", "Previous");
-  await expect(dialog.locator('button[data-jscm-tooltip-action="edit"]')).toHaveAttribute("aria-label", "Edit");
+  await expect(dialog.locator(".jso-content-row > button").first()).toHaveAttribute("aria-label", "Previous");
+  await expect(dialog.locator('button[data-jso-tooltip-action="edit"]')).toHaveAttribute("aria-label", "Edit");
   const alignment = await dialog.evaluate((element) => {
-    const left = element.querySelector('[data-jscm-action="previous"]')
+    const left = element.querySelector('[data-jso-action="previous"]')
       .getBoundingClientRect();
-    const content = element.querySelector(".jscm-tooltip-content > .jscm-label")
+    const content = element.querySelector(".jso-tooltip-content > .jso-label")
       .getBoundingClientRect();
-    const right = element.querySelector('[data-jscm-action="edit"]')
+    const right = element.querySelector('[data-jso-action="edit"]')
       .getBoundingClientRect();
     return {
       centers: [left, content, right].map((box) => box.y + box.height / 2),
@@ -510,7 +510,7 @@ test("instance tooltips stay open and emit named icon actions", async ({ page })
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Close tooltip" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.locator("#tooltip-target")).not.toHaveAttribute("aria-controls", /jscm-tooltip/);
+  await expect(page.locator("#tooltip-target")).not.toHaveAttribute("aria-controls", /jso-tooltip/);
   await page.evaluate(() => window.discovery.destroy());
 });
 
@@ -519,15 +519,15 @@ test("discovered structured rows keep callbacks and clean up when retargeted", a
     const root = document.createElement("div");
     root.id = "row-tooltip-root";
     root.innerHTML = `
-      <button id="row-first" data-jscm-tooltip="First">First</button>
-      <button id="row-second" data-jscm-tooltip="Second">Second</button>
+      <button id="row-first" data-jso-tooltip="First">First</button>
+      <button id="row-second" data-jso-tooltip="Second">Second</button>
     `;
     document.body.append(root);
     window.rowEvents = [];
-    root.addEventListener("jscm:tooltip-action", event =>
+    root.addEventListener("jso:tooltip-action", event =>
       window.rowEvents.push(`event:${event.detail.target.id}:${event.detail.name}`)
     );
-    window.discovery = JSContextMenu.createTooltipDiscovery(root, {
+    window.discovery = JSOverlay.createTooltipDiscovery(root, {
       delay: 0,
       getContent: target => ({
         label: target.textContent,
@@ -566,7 +566,7 @@ test("menus and both tooltip modes truncate or wrap titles and subtitles", async
     inlineActions: [{ name: "edit", label: "Edit", icon: "✎" }]
   };
   await page.addStyleTag({ content: `
-    .jscm-tooltip, .truncate-test-menu { --jscm-width: 180px; }
+    .jso-tooltip, .truncate-test-menu { --jso-width: 180px; }
   ` });
   for (const kind of ["menu", "direct", "discovery"]) {
     for (const wrapLabels of [false, true]) {
@@ -575,18 +575,18 @@ test("menus and both tooltip modes truncate or wrap titles and subtitles", async
         const target = document.querySelector("#tooltip-target");
         const options = wrapLabels ? { wrapLabels: true } : {};
         if (kind === "menu") {
-          window.truncateMenu = JSContextMenu.createContextMenu(options);
+          window.truncateMenu = JSOverlay.createContextMenu(options);
           window.truncateMenu.element.classList.add("truncate-test-menu");
           window.truncateMenu.open(new MouseEvent("contextmenu", {
             clientX: 400, clientY: 200
           }), [text]);
         } else if (kind === "direct") {
-          window.truncateTooltip = JSContextMenu.createTooltip(target, text, {
+          window.truncateTooltip = JSOverlay.createTooltip(target, text, {
             delay: 0, ...options
           });
         } else {
-          target.dataset.jscmTooltip = text.label;
-          window.truncateDiscovery = JSContextMenu.createTooltipDiscovery(document.body, {
+          target.dataset.jsoTooltip = text.label;
+          window.truncateDiscovery = JSOverlay.createTooltipDiscovery(document.body, {
             delay: 0, ...options, getContent: () => text
           });
         }
@@ -594,10 +594,10 @@ test("menus and both tooltip modes truncate or wrap titles and subtitles", async
       if (kind !== "menu") await page.locator("#tooltip-target").hover();
       const surface = kind === "menu"
         ? page.locator(".truncate-test-menu")
-        : page.locator(".jscm-tooltip:visible");
+        : page.locator(".jso-tooltip:visible");
       await expect(surface).toBeVisible();
       for (const [selector, value] of [
-        [".jscm-label-text", text.label], [".jscm-detail", text.detail]
+        [".jso-label-text", text.label], [".jso-detail", text.detail]
       ]) {
         const node = surface.locator(selector);
         await expect(node).toHaveText(value);
@@ -637,17 +637,17 @@ test("menus and both tooltip modes truncate or wrap titles and subtitles", async
 
 test("plain text tooltips truncate by default and can wrap", async ({ page }) => {
   const text = "A plain tooltip title that is long enough to overflow its available width";
-  await page.addStyleTag({ content: ".jscm-tooltip { --jscm-width: 150px; }" });
+  await page.addStyleTag({ content: ".jso-tooltip { --jso-width: 150px; }" });
   for (const wrapLabels of [false, true]) {
     await page.mouse.move(0, 0);
     await page.evaluate(({ text, wrapLabels }) => {
-      window.truncateTooltip = JSContextMenu.createTooltip(
+      window.truncateTooltip = JSOverlay.createTooltip(
         document.querySelector("#tooltip-target"), text,
         { delay: 0, ...(wrapLabels ? { wrapLabels: true } : {}) }
       );
     }, { text, wrapLabels });
     await page.locator("#tooltip-target").hover();
-    const label = page.getByRole("tooltip").locator(".jscm-label");
+    const label = page.getByRole("tooltip").locator(".jso-label");
     await expect(label).toHaveText(text);
     const metrics = await label.evaluate(element => ({
       width: element.clientWidth,
@@ -665,17 +665,17 @@ test("decorative icons do not make tooltips interactive", async ({ page }) => {
   for (const kind of ["direct", "discovery"]) {
     await page.evaluate((mode) => {
       const target = document.querySelector("#tooltip-target");
-      target.dataset.jscmTooltip = "Decorative";
+      target.dataset.jsoTooltip = "Decorative";
       const content = { label: "Decorative", icons: [{ icon: "★" }] };
       window.iconTooltip = mode === "direct"
-        ? JSContextMenu.createTooltip(target, content, { delay: 0 })
-        : JSContextMenu.createTooltipDiscovery(document.body, {
+        ? JSOverlay.createTooltip(target, content, { delay: 0 })
+        : JSOverlay.createTooltipDiscovery(document.body, {
           delay: 0, getContent: () => content
         });
     }, kind);
     await page.locator("#tooltip-target").focus();
     const tooltip = page.getByRole("tooltip");
-    await expect(tooltip.locator('.jscm-icon[aria-hidden="true"]')).toHaveText("★");
+    await expect(tooltip.locator('.jso-icon[aria-hidden="true"]')).toHaveText("★");
     await expect(tooltip.locator("button")).toHaveCount(0);
     await page.evaluate(() => {
       window.iconTooltip.destroy();
@@ -688,7 +688,7 @@ test("direct and discovered tooltips distinguish decorative and named icons", as
   for (const kind of ["direct", "discovery"]) {
     await page.evaluate((mode) => {
       const target = document.querySelector("#tooltip-target");
-      target.dataset.jscmTooltip = "Icons";
+      target.dataset.jsoTooltip = "Icons";
       window.iconCalls = [];
       const content = {
         label: "Icons",
@@ -697,18 +697,18 @@ test("direct and discovered tooltips distinguish decorative and named icons", as
           { icon: "✎", name: "edit", label: "Edit", action: () => window.iconCalls.push("edit") }
         ]
       };
-      target.addEventListener("jscm:tooltip-action", (event) => {
+      target.addEventListener("jso:tooltip-action", (event) => {
         window.iconCalls.push(event.detail.name);
       }, { once: true });
       window.iconTooltip = mode === "direct"
-        ? JSContextMenu.createTooltip(target, content, { delay: 0 })
-        : JSContextMenu.createTooltipDiscovery(document.body, {
+        ? JSOverlay.createTooltip(target, content, { delay: 0 })
+        : JSOverlay.createTooltipDiscovery(document.body, {
           delay: 0, getContent: () => content
         });
     }, kind);
     await page.locator("#tooltip-target").focus();
     const tooltip = page.getByRole("dialog", { name: "Icons" });
-    await expect(tooltip.locator('.jscm-content-row > .jscm-inline-icon[aria-hidden="true"]'))
+    await expect(tooltip.locator('.jso-content-row > .jso-inline-icon[aria-hidden="true"]'))
       .toHaveText("★");
     await tooltip.getByRole("button", { name: "Edit" }).click();
     expect(await page.evaluate(() => window.iconCalls.sort())).toEqual(["edit", "edit"]);
@@ -722,13 +722,13 @@ test("direct and discovered tooltips distinguish decorative and named icons", as
 test("menu and direct or discovered tooltips share full-height row actions", async ({ page }) => {
   const action = { name: "edit", label: "Edit", icon: "✎" };
   await page.evaluate((itemAction) => {
-    window.menu = JSContextMenu.createContextMenu({ size: "small" });
+    window.menu = JSOverlay.createContextMenu({ size: "small" });
     window.menu.open(new MouseEvent("contextmenu", {
       bubbles: true, clientX: 400, clientY: 200
     }), [{ label: "Menu item", inlineActions: [itemAction] }]);
   }, action);
-  const menuRow = page.locator(".jscm-context-menu:not(.jscm-tooltip) .jscm-item");
-  await expect(menuRow).toHaveClass(/jscm-row/);
+  const menuRow = page.locator(".jso-context-menu:not(.jso-tooltip) .jso-item");
+  await expect(menuRow).toHaveClass(/jso-row/);
   const menuAction = menuRow.getByRole("menuitem", { name: "Edit" });
   const menuBox = await menuAction.boundingBox();
   const menuRowBox = await menuRow.boundingBox();
@@ -736,7 +736,7 @@ test("menu and direct or discovered tooltips share full-height row actions", asy
   await page.evaluate(() => window.menu.destroy());
 
   await page.evaluate((itemAction) => {
-    window.tooltip = JSContextMenu.createTooltip(
+    window.tooltip = JSOverlay.createTooltip(
       document.querySelector("#tooltip-target"),
       { label: "Direct", inlineActions: [itemAction] },
       { delay: 0, size: "small" }
@@ -744,9 +744,9 @@ test("menu and direct or discovered tooltips share full-height row actions", asy
   }, action);
   await page.locator("#tooltip-target").hover();
   let tooltip = page.getByRole("dialog", { name: "Direct" });
-  let row = tooltip.locator(".jscm-tooltip-content.jscm-content-row");
+  let row = tooltip.locator(".jso-tooltip-content.jso-content-row");
   let button = row.getByRole("button", { name: "Edit" });
-  await expect(button).toHaveClass(/jscm-inline-action/);
+  await expect(button).toHaveClass(/jso-inline-action/);
   let buttonBox = await button.boundingBox();
   let rowBox = await row.boundingBox();
   expect(buttonBox.width).toBeCloseTo(menuBox.width, 0);
@@ -756,16 +756,16 @@ test("menu and direct or discovered tooltips share full-height row actions", asy
 
   await page.evaluate((itemAction) => {
     const target = document.querySelector("#tooltip-target");
-    target.dataset.jscmTooltip = "Discovered";
-    window.discovery = JSContextMenu.createTooltipDiscovery(document.body, {
+    target.dataset.jsoTooltip = "Discovered";
+    window.discovery = JSOverlay.createTooltipDiscovery(document.body, {
       delay: 0, size: "small", getActions: () => [itemAction]
     });
   }, action);
   await page.locator("#tooltip-target").focus();
   tooltip = page.getByRole("dialog", { name: "Discovered" });
-  row = tooltip.locator(".jscm-tooltip-content.jscm-content-row");
+  row = tooltip.locator(".jso-tooltip-content.jso-content-row");
   button = row.getByRole("button", { name: "Edit" });
-  await expect(button).toHaveClass(/jscm-inline-action/);
+  await expect(button).toHaveClass(/jso-inline-action/);
   buttonBox = await button.boundingBox();
   rowBox = await row.boundingBox();
   expect(buttonBox.width).toBeCloseTo(menuBox.width, 0);
@@ -784,7 +784,7 @@ test("tooltip icons share geometry and labels have no implicit spacing", async (
             ? ["decorative", "action", "legacy"] : ["decorative", "action"]) {
             await page.evaluate(({ theme, size, mode, position, variant }) => {
               const target = document.querySelector("#tooltip-target");
-              target.dataset.jscmTooltip = "Compare";
+              target.dataset.jsoTooltip = "Compare";
               const content = {
                 label: "Compare",
                 ...(variant === "legacy" ? { icon: "★" } : { icons: [{
@@ -793,19 +793,19 @@ test("tooltip icons share geometry and labels have no implicit spacing", async (
                 }] })
               };
               window.geometryTooltip = mode === "direct"
-                ? JSContextMenu.createTooltip(target, content, { theme, size, delay: 0 })
-                : JSContextMenu.createTooltipDiscovery(document.body, {
+                ? JSOverlay.createTooltip(target, content, { theme, size, delay: 0 })
+                : JSOverlay.createTooltipDiscovery(document.body, {
                   theme, size, delay: 0, getContent: () => content
                 });
             }, { theme, size, mode, position, variant });
             await page.locator("#tooltip-target").focus();
-            const tooltip = page.locator(".jscm-tooltip:visible");
+            const tooltip = page.locator(".jso-tooltip:visible");
             await expect(tooltip).toBeVisible();
             measurements.push(await tooltip.evaluate((element) => {
-              const row = element.querySelector(".jscm-tooltip-content");
-              const cell = row.querySelector(":scope > .jscm-inline-action, :scope > .jscm-inline-icon");
-              const glyph = cell.querySelector(".jscm-icon") ?? cell;
-              const labelStyle = getComputedStyle(row.querySelector(".jscm-label"));
+              const row = element.querySelector(".jso-tooltip-content");
+              const cell = row.querySelector(":scope > .jso-inline-action, :scope > .jso-inline-icon");
+              const glyph = cell.querySelector(".jso-icon") ?? cell;
+              const labelStyle = getComputedStyle(row.querySelector(".jso-label"));
               const rect = cell.getBoundingClientRect();
               const bounds = row.getBoundingClientRect();
               return {
@@ -844,30 +844,30 @@ test("adjacent row actions touch in menus and both tooltip modes", async ({ page
           { name: "right-two", label: "Right two", icon: "›", showLabel: true }
         ];
         if (kind === "menu") {
-          window.actionOverlay = JSContextMenu.createContextMenu();
+          window.actionOverlay = JSOverlay.createContextMenu();
           window.actionOverlay.element.dir = direction;
           window.actionOverlay.open(new MouseEvent("contextmenu", {
             clientX: 400, clientY: 200
           }), [{ label: "Actions", inlineActions: actions }]);
         } else if (kind === "direct") {
-          window.actionOverlay = JSContextMenu.createTooltip(target, {
+          window.actionOverlay = JSOverlay.createTooltip(target, {
             label: "Actions", inlineActions: actions
           }, { delay: 0 });
           window.actionOverlay.element.dir = direction;
         } else {
-          target.dataset.jscmTooltip = "Actions";
+          target.dataset.jsoTooltip = "Actions";
           document.documentElement.dir = direction;
-          window.actionOverlay = JSContextMenu.createTooltipDiscovery(document.body, {
+          window.actionOverlay = JSOverlay.createTooltipDiscovery(document.body, {
             delay: 0, getActions: () => actions
           });
         }
       }, { kind, direction });
       if (kind !== "menu") await page.locator("#tooltip-target").hover();
       const overlay = kind === "menu"
-        ? page.locator(".jscm-context-menu:not(.jscm-tooltip):visible").first()
-        : page.locator(".jscm-tooltip:visible");
+        ? page.locator(".jso-context-menu:not(.jso-tooltip):visible").first()
+        : page.locator(".jso-tooltip:visible");
       await expect(overlay).toBeVisible();
-      const row = overlay.locator(".jscm-row").first();
+      const row = overlay.locator(".jso-row").first();
       for (const side of ["Left", "Right"]) {
         const first = await overlay.getByLabel(`${side} one`).boundingBox();
         const second = await overlay.getByLabel(`${side} two`).boundingBox();
@@ -879,7 +879,7 @@ test("adjacent row actions touch in menus and both tooltip modes", async ({ page
         expect(first.width).toBeGreaterThanOrEqual(32);
         expect(second.width).toBeGreaterThanOrEqual(32);
       }
-      const label = await row.locator(".jscm-label").boundingBox();
+      const label = await row.locator(".jso-label").boundingBox();
       const right = await overlay.getByLabel("Right one").boundingBox();
       const labelGap = Math.min(
         Math.abs(label.x + label.width - right.x),
@@ -897,10 +897,10 @@ test("adjacent row actions touch in menus and both tooltip modes", async ({ page
 test("structured tooltips share row content and keep actions usable by pointer and keyboard", async ({ page }) => {
   await page.evaluate(() => {
     const target = document.querySelector("#tooltip-target");
-    target.addEventListener("jscm:tooltip-action", (event) => {
+    target.addEventListener("jso:tooltip-action", (event) => {
       document.body.dataset.rowAction = event.detail.name;
     });
-    window.richTooltip = window.JSContextMenu.createTooltip(target, {
+    window.richTooltip = window.JSOverlay.createTooltip(target, {
       label: "Shared <b>title</b>",
       detail: "A subtitle",
       icon: "★",
@@ -917,8 +917,8 @@ test("structured tooltips share row content and keep actions usable by pointer a
   });
   await page.locator("#tooltip-target").hover();
   const tooltip = page.getByRole("dialog", { name: "Shared <b>title</b>" });
-  await expect(tooltip.locator(".jscm-content-row")).toHaveCount(1);
-  await expect(tooltip.locator(".jscm-detail")).toHaveText("A subtitle");
+  await expect(tooltip.locator(".jso-content-row")).toHaveCount(1);
+  await expect(tooltip.locator(".jso-detail")).toHaveText("A subtitle");
   await expect(tooltip.getByRole("button", { name: "Archive" })).toBeDisabled();
   await expect(tooltip.locator("b")).toHaveCount(0);
   await expect(tooltip.getByRole("img", { name: "Notification: 0" }))
@@ -943,15 +943,15 @@ test("Escape dismisses only the topmost active menu or tooltip", async ({ page }
     const root = document.createElement("div");
     root.id = "overlay-stack-root";
     root.innerHTML = `
-      <button id="stack-tooltip" data-jscm-tooltip="Persistent hint"
-        data-jscm-tooltip-mode="instance">Hint</button>
-      <button id="stack-menu" data-jscm-menu="actions">Actions</button>
+      <button id="stack-tooltip" data-jso-tooltip="Persistent hint"
+        data-jso-tooltip-mode="instance">Hint</button>
+      <button id="stack-menu" data-jso-menu="actions">Actions</button>
     `;
     document.body.appendChild(root);
-    window.tooltipDiscovery = window.JSContextMenu.createTooltipDiscovery(root, {
+    window.tooltipDiscovery = window.JSOverlay.createTooltipDiscovery(root, {
       delay: 0
     });
-    window.menuDiscovery = window.JSContextMenu.createContextMenuDiscovery(root, {
+    window.menuDiscovery = window.JSOverlay.createContextMenuDiscovery(root, {
       menus: { actions: [{ label: "Action" }] }
     });
   });

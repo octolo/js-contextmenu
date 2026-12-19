@@ -15,7 +15,7 @@ export type ColorScheme = OverlayColorScheme;
 
 /** Appearance options shared by overlay primitives. */
 export interface OverlayAppearanceOptions {
-  /** Visual theme selected by `data-jscm-theme`; default: `default`. */
+  /** Visual theme selected by `data-jso-theme`; default: `default`. */
   theme?: OverlayTheme;
   /** Control size. Default: `normal`. */
   size?: OverlaySize;
@@ -257,28 +257,20 @@ export interface MenuItemStyle {
   borderColor?: string;
   /** Opacity for `borderColor` (0–1). */
   borderColorOpacity?: number;
-  /** Optional blur length associated with the border color config. */
-  borderColorBlur?: string;
   /** Surface border width in pixels. Zero removes the border. */
   borderWidth?: number;
   /** Default CSS background color for notification badges. */
   badgeBackground?: string;
   /** Opacity for `badgeBackground` (0–1). */
   badgeBackgroundOpacity?: number;
-  /** Optional blur length associated with the badge background config. */
-  badgeBackgroundBlur?: string;
   /** Default CSS text color for notification badges. */
   badgeColor?: string;
   /** Opacity for `badgeColor` (0–1). */
   badgeColorOpacity?: number;
-  /** Optional blur length associated with the badge color config. */
-  badgeColorBlur?: string;
   /** CSS color for items in their normal state. */
   color?: string;
   /** Opacity for `color` (0–1). */
   colorOpacity?: number;
-  /** Optional blur length associated with the text color config. */
-  colorBlur?: string;
   /** CSS background color for hovered or active items. */
   hoverBackground?: string;
   /** Opacity for `hoverBackground` (0–1). */
@@ -289,8 +281,6 @@ export interface MenuItemStyle {
   hoverColor?: string;
   /** Opacity for `hoverColor` (0–1). */
   hoverColorOpacity?: number;
-  /** Optional blur length associated with the hover text color config. */
-  hoverColorBlur?: string;
 }
 
 /** Appearance stored on one element: a row, heading, block or separator. */
@@ -363,7 +353,7 @@ export type OverlayMode = "shared" | "instance";
 export interface ContextMenuOpenOptions {
   /** Trigger associated with the opened menu. */
   target?: HTMLElement;
-  /** Source configuration included in `jscm:menu-select`. */
+  /** Source configuration included in `jso:menu-select`. */
   menu?: unknown;
   /** Per-open placement priority. */
   position?: readonly TooltipPosition[];
@@ -448,7 +438,7 @@ export interface AlertDialogOptions extends Omit<
   description: string;
   /** Optional structured content between the explanation and action buttons. */
   content?: HTMLElement;
-  /** Complete composition with data-jscm-action="cancel"/"confirm" buttons. */
+  /** Complete composition with data-jso-action="cancel"/"confirm" buttons. */
   layout?: HTMLElement;
   /** Label for the non-destructive dismissal button. */
   cancelLabel: string;

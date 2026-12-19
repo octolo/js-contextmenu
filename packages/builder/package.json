@@ -1,7 +1,7 @@
 {
-  "name": "@octolo/js-contextmenu-builder",
+  "name": "@octolo/js-overlay-builder",
   "version": "0.5.0",
-  "description": "Visual config builder for js-contextmenu.",
+  "description": "Visual config builder for js-overlay.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/octolo/js-contextmenu.git",
@@ -15,7 +15,7 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./browser.js": "./browser/js-contextmenu-builder.js",
+    "./browser.js": "./browser/js-overlay-builder.js",
     "./style.css": "./src/style.css"
   },
   "files": [
@@ -24,7 +24,7 @@
     "src/style.css"
   ],
   "dependencies": {
-    "@octolo/js-contextmenu": "^0.5.0"
+    "@octolo/js-overlay": "^0.5.0"
   },
   "license": "MIT",
   "publishConfig": {

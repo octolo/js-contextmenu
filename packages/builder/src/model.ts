@@ -1,4 +1,4 @@
-import { escapeText, iconPreview } from "@octolo/js-contextmenu";
+import { escapeText, iconPreview } from "@octolo/js-overlay";
 import type {
   ElementAppearance,
   MenuIcon,
@@ -12,7 +12,7 @@ import type {
   PublicRowIcon,
   PublicMenuItem,
   PublicMenuRadioItem
-} from "@octolo/js-contextmenu";
+} from "@octolo/js-overlay";
 import type {
   EditableActionItem,
   EditableBlock,
@@ -36,7 +36,7 @@ type TriggerHost = EditableActionItem | EditableCheckboxItem | EditableRadioItem
 
 let idCounter = 0;
 
-export function nextId(prefix = "jscmb"): string {
+export function nextId(prefix = "jsob"): string {
   idCounter += 1;
   return `${prefix}-${idCounter}`;
 }
@@ -93,7 +93,7 @@ function cloneTriggerField(item: { trigger?: PublicMenuActionItem["trigger"] }) 
 
 function cloneTrigger(trigger: NonNullable<PublicMenuActionItem["trigger"]>): EditableItemTrigger {
   return {
-    id: nextId("jscmb-trigger"),
+    id: nextId("jsob-trigger"),
     kind: trigger.kind as TriggerKind,
     ...(trigger.options ? { options: { ...trigger.options } } : {}),
     items: cloneItems(trigger.items ?? [])
@@ -285,6 +285,24 @@ function publicIcon(icon: string | MenuIcon | undefined): string | MenuIcon | un
   return out;
 }
 
+function findInTrigger(
+  item: EditableItem,
+  list: EditableItem[],
+  index: number,
+  id: string
+): FindResult | null {
+  if (!isTriggerHost(item) || !item.trigger) return null;
+  if (item.trigger.id === id) {
+    return { item, list, index, triggerParent: item };
+  }
+  return item.trigger.items ? findItem(item.trigger.items, id) : null;
+}
+
+function findInChildren(item: EditableItem, id: string): FindResult | null {
+  const children = itemChildren(item);
+  return children ? findItem(children, id) : null;
+}
+
 export function findItem(
   items: EditableItem[],
   id: string | null | undefined
@@ -294,18 +312,10 @@ export function findItem(
     const item = items[index];
     if (!item) continue;
     if (item.id === id) return { item, list: items, index };
-    if (isTriggerHost(item) && item.trigger?.id === id) {
-      return { item, list: items, index, triggerParent: item };
-    }
-    if (isTriggerHost(item) && item.trigger?.items) {
-      const nestedTrigger = findItem(item.trigger.items, id);
-      if (nestedTrigger) return nestedTrigger;
-    }
-    const children = itemChildren(item);
-    if (children) {
-      const nested = findItem(children, id);
-      if (nested) return nested;
-    }
+    const triggerMatch = findInTrigger(item, items, index, id);
+    if (triggerMatch) return triggerMatch;
+    const childMatch = findInChildren(item, id);
+    if (childMatch) return childMatch;
   }
   return null;
 }
@@ -345,7 +355,7 @@ export function isNotificationTrigger(kind: string): boolean {
 export function emptyTrigger(kind: TriggerKind): EditableItemTrigger {
   const label = isNotificationTrigger(kind) ? "Message" : "Content";
   return {
-    id: nextId("jscmb-trigger"),
+    id: nextId("jsob-trigger"),
     kind,
     items: [{ id: nextId(), label, icon: "●" }]
   };
@@ -400,15 +410,15 @@ export function writeIcon(text: string, className: string): string | MenuIcon | 
 }
 
 function actionIcon(name: string, id: string, title: string, symbol: string): string {
-  return `<button type="button" class="jscmb-icon" data-${name}="${escapeText(id)}" title="${escapeText(title)}" aria-label="${escapeText(title)}">${symbol}</button>`;
+  return `<button type="button" class="jsob-icon" data-${name}="${escapeText(id)}" title="${escapeText(title)}" aria-label="${escapeText(title)}">${symbol}</button>`;
 }
 
 function stackedActions(label: string, buttons: string): string {
-  return `<span class="jscmb-stack" role="group" aria-label="${escapeText(label)}">${buttons}</span>`;
+  return `<span class="jsob-stack" role="group" aria-label="${escapeText(label)}">${buttons}</span>`;
 }
 
 function moveActions(id: string): string {
-  return `<span class="jscmb-stack jscmb-move" role="group" aria-label="Move item">${actionIcon("up", id, "Move up", "▴")}${actionIcon("down", id, "Move down", "▾")}</span>`;
+  return `<span class="jsob-stack jsob-move" role="group" aria-label="Move item">${actionIcon("up", id, "Move up", "▴")}${actionIcon("down", id, "Move down", "▾")}</span>`;
 }
 
 function editAddActions(id: string, add?: string): string {
@@ -438,7 +448,7 @@ function compositionNotes(item: { grow?: boolean; scroll?: boolean; content?: Se
 }
 
 function nodeActions(id: string, { move = true, remove = true } = {}): string {
-  return `<span class="jscmb-actions">${editAddActions(id, actionIcon("add", id, "Add", "+"))}${
+  return `<span class="jsob-actions">${editAddActions(id, actionIcon("add", id, "Add", "+"))}${
     move ? moveActions(id) : ""
   }${remove ? actionIcon("remove", id, "Delete", "×") : ""}</span>`;
 }
@@ -461,7 +471,7 @@ function headingActions(id: string): string {
 
 function renderHeading(item: EditableHeading): string {
   const label = escapeText(item.label);
-  return `<div class="jscmb-item jscmb-heading-node" data-node-id="${escapeText(item.id)}" data-capability-kind="heading"><b class="jscmb-handle" title="Heading">☰</b><span class="jscmb-name" title="${label}"><span class="jscmb-title">${label}</span><small>(heading)</small></span>${headingActions(item.id)}</div>`;
+  return `<div class="jsob-item jsob-heading-node" data-node-id="${escapeText(item.id)}" data-capability-kind="heading"><b class="jsob-handle" title="Heading">☰</b><span class="jsob-name" title="${label}"><span class="jsob-title">${label}</span><small>(heading)</small></span>${headingActions(item.id)}</div>`;
 }
 
 function triggerTitle(kind: string): string {
@@ -469,13 +479,13 @@ function triggerTitle(kind: string): string {
 }
 
 function triggerActions(id: string, { add = false } = {}): string {
-  return `<span class="jscmb-actions">${editAddActions(
+  return `<span class="jsob-actions">${editAddActions(
     id,
     add ? actionIcon("add", id, "Add", "+") : undefined
   )}${actionIcon("remove", id, "Delete", "×")}</span>`;
 }
 
-function renderTrigger(trigger: EditableItemTrigger, content: boolean): string {
+function renderTrigger(trigger: EditableItemTrigger): string {
   const kind = escapeText(trigger.kind);
   const kindLabel = triggerTitle(trigger.kind);
   const title = escapeText(`Trigger · ${kindLabel}`);
@@ -484,18 +494,39 @@ function renderTrigger(trigger: EditableItemTrigger, content: boolean): string {
     const first = trigger.items[0];
     const messageLabel = first && "label" in first ? first.label.trim() : "";
     const message = escapeText(messageLabel || "Message");
-    return `<div class="jscmb-item jscmb-trigger-node" data-node-id="${escapeText(trigger.id)}" data-trigger-kind="${kind}" data-capability-kind="${kind}"><b class="jscmb-handle" title="Trigger">↗</b><span class="jscmb-name" title="${title}: ${message}"><span class="jscmb-title">${title}</span><small>${message}</small></span>${triggerActions(trigger.id)}</div>`;
+    return `<div class="jsob-item jsob-trigger-node" data-node-id="${escapeText(trigger.id)}" data-trigger-kind="${kind}" data-capability-kind="${kind}"><b class="jsob-handle" title="Trigger">↗</b><span class="jsob-name" title="${title}: ${message}"><span class="jsob-title">${title}</span><small>${message}</small></span>${triggerActions(trigger.id)}</div>`;
   }
-  return `<div class="jscmb-nested jscmb-trigger-node" data-node-id="${escapeText(trigger.id)}" data-trigger-kind="${kind}" data-capability-kind="${kind}"><div class="jscmb-nested-header"><b class="jscmb-handle" title="Trigger">↗</b><strong class="jscmb-name" title="${title}"><span class="jscmb-title">${title}</span><small>trigger</small></strong>${triggerActions(trigger.id, { add: true })}</div>${renderList(trigger.items, trigger.id, true)}</div>`;
+  return `<div class="jsob-nested jsob-trigger-node" data-node-id="${escapeText(trigger.id)}" data-trigger-kind="${kind}" data-capability-kind="${kind}"><div class="jsob-nested-header"><b class="jsob-handle" title="Trigger">↗</b><strong class="jsob-name" title="${title}"><span class="jsob-title">${title}</span><small>trigger</small></strong>${triggerActions(trigger.id, { add: true })}</div>${renderList(trigger.items, trigger.id, true)}</div>`;
 }
 
-function withTrigger(
-  hostHtml: string,
-  item: TriggerHost,
+function withTrigger(hostHtml: string, item: TriggerHost): string {
+  if (!item.trigger) return hostHtml;
+  return `<div class="jsob-trigger-host" data-trigger-host="${escapeText(item.id)}">${hostHtml}${renderTrigger(item.trigger)}</div>`;
+}
+
+function leafNotes(
+  item: Exclude<EditableItem, { type: "separator" | "heading" | "block" }>,
   content: boolean
 ): string {
-  if (!item.trigger) return hostHtml;
-  return `<div class="jscmb-trigger-host" data-trigger-host="${escapeText(item.id)}">${hostHtml}${renderTrigger(item.trigger, content)}</div>`;
+  return [
+    escapeText(content ? "row" : itemKind(item)),
+    content ? compositionNotes(item) : "",
+    item.danger ? "destructive" : "",
+    item.detail ? "detail" : "",
+    item.type === undefined && item.href ? "link" : ""
+  ].filter(Boolean).join(", ");
+}
+
+function leafIconMarkup(
+  item: Exclude<EditableItem, { type: "separator" | "heading" | "block" }>
+): { preview: string; iconClass: string; fieldsClass: string } {
+  const primaryIcon = item.icon ?? item.icons?.find((icon) => !icon.name)?.icon;
+  const fields = readIconFields(primaryIcon);
+  return {
+    preview: escapeText(iconPreview(primaryIcon) || (fields.className ? "" : "·")),
+    iconClass: ["jsob-item-icon", fields.className].filter(Boolean).join(" "),
+    fieldsClass: fields.className
+  };
 }
 
 function renderLeaf(
@@ -503,40 +534,31 @@ function renderLeaf(
   content: boolean
 ): string {
   const label = escapeText(item.label || (content ? "Row" : ""));
-  const kind = escapeText(content ? "row" : itemKind(item));
-  const notes = [
-    kind,
-    content ? compositionNotes(item) : "",
-    item.danger ? "destructive" : "",
-    item.detail ? "detail" : "",
-    item.type === undefined && item.href ? "link" : ""
-  ].filter(Boolean).join(", ");
-  const primaryIcon = item.icon ?? item.icons?.find((icon) => !icon.name)?.icon;
-  const fields = readIconFields(primaryIcon);
-  const preview = escapeText(iconPreview(primaryIcon) || (fields.className ? "" : "·"));
-  const iconClass = ["jscmb-item-icon", fields.className].filter(Boolean).join(" ");
+  const notes = leafNotes(item, content);
+  const icon = leafIconMarkup(item);
   const shortcut = item.shortcut
-    ? `<kbd class="jscmb-shortcut">${escapeText(item.shortcut)}</kbd>`
+    ? `<kbd class="jsob-shortcut">${escapeText(item.shortcut)}</kbd>`
     : "";
   const capability = escapeText(content ? "row" : item.type ?? "action");
-  const row = `<div class="jscmb-item" data-node-id="${escapeText(item.id)}" data-capability-kind="${capability}"><b class="jscmb-handle" title="${preview || fields.className}">☰</b><span class="jscmb-name" title="${label} (${notes})"><span class="${escapeText(iconClass)}" aria-hidden="true">${preview}</span><span class="jscmb-title">${label}</span><small>(${notes})</small></span>${shortcut}${content ? nestedActions(item.id) : leafActions(item.id)}</div>`;
-  return withTrigger(row, item, content);
+  const handleTitle = icon.preview || icon.fieldsClass;
+  const row = `<div class="jsob-item" data-node-id="${escapeText(item.id)}" data-capability-kind="${capability}"><b class="jsob-handle" title="${handleTitle}">☰</b><span class="jsob-name" title="${label} (${notes})"><span class="${escapeText(icon.iconClass)}" aria-hidden="true">${icon.preview}</span><span class="jsob-title">${label}</span><small>(${notes})</small></span>${shortcut}${content ? nestedActions(item.id) : leafActions(item.id)}</div>`;
+  return withTrigger(row, item);
 }
 
 function renderSeparator(item: { id: string }): string {
-  return `<div class="jscmb-item jscmb-separator-node" data-node-id="${escapeText(item.id)}" data-capability-kind="separator"><b class="jscmb-handle" title="Separator">☰</b><span class="jscmb-separator-preview" role="separator" aria-label="Separator"></span>${separatorActions(item.id)}</div>`;
+  return `<div class="jsob-item jsob-separator-node" data-node-id="${escapeText(item.id)}" data-capability-kind="separator"><b class="jsob-handle" title="Separator">☰</b><span class="jsob-separator-preview" role="separator" aria-label="Separator"></span>${separatorActions(item.id)}</div>`;
 }
 
 function emptyAddSlot(owner: string): string {
   const id = escapeText(owner);
-  return `<button type="button" class="jscmb-empty-add" data-add="${id}" aria-label="Add">+</button>`;
+  return `<button type="button" class="jsob-empty-add" data-add="${id}" aria-label="Add">+</button>`;
 }
 
 function renderList(items: EditableItem[], owner: string, content = false): string {
   const body = items.length
     ? items.map((item) => renderNode(item, content)).join("")
     : emptyAddSlot(owner);
-  return `<div class="jscmb-list" data-list="${escapeText(owner)}">${body}</div>`;
+  return `<div class="jsob-list" data-list="${escapeText(owner)}">${body}</div>`;
 }
 
 function renderNested(item: EditableActionItem, content: boolean): string {
@@ -544,8 +566,7 @@ function renderNested(item: EditableActionItem, content: boolean): string {
   const children = item.items ?? item.subMenu ?? [];
   return withTrigger(
     renderNestedNode(item.id, preview, item.label || "Row", content ? "row" : "submenu", children, content),
-    item,
-    content
+    item
   );
 }
 
@@ -567,7 +588,7 @@ function renderNestedNode(
   const safeHandleTitle = escapeText(handleTitle);
   const safeTitle = escapeText(title);
   const capability = escapeText(kind === "submenu" ? "action" : kind.startsWith("block") ? "block" : kind);
-  return `<div class="jscmb-nested" data-node-id="${safeId}" data-capability-kind="${capability}"><div class="jscmb-nested-header"><b class="jscmb-handle" title="${safeHandleTitle}">☰</b><strong class="jscmb-name" title="${safeTitle}"><span class="jscmb-title">${safeTitle}</span><small>${escapeText(kind)}</small></strong>${nestedActions(id)}</div>${renderList(children, id, content)}</div>`;
+  return `<div class="jsob-nested" data-node-id="${safeId}" data-capability-kind="${capability}"><div class="jsob-nested-header"><b class="jsob-handle" title="${safeHandleTitle}">☰</b><strong class="jsob-name" title="${safeTitle}"><span class="jsob-title">${safeTitle}</span><small>${escapeText(kind)}</small></strong>${nestedActions(id)}</div>${renderList(children, id, content)}</div>`;
 }
 
 function renderNode(item: EditableItem, content: boolean): string {
@@ -590,5 +611,5 @@ export function renderTree(
   const content = kind !== "menu";
   const rootKind = escapeText(kind === "menu" ? "menu" : kind);
   const rootActions = editAddActions("root", actionIcon("add", "root", "Add", "+"));
-  return `<div class="jscmb-nested jscmb-root" data-capability-kind="${rootKind}"><div class="jscmb-nested-header"><strong class="jscmb-name" title="${heading}"><span class="jscmb-title">${heading}</span><small>${escapeText(kind)}</small></strong><span class="jscmb-actions">${rootActions}</span></div>${renderList(items, "root", content)}</div>`;
+  return `<div class="jsob-nested jsob-root" data-capability-kind="${rootKind}"><div class="jsob-nested-header"><strong class="jsob-name" title="${heading}"><span class="jsob-title">${heading}</span><small>${escapeText(kind)}</small></strong><span class="jsob-actions">${rootActions}</span></div>${renderList(items, "root", content)}</div>`;
 }

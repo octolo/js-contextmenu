@@ -23,8 +23,8 @@ function getLayoutButtons(
     throw new TypeError("Alert dialog layout must belong to the trigger's document");
   }
   if (options.content !== undefined) throw new TypeError("Use either alert dialog content or layout");
-  const cancel = options.layout.querySelector('[data-jscm-action="cancel"]');
-  const confirm = options.layout.querySelector('[data-jscm-action="confirm"]');
+  const cancel = options.layout.querySelector('[data-jso-action="cancel"]');
+  const confirm = options.layout.querySelector('[data-jso-action="confirm"]');
   if (!(cancel instanceof view.HTMLButtonElement) ||
     !(confirm instanceof view.HTMLButtonElement) || cancel.disabled || confirm.disabled) {
     throw new TypeError("Alert layouts require enabled cancel and confirm buttons");
@@ -75,37 +75,37 @@ export function createAlertDialog(
   const layoutButtons = getLayoutButtons(doc, options);
 
   const content = doc.createElement("div");
-  content.className = "jscm-alert-dialog-content";
+  content.className = "jso-alert-dialog-content";
   const heading = doc.createElement("h2");
-  heading.className = "jscm-alert-dialog-title";
+  heading.className = "jso-alert-dialog-title";
   heading.textContent = title;
   const descriptionElement = doc.createElement("p");
-  descriptionElement.className = "jscm-alert-dialog-description";
+  descriptionElement.className = "jso-alert-dialog-description";
   descriptionElement.textContent = description;
   do {
     nextId += 1;
-    descriptionElement.id = `jscm-alert-description-${nextId}`;
+    descriptionElement.id = `jso-alert-description-${nextId}`;
   } while (doc.getElementById(descriptionElement.id));
 
   let cancelButton = createActionButton(doc, cancelLabel);
-  cancelButton.classList.add("jscm-alert-dialog-button", "jscm-alert-dialog-cancel");
+  cancelButton.classList.add("jso-alert-dialog-button", "jso-alert-dialog-cancel");
   cancelButton.autofocus = true;
 
   let confirmButton = createActionButton(doc, confirmLabel);
-  confirmButton.classList.add("jscm-alert-dialog-button", "jscm-alert-dialog-confirm");
+  confirmButton.classList.add("jso-alert-dialog-button", "jso-alert-dialog-confirm");
 
   const actions = createLayoutElement(
-    "jscm-row jscm-alert-dialog-actions",
+    "jso-row jso-alert-dialog-actions",
     [cancelButton, confirmButton], {}, undefined, doc
   );
   content.append(heading, descriptionElement);
-  const placeholder = doc.createComment("jscm-alert-dialog-content");
+  const placeholder = doc.createComment("jso-alert-dialog-content");
   if (customContent) {
     customContent.parentNode?.insertBefore(placeholder, customContent);
     content.append(customContent);
   }
   content.append(actions);
-  const layoutPlaceholder = doc.createComment("jscm-alert-dialog-layout");
+  const layoutPlaceholder = doc.createComment("jso-alert-dialog-layout");
   let previousAutofocus = false;
   if (layout && layoutButtons) {
     cancelButton = layoutButtons.cancel;
@@ -144,7 +144,7 @@ export function createAlertDialog(
     let replacementId: string;
     do {
       nextId += 1;
-      replacementId = `jscm-alert-dialog-${nextId}`;
+      replacementId = `jso-alert-dialog-${nextId}`;
     } while (controlIds.includes(replacementId) || doc.getElementById(replacementId));
     dialog.element.id = replacementId;
   }

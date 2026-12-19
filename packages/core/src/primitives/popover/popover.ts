@@ -88,11 +88,11 @@ export function createPopoverWithBehavior(
   );
   do {
     nextId += 1;
-    element.id = `jscm-popover-${nextId}`;
+    element.id = `jso-popover-${nextId}`;
   } while (doc.getElementById(element.id) || reservedControlIds.has(element.id));
-  element.className = `jscm-context-menu jscm-popover ${options.size ?? "normal"}`;
-  element.dataset.jscmTheme = options.theme ?? "default";
-  element.dataset.jscmColorScheme = options.colorScheme ?? "auto";
+  element.className = `jso-context-menu jso-popover ${options.size ?? "normal"}`;
+  element.dataset.jsoTheme = options.theme ?? "default";
+  element.dataset.jsoColorScheme = options.colorScheme ?? "auto";
   element.setAttribute("role", "dialog");
   element.setAttribute("aria-label", options.label);
   element.tabIndex = -1;
@@ -103,7 +103,7 @@ export function createPopoverWithBehavior(
     element.style.setProperty("border-radius", options.radius);
   }
 
-  const placeholder = content.ownerDocument.createComment("jscm-popover-content");
+  const placeholder = content.ownerDocument.createComment("jso-popover-content");
   content.parentNode?.insertBefore(placeholder, content);
   element.append(content);
   mount.append(element);
@@ -134,7 +134,7 @@ export function createPopoverWithBehavior(
       offset,
       positions,
       {
-        widthProperty: "--jscm-popover-available-width",
+        widthProperty: "--jso-popover-available-width",
         constrainHeight: true
       }
     );
@@ -179,7 +179,7 @@ export function createPopoverWithBehavior(
     expandedValue = String(nextOpen);
     trigger.setAttribute("aria-expanded", expandedValue);
     element.hidden = !nextOpen;
-    element.classList.toggle("jscm-is-active", nextOpen);
+    element.classList.toggle("jso-is-active", nextOpen);
 
     if (nextOpen) {
       show();
@@ -236,7 +236,7 @@ export function createPopoverWithBehavior(
     },
     setTheme(theme: OverlayTheme) {
       ensureAlive();
-      element.dataset.jscmTheme = theme;
+      element.dataset.jsoTheme = theme;
       position();
     },
     setSize(size: OverlaySize) {
@@ -247,7 +247,7 @@ export function createPopoverWithBehavior(
     },
     setColorScheme(scheme: OverlayColorScheme) {
       ensureAlive();
-      element.dataset.jscmColorScheme = scheme;
+      element.dataset.jsoColorScheme = scheme;
       position();
     },
     setRadius(radius?: string) {

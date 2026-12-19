@@ -1,4 +1,4 @@
-# @octolo/js-contextmenu-builder
+# @octolo/js-overlay-builder
 
 All presets use the same mixed-component Builder. Its
 toolbar has an **Add root item** button, opening a modal catalogue of
@@ -26,18 +26,10 @@ background, border, separator and hover. Presets supply colors only. Use
 Ocean / Rose / Ink) for ready-made looks.
 Global palette pickers show and apply their colors directly, without activation
 checkboxes. Resetting a palette color restores its automatic interface color;
-it does not disable palette generation. Advanced color fields are optional:
-leave them empty to inherit the primary/secondary palette.
-Their placeholders and adjacent pickers show the calculated colors.
-Calculated colors are separate from field values: empty overrides stay empty
-in the form state and are omitted from saved preferences as the palette changes.
-Entering a color or using its picker creates an override; clearing or
-resetting the field restores inheritance. On Glass, the theme tints those
-colors and leaves generated hover fills empty so the frosted layer stays
-visible.
+it does not disable palette generation. Primary and Secondary generate the
+runtime surface colors. On Glass, the theme tints those colors, including
+generated hover fills, so the frosted layer stays visible.
 Notification level indicators retain their semantic accent colors.
-**Clear advanced colors** clears all five color overrides at once while
-preserving the primary/secondary palette and other appearance settings.
 The global **Border (px)** number field controls overlay border thickness.
 Set it to zero to remove borders or clear it to restore the theme default.
 **Truncate titles and subtitles** and **Close when pointer leaves menu**
@@ -181,13 +173,13 @@ color scheme. The styled preset demonstrates bold orange text with a light
 orange hover background in light mode.
 
 ```js
-import { createContextMenuBuilder } from "@octolo/js-contextmenu-builder";
-import "@octolo/js-contextmenu/base.css";
-import "@octolo/js-contextmenu/themes/default.css";
-import "@octolo/js-contextmenu/themes/glass.css";
-import "@octolo/js-contextmenu-builder/style.css";
+import { createOverlayBuilder } from "@octolo/js-overlay-builder";
+import "@octolo/js-overlay/base.css";
+import "@octolo/js-overlay/themes/default.css";
+import "@octolo/js-overlay/themes/glass.css";
+import "@octolo/js-overlay-builder/style.css";
 
-const builder = createContextMenuBuilder(document.querySelector("#app"), [
+const builder = createOverlayBuilder(document.querySelector("#app"), [
   { label: "Copy", icon: "content_copy" }
 ], {
   radius: "0.125rem",
@@ -222,9 +214,9 @@ dispose overlays, discovery listeners and notifications on unmount.
 Menu presets retain their live React and Vue trigger adapters.
 Both Vanilla modes share the same live
 preview: ES modules generates JavaScript imports, while classic generates
-HTML stylesheet and script tags using the global `JSContextMenu` API.
+HTML stylesheet and script tags using the global `JSOverlay` API.
 The classic snippet assumes the HTML page is beside `node_modules` after
-installing `@octolo/js-contextmenu`; adjust asset paths for your deployment.
+installing `@octolo/js-overlay`; adjust asset paths for your deployment.
 React and Vue examples expect an existing `<div id="app"></div>` mount point.
 Non-menu module examples export `unmount()` for teardown.
 The Code | Source panel places its JavaScript and HTML buttons directly in the
@@ -274,7 +266,7 @@ cannot be overridden in a component editor; menu preview callbacks stay in the
 menu behavior helper because they cannot be represented as JSON.
 
 For embedded content editing, pass `contentMode: "row"` or `"block"` to
-`createContextMenuBuilder`. Row mode requires exactly one row. Block mode
+`createOverlayBuilder`. Row mode requires exactly one row. Block mode
 supports rows, nested blocks, headings and separators. Both modes reuse the
 same editor and JSON events, but do not mount a menu preview or expose
 menu-specific navigation, checkbox/radio types or hierarchy on rows.

@@ -101,7 +101,7 @@ function positionArrow(element: HTMLElement, targetRect: ElementRect, side: stri
     : targetRect.top + targetRect.height / 2 - positioned.top;
   const inset = Math.min(8, size / 2);
   element.style.setProperty(
-    "--jscm-tooltip-arrow-offset",
+    "--jso-tooltip-arrow-offset",
     `${Math.max(inset, Math.min(center, size - inset))}px`
   );
 }
@@ -138,7 +138,7 @@ export function positionElement(
   if (viewportWidth === undefined || viewportHeight === undefined) return undefined;
   const widthProperty = options.widthProperty;
   if (widthProperty) element.style.removeProperty(widthProperty);
-  element.style.removeProperty("--jscm-available-height");
+  element.style.removeProperty("--jso-available-height");
 
   const candidates = positions.map((position) => {
     const side = position.split("-")[0] as TooltipPosition;
@@ -147,11 +147,11 @@ export function positionElement(
     );
     setAvailableWidth(element, widthProperty, horizontal, width);
     if (options.constrainHeight) {
-      element.style.removeProperty("--jscm-available-height");
+      element.style.removeProperty("--jso-available-height");
     }
     const naturalRect = element.getBoundingClientRect();
     if (options.constrainHeight) {
-      element.style.setProperty("--jscm-available-height", `${height}px`);
+      element.style.setProperty("--jso-available-height", `${height}px`);
     }
 
     const rect = element.getBoundingClientRect();
@@ -174,13 +174,13 @@ export function positionElement(
   );
   setAvailableWidth(element, widthProperty, horizontal, width);
   if (options.constrainHeight) {
-    element.style.setProperty("--jscm-available-height", `${height}px`);
+    element.style.setProperty("--jso-available-height", `${height}px`);
   }
   const rect = element.getBoundingClientRect();
   const { left, top } = getCoordinates(position, rect, targetRect, offset);
   element.style.left = `${Math.max(0, Math.min(left, viewportWidth - rect.width))}px`;
   element.style.top = `${Math.max(0, Math.min(top, viewportHeight - rect.height))}px`;
-  element.dataset.jscmPosition = position;
+  element.dataset.jsoPosition = position;
 
   if (options.arrow) {
     positionArrow(element, targetRect, side);

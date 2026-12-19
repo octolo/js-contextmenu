@@ -195,11 +195,11 @@ describe("context menu event bindings", () => {
     const row = createRow([title, actions], { columns: 2, className: "header" });
     const block = createBlock([body], { className: "body" });
 
-    assert.equal(row.className, "jscm-row header");
-    assert.equal(row.dataset.jscmColumns, "2");
-    assert.equal(row.style["--jscm-columns"], "2");
+    assert.equal(row.className, "jso-row header");
+    assert.equal(row.dataset.jsoColumns, "2");
+    assert.equal(row.style["--jso-columns"], "2");
     assert.deepEqual(row.children, [title, actions]);
-    assert.equal(block.className, "jscm-block body");
+    assert.equal(block.className, "jso-block body");
     assert.deepEqual(block.children, [body]);
     assert.throws(
       () => createRow([], { columns: 0 }),
@@ -280,7 +280,7 @@ describe("context menu event bindings", () => {
     ]);
     const parent = menu.element.children[0];
     parent.dispatchEvent(new FakeKeyboardEvent("keydown", { key: "ArrowRight" }));
-    const child = parent.querySelector(":scope > .jscm-sub-menu").children[0];
+    const child = parent.querySelector(":scope > .jso-sub-menu").children[0];
     const [label, first, , last] = child.children;
     assert.equal(fakeDocument.activeElement, label);
     const right = new FakeKeyboardEvent("keydown", { key: "ArrowRight" });
@@ -348,15 +348,15 @@ describe("context menu event bindings", () => {
     ]);
     const [checkbox, parent] = menu.element.children;
     assert.deepEqual(checkbox.children.map((child) => child.className), [
-      "jscm-action jscm-inline-action", "jscm-checkmark", "jscm-inline-icon", "jscm-label",
-      "jscm-badge", "jscm-shortcut", "jscm-action jscm-inline-action"
+      "jso-action jso-inline-action", "jso-checkmark", "jso-inline-icon", "jso-label",
+      "jso-badge", "jso-shortcut", "jso-action jso-inline-action"
     ]);
     assert.deepEqual(parent.children.map((child) => child.className), [
-      "jscm-action jscm-inline-action", "jscm-inline-icon", "jscm-label", "jscm-badge", "jscm-shortcut",
-      "jscm-inline-icon jscm-sub-indicator", "jscm-action jscm-inline-action", "jscm-sub-menu jscm-context-menu"
+      "jso-action jso-inline-action", "jso-inline-icon", "jso-label", "jso-badge", "jso-shortcut",
+      "jso-inline-icon jso-sub-indicator", "jso-action jso-inline-action", "jso-sub-menu jso-context-menu"
     ]);
-    assert.equal(parent.classList.contains("jscm-has-left-actions"), true);
-    assert.equal(parent.classList.contains("jscm-has-right-actions"), true);
+    assert.equal(parent.classList.contains("jso-has-left-actions"), true);
+    assert.equal(parent.classList.contains("jso-has-right-actions"), true);
     menu.destroy();
   });
 
@@ -371,7 +371,7 @@ describe("context menu event bindings", () => {
       ] }
     ]);
     const [checkbox, disabled] = menu.element.children;
-    const label = checkbox.querySelector(".jscm-label");
+    const label = checkbox.querySelector(".jso-label");
     assert.equal(label.getAttribute("aria-checked"), "false");
     assert.equal(disabled.children[1].disabled, true);
     checkbox.click();
@@ -381,7 +381,7 @@ describe("context menu event bindings", () => {
 
   it("enables label wrapping for root and nested menus only when requested", () => {
     const defaultMenu = createContextMenu();
-    assert.equal(defaultMenu.element.dataset.jscmWrapLabels, undefined);
+    assert.equal(defaultMenu.element.dataset.jsoWrapLabels, undefined);
     defaultMenu.destroy();
 
     const menu = createContextMenu({ wrapLabels: true, showShortcuts: true });
@@ -396,14 +396,14 @@ describe("context menu event bindings", () => {
     ]);
 
     const parent = menu.element.children[0];
-    const submenu = parent.querySelector(":scope > .jscm-sub-menu");
-    assert.equal(menu.element.dataset.jscmWrapLabels, "true");
-    assert.equal(submenu.dataset.jscmWrapLabels, "true");
-    assert.equal(parent.querySelector(".jscm-label").textContent, longLabel);
-    assert.equal(parent.querySelector(".jscm-badge").textContent, "2");
-    assert.equal(parent.querySelector(".jscm-shortcut").textContent, "Ctrl+Shift+R");
+    const submenu = parent.querySelector(":scope > .jso-sub-menu");
+    assert.equal(menu.element.dataset.jsoWrapLabels, "true");
+    assert.equal(submenu.dataset.jsoWrapLabels, "true");
+    assert.equal(parent.querySelector(".jso-label").textContent, longLabel);
+    assert.equal(parent.querySelector(".jso-badge").textContent, "2");
+    assert.equal(parent.querySelector(".jso-shortcut").textContent, "Ctrl+Shift+R");
     menu.setSize("small");
-    assert.equal(menu.element.dataset.jscmWrapLabels, "true");
+    assert.equal(menu.element.dataset.jsoWrapLabels, "true");
     menu.destroy();
   });
 
@@ -420,20 +420,20 @@ describe("context menu event bindings", () => {
     ]);
 
     const [inbox, parent, plain] = menu.element.children;
-    const count = inbox.querySelector(".jscm-badge");
+    const count = inbox.querySelector(".jso-badge");
     assert.equal(count.textContent, "0");
     assert.equal(count.getAttribute("aria-label"), "Notification: 0");
     assert.equal(count.style.color, "white");
     assert.equal(count.style.backgroundColor, "red");
-    assert.equal(inbox.querySelector(".jscm-shortcut").textContent, "I");
-    const dot = parent.querySelector(".jscm-badge");
-    assert.equal(dot.className, "jscm-badge jscm-badge-dot");
+    assert.equal(inbox.querySelector(".jso-shortcut").textContent, "I");
+    const dot = parent.querySelector(".jso-badge");
+    assert.equal(dot.className, "jso-badge jso-badge-dot");
     assert.equal(dot.getAttribute("aria-label"), "New updates");
-    const submenu = parent.querySelector(":scope > .jscm-sub-menu");
-    const nestedBadge = submenu.children[0].querySelector(".jscm-badge");
+    const submenu = parent.querySelector(":scope > .jso-sub-menu");
+    const nestedBadge = submenu.children[0].querySelector(".jso-badge");
     assert.equal(nestedBadge.textContent, "New");
     assert.equal(nestedBadge.getAttribute("aria-label"), "Notification: New");
-    assert.equal(plain.querySelector(".jscm-badge"), null);
+    assert.equal(plain.querySelector(".jso-badge"), null);
     menu.destroy();
   });
 
@@ -472,24 +472,26 @@ describe("context menu event bindings", () => {
       { label: "Parent", subMenu: [{ label: "Child" }] }
     ]);
 
-    assert.equal(menu.element.style["--jscm-label-weight"], "bold");
-    assert.equal(menu.element.style["--jscm-label-style"], "italic");
-    assert.equal(menu.element.style["--jscm-label-decoration"], "underline");
-    assert.equal(menu.element.style["--jscm-custom-bg"], "#fff5eb");
-    assert.equal(menu.element.style["--jscm-custom-border"], "#8a3600");
-    assert.equal(menu.element.style["--jscm-custom-badge-bg"], "#8a3600");
-    assert.equal(menu.element.style["--jscm-custom-badge-color"], "white");
-    assert.equal(menu.element.style["--jscm-item-color"], "#8a3600");
-    assert.equal(menu.element.style["--jscm-item-hover-bg"], "#ffe3c2");
-    assert.equal(menu.element.style["--jscm-item-hover-color"], "#8a3600");
-    const subMenu = menu.element.children[0].querySelector(":scope > .jscm-sub-menu");
-    assert.equal(subMenu.style["--jscm-item-color"], undefined);
-    assert.equal(subMenu.style["--jscm-custom-bg"], undefined);
+    assert.equal(menu.element.style["--jso-label-weight"], "bold");
+    assert.equal(menu.element.style["--jso-label-style"], "italic");
+    assert.equal(menu.element.style["--jso-label-decoration"], "underline");
+    assert.equal(menu.element.style["--jso-custom-bg"], "#fff5eb");
+    assert.equal(menu.element.style["--jso-custom-border"], "#8a3600");
+    assert.equal(menu.element.style["--jso-custom-badge-bg"], "#8a3600");
+    assert.equal(menu.element.style["--jso-custom-badge-color"], "white");
+    assert.equal(menu.element.style["--jso-item-color"], "#8a3600");
+    assert.equal(menu.element.style["--jso-item-hover-bg"], "#ffe3c2");
+    assert.equal(menu.element.style["--jso-item-hover-color"], "#8a3600");
+    const subMenu = menu.element.children[0].querySelector(":scope > .jso-sub-menu");
+    assert.equal(subMenu.style["--jso-item-color"], "#8a3600");
+    assert.equal(subMenu.style["--jso-custom-bg"], "#fff5eb");
     assert.equal(subMenu.parentElement.parentElement, menu.element);
     menu.setSize("large");
     menu.setColorScheme("dark");
-    assert.equal(menu.element.style["--jscm-item-color"], "#8a3600");
-    assert.equal(menu.element.style["--jscm-item-hover-bg"], "#ffe3c2");
+    assert.equal(menu.element.style["--jso-item-color"], "#8a3600");
+    assert.equal(menu.element.style["--jso-item-hover-bg"], "#ffe3c2");
+    assert.equal(subMenu.style["--jso-item-color"], "#8a3600");
+    assert.equal(subMenu.style["--jso-custom-bg"], "#fff5eb");
     menu.destroy();
   });
 
@@ -498,7 +500,7 @@ describe("context menu event bindings", () => {
     menu.open(new FakeMouseEvent("contextmenu"), [{
       label: "Parent", subMenu: [{ label: "Child" }]
     }]);
-    assert.equal(menu.element.style["--jscm-custom-border-width"], "0px");
+    assert.equal(menu.element.style["--jso-custom-border-width"], "0px");
     menu.destroy();
     for (const borderWidth of [-1, Number.NaN, Number.POSITIVE_INFINITY, "0"]) {
       assert.throws(() => createContextMenu({ itemStyle: { borderWidth } }),
@@ -508,16 +510,16 @@ describe("context menu event bindings", () => {
 
   it("preserves theme defaults and rejects invalid configured colors", () => {
     const menu = createContextMenu({ itemStyle: { bold: false } });
-    assert.equal(menu.element.style["--jscm-label-weight"], undefined);
-    assert.equal(menu.element.style["--jscm-item-color"], undefined);
+    assert.equal(menu.element.style["--jso-label-weight"], undefined);
+    assert.equal(menu.element.style["--jso-item-color"], undefined);
     menu.destroy();
 
     const empty = createContextMenu({
       itemStyle: { background: "", hoverBackground: "", color: "" }
     });
-    assert.equal(empty.element.style["--jscm-custom-bg"], undefined);
-    assert.equal(empty.element.style["--jscm-item-hover-bg"], undefined);
-    assert.equal(empty.element.style["--jscm-item-color"], undefined);
+    assert.equal(empty.element.style["--jso-custom-bg"], undefined);
+    assert.equal(empty.element.style["--jso-item-hover-bg"], undefined);
+    assert.equal(empty.element.style["--jso-item-color"], undefined);
     empty.destroy();
 
     const count = fakeDocument.body.children.length;
@@ -540,17 +542,17 @@ describe("context menu event bindings", () => {
         hoverBackgroundOpacity: 0.4
       }
     });
-    assert.equal(menu.element.style["--jscm-custom-bg"], undefined);
-    assert.equal(menu.element.style["--jscm-custom-bg-opacity"], "0.72");
+    assert.equal(menu.element.style["--jso-custom-bg"], undefined);
+    assert.equal(menu.element.style["--jso-custom-bg-opacity"], "0.72");
     assert.equal(
-      menu.element.style["--jscm-resolved-bg"],
-      "color-mix(in srgb, var(--jscm-custom-bg, var(--jscm-bg)) 72%, transparent)"
+      menu.element.style["--jso-resolved-bg"],
+      "color-mix(in srgb, var(--jso-custom-bg, var(--jso-bg)) 72%, transparent)"
     );
-    assert.equal(menu.element.style["--jscm-custom-bg-blur"], "18px");
-    assert.equal(menu.element.style["--jscm-item-hover-bg-opacity"], "0.4");
+    assert.equal(menu.element.style["--jso-custom-bg-blur"], "18px");
+    assert.equal(menu.element.style["--jso-item-hover-bg-opacity"], "0.4");
     assert.match(
-      menu.element.style["--jscm-resolved-item-hover-bg"],
-      /color-mix\(in srgb, var\(--jscm-item-hover-bg, var\(--jscm-hover-bg\)\) 40%, transparent\)/
+      menu.element.style["--jso-resolved-item-hover-bg"],
+      /color-mix\(in srgb, var\(--jso-item-hover-bg, var\(--jso-hover-bg\)\) 40%, transparent\)/
     );
     menu.destroy();
 
@@ -571,7 +573,7 @@ describe("context menu event bindings", () => {
     menu.open(new FakeMouseEvent("contextmenu", { cancelable: true }), [
       { label: "Parent", subMenu: [{ label: "Child" }] }
     ]);
-    const submenu = menu.element.children[0].querySelector(":scope > .jscm-sub-menu");
+    const submenu = menu.element.children[0].querySelector(":scope > .jso-sub-menu");
     assert.equal(menu.element.style["border-radius"], "0.125rem");
     assert.equal(submenu.style["border-radius"], "0.125rem");
     assert.equal(submenu.parentElement.parentElement, menu.element);
@@ -671,7 +673,7 @@ describe("context menu event bindings", () => {
     menu.open(new FakeMouseEvent("contextmenu", { clientX: 240, clientY: 180 }), []);
     assert.equal(menu.element.style.left, "240px");
     assert.equal(menu.element.style.top, "175px");
-    assert.equal(menu.element.style["--jscm-available-height"], undefined);
+    assert.equal(menu.element.style["--jso-available-height"], undefined);
     menu.destroy();
   });
 
@@ -692,7 +694,7 @@ describe("context menu event bindings", () => {
       { type: "separator" }
     ]);
 
-    assert.equal(menu.element.children[0].className, "jscm-separator");
+    assert.equal(menu.element.children[0].className, "jso-separator");
     assert.equal(menu.element.children[0].attributes.get("role"), "separator");
     menu.destroy();
   });
@@ -738,12 +740,12 @@ describe("context menu event bindings", () => {
 
     const block = menu.element.children[1];
     const viewport = block.children[0];
-    assert.equal(block.dataset.jscmBlock, "true");
-    assert.equal(viewport.dataset.jscmScrollLines, "3");
-    assert.equal(viewport.style["--jscm-scroll-lines"], "3");
+    assert.equal(block.dataset.jsoBlock, "true");
+    assert.equal(viewport.dataset.jsoScrollLines, "3");
+    assert.equal(viewport.style["--jso-scroll-lines"], "3");
     assert.equal(viewport.style["max-height"], "300px");
     assert.deepEqual(
-      viewport.children.map((child) => child.querySelector(".jscm-label").textContent),
+      viewport.children.map((child) => child.querySelector(".jso-label").textContent),
       ["One", "Pin", "Three", "Four"]
     );
 
@@ -815,7 +817,7 @@ describe("context menu event bindings", () => {
     const parentItem = menu.element.children[0];
     parentItem.dispatchEvent(new FakeKeyboardEvent("keydown", { key: "ArrowRight" }));
     const subMenu = parentItem.children.find((child) =>
-      child.className.includes("jscm-sub-menu")
+      child.className.includes("jso-sub-menu")
     );
     assert.equal(subMenu.style.left, "100px");
     const childItem = subMenu.children[0];
@@ -871,7 +873,7 @@ describe("context menu event bindings", () => {
     ]);
     const parent = menu.element.children[0];
     parent.dispatchEvent(new FakeKeyboardEvent("keydown", { key: "ArrowRight" }));
-    const subMenu = parent.querySelector(":scope > .jscm-sub-menu");
+    const subMenu = parent.querySelector(":scope > .jso-sub-menu");
     assert.equal(fakeDocument.activeElement, subMenu);
     subMenu.dispatchEvent(new FakeKeyboardEvent("keydown", { key: "ArrowLeft" }));
     assert.equal(fakeDocument.activeElement, parent);
@@ -885,7 +887,7 @@ describe("context menu event bindings", () => {
       { label: "Copy", shortcut: "Ctrl+C" }
     ]);
     assert.equal(
-      hiddenMenu.element.querySelector(".jscm-shortcut"),
+      hiddenMenu.element.querySelector(".jso-shortcut"),
       null
     );
     hiddenMenu.destroy();
@@ -976,9 +978,9 @@ describe("context menu event bindings", () => {
       { label: "Bad", href: "javascript:alert(1)" }
     ]);
     const [rename, docs, bad] = menu.element.children;
-    assert.equal(rename.classList.contains("jscm-is-danger"), true);
-    assert.equal(rename.querySelector(".jscm-label-text").textContent, "Rename");
-    assert.equal(rename.querySelector(".jscm-detail").textContent, "Change the name");
+    assert.equal(rename.classList.contains("jso-is-danger"), true);
+    assert.equal(rename.querySelector(".jso-label-text").textContent, "Rename");
+    assert.equal(rename.querySelector(".jso-detail").textContent, "Change the name");
     docs.click();
     assert.deepEqual(opened, [{ url: "https://example.com/docs", target: "_blank" }]);
     assert.equal(menu.isOpen(), false);
@@ -1005,7 +1007,7 @@ describe("context menu event bindings", () => {
       const parent = menu.element.children[0];
       parent.style.left = "800px";
       parent.dispatchEvent(new FakeKeyboardEvent("keydown", { key: "ArrowLeft" }));
-      const subMenu = parent.querySelector(":scope > .jscm-sub-menu");
+      const subMenu = parent.querySelector(":scope > .jso-sub-menu");
       assert.equal(subMenu.style.left, "700px");
       menu.destroy();
     } finally {
@@ -1020,10 +1022,10 @@ describe("context menu event bindings", () => {
     ]);
     const parent = menu.element.children[0];
     parent.dispatchEvent(new FakeKeyboardEvent("keydown", { key: "ArrowRight" }));
-    const subMenu = parent.querySelector(":scope > .jscm-sub-menu");
+    const subMenu = parent.querySelector(":scope > .jso-sub-menu");
     assert.equal(subMenu.getAttribute("aria-busy"), "true");
     await new Promise((resolve) => setTimeout(resolve, 0));
-    assert.equal(subMenu.querySelector(".jscm-label").textContent, "Report");
+    assert.equal(subMenu.querySelector(".jso-label").textContent, "Report");
     assert.equal(subMenu.getAttribute("aria-busy"), "false");
     menu.destroy();
   });
@@ -1048,7 +1050,7 @@ describe("context menu event bindings", () => {
     target.dispatchEvent(new FakeMouseEvent("contextmenu", { cancelable: true }));
     await new Promise((resolve) => setTimeout(resolve, 0));
     assert.equal(menu.isOpen(), true);
-    assert.equal(menu.element.children[0].querySelector(".jscm-label").textContent, "Ready");
+    assert.equal(menu.element.children[0].querySelector(".jso-label").textContent, "Ready");
     menu.destroy();
   });
 
@@ -1091,7 +1093,7 @@ describe("context menu event bindings", () => {
       pointerType: "mouse"
     }));
 
-    assert.equal(parent.classList.contains("jscm-is-active"), false);
+    assert.equal(parent.classList.contains("jso-is-active"), false);
     menu.destroy();
   });
 });

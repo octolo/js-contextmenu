@@ -36,8 +36,8 @@ jobs:
                 console.error(`${packageName} version ${manifest.version} does not match tag version ${version}`);
                 process.exit(1);
               }
-              if (packageName !== "core" && manifest.dependencies["@octolo/js-contextmenu"] !== `^${version}`) {
-                console.error(`${packageName} must depend on @octolo/js-contextmenu ^${version}`);
+              if (packageName !== "core" && manifest.dependencies["@octolo/js-overlay"] !== `^${version}`) {
+                console.error(`${packageName} must depend on @octolo/js-overlay ^${version}`);
                 process.exit(1);
               }
             }

@@ -62,13 +62,13 @@ export function applyItemStyle(element: HTMLElement, style: MenuItemStyle): void
     throw new TypeError("Border width must be a non-negative finite number");
   }
   const colors = [
-    ["--jscm-custom-bg", styleColor(style.background)],
-    ["--jscm-custom-border", styleColor(style.borderColor)],
-    ["--jscm-custom-badge-bg", styleColor(style.badgeBackground)],
-    ["--jscm-custom-badge-color", styleColor(style.badgeColor)],
-    ["--jscm-item-color", styleColor(style.color)],
-    ["--jscm-item-hover-bg", styleColor(style.hoverBackground)],
-    ["--jscm-item-hover-color", styleColor(style.hoverColor)]
+    ["--jso-custom-bg", styleColor(style.background)],
+    ["--jso-custom-border", styleColor(style.borderColor)],
+    ["--jso-custom-badge-bg", styleColor(style.badgeBackground)],
+    ["--jso-custom-badge-color", styleColor(style.badgeColor)],
+    ["--jso-item-color", styleColor(style.color)],
+    ["--jso-item-hover-bg", styleColor(style.hoverBackground)],
+    ["--jso-item-hover-color", styleColor(style.hoverColor)]
   ] as const;
   for (const [property, value] of colors) {
     validateColor(value, property);
@@ -87,12 +87,7 @@ export function applyItemStyle(element: HTMLElement, style: MenuItemStyle): void
   }
   const blurs = [
     ["backgroundBlur", style.backgroundBlur],
-    ["borderColorBlur", style.borderColorBlur],
-    ["badgeBackgroundBlur", style.badgeBackgroundBlur],
-    ["badgeColorBlur", style.badgeColorBlur],
-    ["colorBlur", style.colorBlur],
-    ["hoverBackgroundBlur", style.hoverBackgroundBlur],
-    ["hoverColorBlur", style.hoverColorBlur]
+    ["hoverBackgroundBlur", style.hoverBackgroundBlur]
   ] as const;
   for (const [name, value] of blurs) {
     validateBlur(value, name);
@@ -102,88 +97,76 @@ export function applyItemStyle(element: HTMLElement, style: MenuItemStyle): void
   }
   setOpacityVar(
     element,
-    "--jscm-custom-bg-opacity",
-    "--jscm-resolved-bg",
-    "var(--jscm-custom-bg, var(--jscm-bg))",
+    "--jso-custom-bg-opacity",
+    "--jso-resolved-bg",
+    "var(--jso-custom-bg, var(--jso-bg))",
     style.backgroundOpacity
   );
   setOpacityVar(
     element,
-    "--jscm-custom-border-opacity",
-    "--jscm-resolved-border",
-    "var(--jscm-custom-border, var(--jscm-border))",
+    "--jso-custom-border-opacity",
+    "--jso-resolved-border",
+    "var(--jso-custom-border, var(--jso-border))",
     style.borderColorOpacity
   );
   setOpacityVar(
     element,
-    "--jscm-custom-badge-bg-opacity",
-    "--jscm-resolved-badge-bg",
-    "var(--jscm-custom-badge-bg, var(--jscm-badge-bg, currentColor))",
+    "--jso-custom-badge-bg-opacity",
+    "--jso-resolved-badge-bg",
+    "var(--jso-custom-badge-bg, var(--jso-badge-bg, currentColor))",
     style.badgeBackgroundOpacity
   );
   setOpacityVar(
     element,
-    "--jscm-custom-badge-color-opacity",
-    "--jscm-resolved-badge-color",
-    "var(--jscm-custom-badge-color, var(--jscm-badge-color, currentColor))",
+    "--jso-custom-badge-color-opacity",
+    "--jso-resolved-badge-color",
+    "var(--jso-custom-badge-color, var(--jso-badge-color, currentColor))",
     style.badgeColorOpacity
   );
   setOpacityVar(
     element,
-    "--jscm-item-color-opacity",
-    "--jscm-resolved-item-color",
-    "var(--jscm-item-color, var(--jscm-color))",
+    "--jso-item-color-opacity",
+    "--jso-resolved-item-color",
+    "var(--jso-item-color, var(--jso-color))",
     style.colorOpacity
   );
   setOpacityVar(
     element,
-    "--jscm-item-hover-bg-opacity",
-    "--jscm-resolved-item-hover-bg",
-    "var(--jscm-item-hover-bg, var(--jscm-hover-bg))",
+    "--jso-item-hover-bg-opacity",
+    "--jso-resolved-item-hover-bg",
+    "var(--jso-item-hover-bg, var(--jso-hover-bg))",
     style.hoverBackgroundOpacity
   );
   setOpacityVar(
     element,
-    "--jscm-item-hover-color-opacity",
-    "--jscm-resolved-item-hover-color",
-    "var(--jscm-item-hover-color, var(--jscm-hover-color))",
+    "--jso-item-hover-color-opacity",
+    "--jso-resolved-item-hover-color",
+    "var(--jso-item-hover-color, var(--jso-hover-color))",
     style.hoverColorOpacity
   );
-  setStyleVar(element, "--jscm-custom-bg-blur", styleColor(style.backgroundBlur));
-  setStyleVar(element, "--jscm-custom-border-blur", styleColor(style.borderColorBlur));
-  setStyleVar(
-    element, "--jscm-custom-badge-bg-blur", styleColor(style.badgeBackgroundBlur)
-  );
-  setStyleVar(
-    element, "--jscm-custom-badge-color-blur", styleColor(style.badgeColorBlur)
-  );
-  setStyleVar(element, "--jscm-item-color-blur", styleColor(style.colorBlur));
+  setStyleVar(element, "--jso-custom-bg-blur", styleColor(style.backgroundBlur));
   const hoverBlur = styleColor(style.hoverBackgroundBlur);
-  setStyleVar(element, "--jscm-item-hover-bg-blur", hoverBlur);
   if (hoverBlur) {
-    element.style.setProperty("--jscm-item-hover-filter", `blur(${hoverBlur})`);
+    element.style.setProperty("--jso-item-hover-filter", `blur(${hoverBlur})`);
   }
-  setStyleVar(
-    element, "--jscm-item-hover-color-blur", styleColor(style.hoverColorBlur)
-  );
   if (style.borderWidth !== undefined) {
-    element.style.setProperty("--jscm-custom-border-width", `${style.borderWidth}px`);
+    element.style.setProperty("--jso-custom-border-width", `${style.borderWidth}px`);
   }
-  if (style.bold) element.style.setProperty("--jscm-label-weight", "bold");
-  if (style.italic) element.style.setProperty("--jscm-label-style", "italic");
-  if (style.underline) element.style.setProperty("--jscm-label-decoration", "underline");
+  if (style.bold) element.style.setProperty("--jso-label-weight", "bold");
+  if (style.italic) element.style.setProperty("--jso-label-style", "italic");
+  if (style.underline) element.style.setProperty("--jso-label-decoration", "underline");
 }
 
 /** Keep the glass frost as tall as the visible scrolling surface. */
 export function syncGlassFrostHeight(element: HTMLElement): void {
   if (typeof element.clientHeight !== "number") return;
-  if (element.dataset.jscmTheme !== "glass") {
-    element.style.removeProperty("--jscm-visible-height");
+  if (element.dataset.jsoTheme !== "glass") {
+    element.style.removeProperty("--jso-visible-height");
     return;
   }
   if (element.clientHeight > 0) {
     element.style.setProperty(
-      "--jscm-visible-height",
+      "--jso-visible-height",
       `${element.clientHeight}px`
     );
   }
@@ -209,13 +192,13 @@ export function applyElementAppearance(
   element: HTMLElement,
   appearance: ElementAppearance
 ): void {
-  if (appearance.theme) element.dataset.jscmTheme = appearance.theme;
+  if (appearance.theme) element.dataset.jsoTheme = appearance.theme;
   if (appearance.size === "small") {
     element.style.fontSize = "12px";
-    element.style.setProperty("--jscm-icon-size", "1.25rem");
+    element.style.setProperty("--jso-icon-size", "1.25rem");
   } else if (appearance.size === "large") {
     element.style.fontSize = "15px";
-    element.style.setProperty("--jscm-icon-size", "1.75rem");
+    element.style.setProperty("--jso-icon-size", "1.75rem");
   }
   if (appearance.radius !== undefined) {
     validateRadius(appearance.radius);
@@ -229,7 +212,7 @@ export function applyElementAppearance(
     }
     element.style[name] = value;
   }
-  if (appearance.wrapLabels === true) element.dataset.jscmWrapLabels = "true";
-  if (appearance.wrapLabels === false) element.dataset.jscmWrapLabels = "false";
+  if (appearance.wrapLabels === true) element.dataset.jsoWrapLabels = "true";
+  if (appearance.wrapLabels === false) element.dataset.jsoWrapLabels = "false";
   if (appearance.style) applyItemStyle(element, appearance.style);
 }

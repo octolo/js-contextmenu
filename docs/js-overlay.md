@@ -2,14 +2,12 @@
 
 A lightweight, extensible JavaScript overlay system.
 
-`js-overlay` is the proposed direction for evolving `js-contextmenu` into a
-broader, modular overlay library. It will manage floating UI elements and
-layered interfaces through shared, reusable systems.
+`js-overlay` is a lightweight, modular overlay library. It manages floating UI
+elements and layered interfaces through shared, reusable systems.
 
-This is an evolution of the current library, not a rewrite that discards its
-capabilities. Existing positioning and visual customization—including themes,
-colors, borders, sizes, and corner radii—should be preserved and made reusable
-across the new primitives. New capabilities, such as moving an overlay by
+js-overlay keeps the existing positioning and visual customization—including
+themes, colors, borders, sizes, and corner radii—and reuses them across
+primitives. New capabilities, such as moving an overlay by
 dragging it, should be optional shared systems rather than duplicated
 primitive-specific implementations.
 
@@ -270,9 +268,9 @@ happens to use an overlay. Higher-level components such as `DatePicker`,
 - Preserve and share existing appearance options across all primitives.
 - Make complex layered interfaces easier to build.
 - Keep the core lightweight and extensible.
-- Preserve existing `js-contextmenu` APIs as capabilities are migrated.
+- Preserve existing `js-overlay` APIs as capabilities are migrated.
 
-## Migration plan from the current repository
+## Package layout
 
 The migration should follow the existing package boundaries first. The current
 repository already separates the framework-independent core from framework
@@ -295,7 +293,7 @@ everything into a new package at once.
 
 ### Phases and acceptance gates
 
-Progress: shared appearance types are exported with their legacy aliases.
+Progress: shared appearance types are exported from the core package.
 Initial layout composition is also in place: the core provides `createRow` and
 `createBlock`, and `@octolo/js-dynamic-form` provides a responsive `columns`
 node. Lifecycle coordination now uses a lazy per-document Escape stack shared
@@ -341,7 +339,7 @@ source maps. Gzip sizes use the system `gzip` command.
 
 | Artifact | Raw bytes | Gzip bytes |
 | --- | ---: | ---: |
-| Core browser bundle (`packages/core/browser/js-contextmenu.js`) | 42,714 | 12,760 |
+| Core browser bundle (`packages/core/browser/js-overlay.js`) | 42,714 | 12,760 |
 | Core ESM bundle (`packages/core/dist/index.js`) | 42,243 | 12,557 |
 | Core base stylesheet (`packages/core/src/base.css`) | 13,814 | 2,746 |
 
@@ -673,9 +671,8 @@ Playwright browser tests.
    previews while retaining keyboard focus on the trigger.
 8. **Restructure only after responsibilities settle.** Move a module into a
    subdirectory when it has multiple cohesive implementation files or a clear
-   internal boundary. Preserve public exports during file moves. Decide later
-   whether a new `@octolo/js-overlay` package is justified; avoid shipping two
-   copies of the runtime.
+   internal boundary. Preserve public exports during file moves. The runtime
+   ships as `@octolo/js-overlay`.
 
 ### Performance invariants
 

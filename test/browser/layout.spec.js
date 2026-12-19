@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
     path: resolve(process.cwd(), "packages/core/src/base.css")
   });
   await page.addScriptTag({
-    path: resolve(process.cwd(), "packages/core/browser/js-contextmenu.js")
+    path: resolve(process.cwd(), "packages/core/browser/js-overlay.js")
   });
 });
 
@@ -20,38 +20,38 @@ async function openSampleSurface(page, component, options) {
       label: "Surface content",
       icons: [{ icon: "★" }, { icon: "✎", name: "edit", label: "Edit" }]
     };
-    const content = JSContextMenu.createContentRow(item);
+    const content = JSOverlay.createContentRow(item);
     document.querySelector("main").append(trigger, content);
     const factories = {
-      menu: () => JSContextMenu.createDropdownMenu(
+      menu: () => JSOverlay.createDropdownMenu(
         trigger, [item, { label: "Submenu", subMenu: [{ label: "Child" }] }], options
       ),
-      tooltip: () => JSContextMenu.createTooltip(
+      tooltip: () => JSOverlay.createTooltip(
         trigger, item, { ...options, delay: 0 }
       ),
       "tooltip-discovery": () => {
-        trigger.dataset.jscmTooltip = item.label;
-        return JSContextMenu.createTooltipDiscovery(document.body, {
+        trigger.dataset.jsoTooltip = item.label;
+        return JSOverlay.createTooltipDiscovery(document.body, {
           ...options, delay: 0, getContent: () => item
         });
       },
-      toast: () => JSContextMenu.createToast(item, {
+      toast: () => JSOverlay.createToast(item, {
         ...options, duration: 0
       }),
-      snackbar: () => JSContextMenu.createSnackbar(item, {
+      snackbar: () => JSOverlay.createSnackbar(item, {
         ...options, duration: 0
       }),
-      popover: () => JSContextMenu.createPopover(trigger, content, options),
-      "hover-card": () => JSContextMenu.createHoverCard(
+      popover: () => JSOverlay.createPopover(trigger, content, options),
+      "hover-card": () => JSOverlay.createHoverCard(
         trigger, content, options
       ),
-      dialog: () => JSContextMenu.createDialog(content, options),
-      "alert-dialog": () => JSContextMenu.createAlertDialog(trigger, {
+      dialog: () => JSOverlay.createDialog(content, options),
+      "alert-dialog": () => JSOverlay.createAlertDialog(trigger, {
         ...options, title: "Surface", description: "Surface content",
         cancelLabel: "Cancel", confirmLabel: "Confirm", onConfirm() {}
       }),
-      drawer: () => JSContextMenu.createDrawer(content, options),
-      lightbox: () => JSContextMenu.createLightbox(content, options)
+      drawer: () => JSOverlay.createDrawer(content, options),
+      lightbox: () => JSOverlay.createLightbox(content, options)
     };
     window.sampleSurface = factories[component]();
     window.sampleContent = content;
@@ -59,17 +59,17 @@ async function openSampleSurface(page, component, options) {
     window.sampleSurface.open?.();
     if (component === "menu") trigger.click();
   }, { component, options });
-  await expect(page.locator(".jscm-context-menu.jscm-is-active")).toBeVisible();
+  await expect(page.locator(".jso-context-menu.jso-is-active")).toBeVisible();
 }
 
 test("layout helpers use flex and a responsive grid", async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 800 });
   const wide = await page.evaluate(() => {
-    const row = JSContextMenu.createRow(
+    const row = JSOverlay.createRow(
       [document.createElement("span"), document.createElement("span")],
       { columns: 2 }
     );
-    const block = JSContextMenu.createBlock([document.createElement("span")]);
+    const block = JSOverlay.createBlock([document.createElement("span")]);
     document.querySelector("main").append(row, block);
     return {
       rowDisplay: getComputedStyle(row).display,
@@ -80,7 +80,7 @@ test("layout helpers use flex and a responsive grid", async ({ page }) => {
   });
   await page.setViewportSize({ width: 600, height: 800 });
   const narrowColumns = await page
-    .locator(".jscm-row")
+    .locator(".jso-row")
     .evaluate((row) => getComputedStyle(row).gridTemplateColumns.split(" ").length);
 
   expect(wide).toEqual({
@@ -94,37 +94,37 @@ test("layout helpers use flex and a responsive grid", async ({ page }) => {
 
 test("layouts have no implicit gaps and support explicit padding and margin", async ({ page }) => {
   await page.evaluate(() => {
-    const row = JSContextMenu.createContentRow({
+    const row = JSOverlay.createContentRow({
       label: "Header", padding: "0.75rem 1rem", margin: "0.5rem 1rem",
       border: "bottom"
     });
-    const block = JSContextMenu.createContentBlock({
+    const block = JSOverlay.createContentBlock({
       type: "block", padding: "0.5rem", margin: "1rem 0", border: "top",
       items: [{ label: "Body" }]
     });
     document.querySelector("main").append(row, block);
   });
-  const row = page.locator("main > .jscm-row");
+  const row = page.locator("main > .jso-row");
   await expect(row).toHaveCSS("column-gap", "0px");
   await expect(row).toHaveCSS("padding", "12px 16px");
   await expect(row).toHaveCSS("margin", "8px 16px");
   await expect(row).toHaveCSS("border-bottom-width", "1px");
   await expect(row).toHaveCSS("border-top-width", "0px");
-  const block = page.locator("main > .jscm-block");
+  const block = page.locator("main > .jso-block");
   await expect(block).toHaveCSS("row-gap", "0px");
   await expect(block).toHaveCSS("padding", "8px");
   await expect(block).toHaveCSS("margin", "16px 0px");
   await expect(block).toHaveCSS("border-top-width", "1px");
   await expect(block).toHaveCSS("border-bottom-width", "0px");
-  await expect(block.locator(":scope > .jscm-row")).toHaveText("Body");
-  await expect(block.locator(".jscm-block")).toHaveCount(0);
+  await expect(block.locator(":scope > .jso-row")).toHaveText("Body");
+  await expect(block.locator(".jso-block")).toHaveCount(0);
 });
 
 test("invalid layout margins are rejected", async ({ page }) => {
   const messages = await page.evaluate(() => {
     return ["invalid", 42].map((margin) => {
       try {
-        JSContextMenu.createRow([], { margin });
+        JSOverlay.createRow([], { margin });
         return "accepted";
       } catch (error) {
         return error.message;
@@ -139,16 +139,16 @@ test("invalid layout margins are rejected", async ({ page }) => {
 
 test("native spacing and deliberate theme spacing remain configurable", async ({ page }) => {
   await page.addStyleTag({ content: `
-    .jscm-context-menu[data-jscm-theme="glass"] {
-      --jscm-item-pad-block: 6px;
-      --jscm-item-pad-inline: 9px;
+    .jso-context-menu[data-jso-theme="glass"] {
+      --jso-item-pad-block: 6px;
+      --jso-item-pad-inline: 9px;
     }
-    .jscm-context-menu.enforced .jscm-item {
+    .jso-context-menu.enforced .jso-item {
       padding: 4px !important;
     }
   ` });
   await page.evaluate(() => {
-    window.menu = JSContextMenu.createContextMenu({ theme: "glass" });
+    window.menu = JSOverlay.createContextMenu({ theme: "glass" });
     window.menu.open(new MouseEvent("contextmenu", {
       clientX: 100, clientY: 100
     }), [
@@ -158,7 +158,7 @@ test("native spacing and deliberate theme spacing remain configurable", async ({
         icons: [{ icon: "★" }, { name: "edit", label: "Edit", icon: "✎" }]
       }
     ]);
-    const row = JSContextMenu.createContentRow({
+    const row = JSOverlay.createContentRow({
       label: "Configured content", padding: "8px 12px", margin: "5px",
       icons: [{ icon: "★" }]
     });
@@ -167,10 +167,10 @@ test("native spacing and deliberate theme spacing remain configurable", async ({
   const menu = page.getByRole("menu");
   await expect(menu.getByText("Theme spacing").locator(".."))
     .toHaveCSS("padding", "6px 9px");
-  const configured = menu.locator(".jscm-item").nth(1);
+  const configured = menu.locator(".jso-item").nth(1);
   await expect(configured).toHaveCSS("padding", "10px 14px");
   await expect(configured).toHaveCSS("margin", "3px 0px");
-  const row = menu.locator(":scope > .jscm-content-row");
+  const row = menu.locator(":scope > .jso-content-row");
   await expect(row).toHaveCSS("padding", "8px 12px");
   await expect(row).toHaveCSS("margin", "5px");
   await menu.evaluate((element) => { element.classList.add("enforced"); });
@@ -183,23 +183,23 @@ test("glass backdrop remains visible behind rows while the menu scrolls", async 
   });
   await page.addStyleTag({ content: `
     body { background: rgb(255 0 0); }
-    body .jscm-item { background-color: rgb(0 0 255 / 50%); }
-    .jscm-context-menu[data-jscm-theme="glass"] {
+    body .jso-item { background-color: rgb(0 0 255 / 50%); }
+    .jso-context-menu[data-jso-theme="glass"] {
       background-color: rgb(0 255 0 / 50%) !important;
       -webkit-backdrop-filter: none !important;
       backdrop-filter: none !important;
     }
-    .jscm-context-menu[data-jscm-theme="glass"]::before {
+    .jso-context-menu[data-jso-theme="glass"]::before {
       -webkit-backdrop-filter: none !important;
       backdrop-filter: none !important;
     }
-    .jscm-context-menu[data-jscm-theme="glass"] .jscm-item {
+    .jso-context-menu[data-jso-theme="glass"] .jso-item {
       height: 32px;
       min-height: 32px;
     }
   ` });
   await page.evaluate(() => {
-    window.menu = JSContextMenu.createContextMenu({ theme: "glass" });
+    window.menu = JSOverlay.createContextMenu({ theme: "glass" });
     window.menu.open(new MouseEvent("contextmenu", {
       clientX: 100, clientY: 100
     }), Array.from({ length: 30 }, (_, index) => ({ label: `Row ${index}` })));
@@ -240,7 +240,7 @@ test("glass backdrop remains visible behind rows while the menu scrolls", async 
 test("base CSS provides a minimal light and dark surface without a theme", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.evaluate(() => {
-    window.menu = JSContextMenu.createContextMenu();
+    window.menu = JSOverlay.createContextMenu();
     window.menu.open(new MouseEvent("contextmenu", {
       clientX: 100, clientY: 100
     }), [{ label: "Item" }]);
@@ -266,7 +266,7 @@ test("base CSS provides a minimal light and dark surface without a theme", async
   await expect(item).toHaveCSS("padding", "0px");
   await page.evaluate(() => {
     window.menu.destroy();
-    window.menu = JSContextMenu.createContextMenu({
+    window.menu = JSOverlay.createContextMenu({
       theme: "none", colorScheme: "light", radius: "8px",
       itemStyle: { background: "#abcdef", color: "#123456" }
     });
@@ -294,17 +294,17 @@ for (const kind of [
       const measurements = [];
       for (const theme of ["none", "default", "glass"]) {
         await openSampleSurface(page, kind, { label: "Surface", theme, size });
-        measurements.push(await page.locator(".jscm-context-menu.jscm-is-active")
+        measurements.push(await page.locator(".jso-context-menu.jso-is-active")
           .evaluate((surface) => [surface, ...surface.querySelectorAll("*")]
             .map((element) => {
               const style = getComputedStyle(element);
-              const cell = element.matches(".jscm-inline-icon, .jscm-inline-action");
+              const cell = element.matches(".jso-inline-icon, .jso-inline-action");
               return {
                 className: element.className,
                 margin: style.margin, padding: style.padding,
                 rowGap: style.rowGap, columnGap: style.columnGap,
                 ...(cell ? { width: style.width, height: style.height } : {}),
-                ...(element.matches(".jscm-icon") ? { fontSize: style.fontSize } : {})
+                ...(element.matches(".jso-icon") ? { fontSize: style.fontSize } : {})
               };
             })));
         await page.evaluate(() => {
@@ -321,7 +321,7 @@ for (const kind of [
   test(`${kind} clips painted children at strongly rounded corners`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openSampleSurface(page, kind, { label: "Surface", radius: "64px" });
-    const surface = page.locator(".jscm-context-menu.jscm-is-active");
+    const surface = page.locator(".jso-context-menu.jso-is-active");
     await expect(surface).toBeVisible();
     const box = await surface.boundingBox();
     const corner = { x: box.x + 1, y: box.y + 1, width: 1, height: 1 };
@@ -334,7 +334,7 @@ for (const kind of [
       const probe = document.createElement("div");
       probe.style.cssText =
         "position:absolute;inset:0;background:#ff0000;z-index:10";
-      (element.querySelector(".jscm-tooltip-surface") ?? element).append(probe);
+      (element.querySelector(".jso-tooltip-surface") ?? element).append(probe);
     });
     const cornerAfter = await page.screenshot({ clip: corner, scale: "css" });
     const centerAfter = await page.screenshot({ clip: center, scale: "css" });
@@ -358,16 +358,16 @@ test("open glass submenu stays beside the parent menu", async ({ page }) => {
       hoverColor: "#0c4a6e"
     }
   });
-  const menu = page.locator(".jscm-context-menu.jscm-is-active:not(.jscm-sub-menu)");
+  const menu = page.locator(".jso-context-menu.jso-is-active:not(.jso-sub-menu)");
   await menu.getByRole("menuitem", { name: "Submenu" }).hover();
-  const submenu = page.locator(".jscm-sub-menu");
+  const submenu = page.locator(".jso-sub-menu");
   await expect(submenu).toBeVisible();
   await expect(submenu.getByRole("menuitem", { name: "Child" })).toBeVisible();
   const geometry = await menu.evaluate((element) => {
-    const sub = element.querySelector(".jscm-sub-menu");
+    const sub = element.querySelector(".jso-sub-menu");
     const menuRect = element.getBoundingClientRect();
     const subRect = sub.getBoundingClientRect();
-    const child = sub.querySelector(".jscm-item");
+    const child = sub.querySelector(".jso-item");
     const hit = document.elementFromPoint(
       subRect.left + subRect.width / 2,
       subRect.top + Math.min(12, subRect.height / 2)
@@ -401,7 +401,7 @@ test("glass submenu inside a clipped block stays hittable", async ({ page }) => 
     trigger.textContent = "Open surface";
     trigger.style.cssText = "position:fixed;left:200px;top:200px";
     document.querySelector("main").append(trigger);
-    window.sampleSurface = JSContextMenu.createDropdownMenu(trigger, [{
+    window.sampleSurface = JSOverlay.createDropdownMenu(trigger, [{
       type: "block",
       lines: 3,
       items: [
@@ -418,17 +418,17 @@ test("glass submenu inside a clipped block stays hittable", async ({ page }) => 
     trigger.focus();
     trigger.click();
   });
-  const menu = page.locator(".jscm-context-menu.jscm-is-active:not(.jscm-sub-menu)");
+  const menu = page.locator(".jso-context-menu.jso-is-active:not(.jso-sub-menu)");
   await expect(menu).toBeVisible();
   await menu.getByRole("menuitem", { name: "Shared" }).hover();
-  const submenu = page.locator(".jscm-sub-menu");
+  const submenu = page.locator(".jso-sub-menu");
   await expect(submenu.getByRole("menuitem", { name: "Team" })).toBeVisible();
   const geometry = await menu.evaluate((element) => {
-    const block = element.querySelector(".jscm-block");
-    const sub = element.querySelector(".jscm-sub-menu");
+    const block = element.querySelector(".jso-block");
+    const sub = element.querySelector(".jso-sub-menu");
     const menuRect = element.getBoundingClientRect();
     const subRect = sub.getBoundingClientRect();
-    const child = sub.querySelector(".jscm-item");
+    const child = sub.querySelector(".jso-item");
     const hit = document.elementFromPoint(
       subRect.left + subRect.width / 2,
       subRect.top + Math.min(12, subRect.height / 2)
@@ -450,20 +450,20 @@ test("submenu carets share icon cells and mirror in RTL", async ({ page }) => {
     await openSampleSurface(page, "menu", { label: "Surface" });
     const menu = page.getByRole("menu").first();
     await menu.evaluate((element, dir) => { element.dir = dir; }, direction);
-    const icon = menu.locator(".jscm-inline-icon:not(.jscm-sub-indicator)").first();
-    const caret = menu.locator(".jscm-sub-indicator");
+    const icon = menu.locator(".jso-inline-icon:not(.jso-sub-indicator)").first();
+    const caret = menu.locator(".jso-sub-indicator");
     await expect(caret).toHaveAttribute("aria-hidden", "true");
     await expect(caret).not.toHaveAttribute("tabindex");
     const iconBox = await icon.boundingBox();
     const caretBox = await caret.boundingBox();
     expect(caretBox.width).toBe(iconBox.width);
     expect(caretBox.height).toBe(iconBox.height);
-    const glyph = caret.locator(".jscm-icon");
-    await expect(glyph).toHaveClass(/jscm-caret/);
+    const glyph = caret.locator(".jso-icon");
+    await expect(glyph).toHaveClass(/jso-caret/);
     await expect(glyph).toHaveText("›");
     await expect(glyph.locator("*")).toHaveCount(0);
     await expect(glyph).toHaveCSS("font-weight", "600");
-    await expect(glyph).toHaveCSS("font-size", await icon.locator(".jscm-icon")
+    await expect(glyph).toHaveCSS("font-size", await icon.locator(".jso-icon")
       .evaluate((element) => getComputedStyle(element).fontSize));
     await expect(glyph).toHaveCSS("transform",
       direction === "rtl" ? "matrix(-1, 0, 0, 1, 0, 0)" : "none");
@@ -484,7 +484,7 @@ test("nested rows and blocks fill the remaining height and scroll without moving
       ...(kind === "block" ? { type: "block" } : { label: "" }),
       grow: true, scroll: true, content: tall
     };
-    const content = JSContextMenu.createContentBlock([
+    const content = JSOverlay.createContentBlock([
       { label: "Header" }, body, { label: "Footer" }
     ]);
     content.style.height = "400px";
@@ -497,7 +497,7 @@ test("nested rows and blocks fill the remaining height and scroll without moving
       height: middle.getBoundingClientRect().height, expected,
       scrollTop: middle.scrollTop,
       footerBottom: footer.getBoundingClientRect().bottom - content.getBoundingClientRect().top,
-      children: middle.querySelectorAll(".jscm-external").length
+      children: middle.querySelectorAll(".jso-external").length
     };
   }));
   for (const result of measurements) {
@@ -511,7 +511,7 @@ test("nested rows and blocks fill the remaining height and scroll without moving
 
 test("external HTML is sanitized while ordinary strings remain text", async ({ page }) => {
   await page.evaluate(() => {
-    const content = JSContextMenu.createContentBlock([
+    const content = JSOverlay.createContentBlock([
       { label: "", content: "<em>Literal text</em>" },
       { type: "block", content: { html: '<strong>Formatted content</strong><script>window.executed = true</script><img src="x" onerror="window.executed = true"><a href="javascript:window.executed=true" style="position:fixed">Link</a><iframe srcdoc="<script>parent.executed=true</script>"></iframe>' } }
     ]);
@@ -531,7 +531,7 @@ test("destroying a composition restores supplied DOM and cleans mounted descenda
     input.value = "Preserved state";
     original.append(input);
     let cleanups = 0;
-    const content = JSContextMenu.createContentBlock([
+    const content = JSOverlay.createContentBlock([
       { label: "", items: [
         { type: "block", content: input },
         { label: "", content(host) {
@@ -560,7 +560,7 @@ test("a failed composition disposes children already mounted", async ({ page }) 
     let cleanups = 0;
     let message;
     try {
-      JSContextMenu.createContentBlock([
+      JSOverlay.createContentBlock([
         { label: "", content: () => () => { cleanups += 1; } },
         { type: "unsupported" }
       ]);
@@ -577,7 +577,7 @@ test("notifications and tooltips dispose mounted content and discovery handles n
       host.textContent = "Mounted";
       return () => { window.cleanups += 1; };
     };
-    const toast = JSContextMenu.createToast({ label: "", content: mount }, { duration: 0 });
+    const toast = JSOverlay.createToast({ label: "", content: mount }, { duration: 0 });
     toast.close();
     const trigger = document.createElement("button");
     trigger.id = "target";
@@ -588,14 +588,14 @@ test("notifications and tooltips dispose mounted content and discovery handles n
         { name: "nested", label: "Nested action", icon: "×", closeOnActivate: true }
       ] }
     ] };
-    const tooltip = JSContextMenu.createTooltip(trigger, row, { delay: 0 });
+    const tooltip = JSOverlay.createTooltip(trigger, row, { delay: 0 });
     window.interactive = tooltip.element.getAttribute("role");
     tooltip.destroy();
-    trigger.dataset.jscmTooltip = "Nested content";
-    trigger.addEventListener("jscm:tooltip-action", (event) => {
+    trigger.dataset.jsoTooltip = "Nested content";
+    trigger.addEventListener("jso:tooltip-action", (event) => {
       window.action = event.detail.name;
     });
-    window.discovery = JSContextMenu.createTooltipDiscovery(document.querySelector("main"), {
+    window.discovery = JSOverlay.createTooltipDiscovery(document.querySelector("main"), {
       delay: 0, getContent: () => row
     });
   });
@@ -615,28 +615,28 @@ test("rounded blocks, rows and content rows clip children to the radius", async 
     document.body.style.margin = "0";
     document.body.style.background = "#888888";
     const block = document.createElement("div");
-    block.className = "jscm-block";
+    block.className = "jso-block";
     block.style.cssText = "position:fixed;left:20px;top:20px;width:180px;height:48px;border-radius:16px;background:#fff";
     const blockChild = document.createElement("div");
     blockChild.style.cssText = "background:#ff0000;width:100%;height:48px";
     block.append(blockChild);
 
     const row = document.createElement("div");
-    row.className = "jscm-row";
+    row.className = "jso-row";
     row.style.cssText = "position:fixed;left:20px;top:90px;width:180px;height:48px;border-radius:16px;background:#fff";
     const rowChild = document.createElement("div");
     rowChild.style.cssText = "background:#ff0000;width:100%;height:48px";
     row.append(rowChild);
 
     const content = document.createElement("div");
-    content.className = "jscm-content-row";
+    content.className = "jso-content-row";
     content.style.cssText = "position:fixed;left:20px;top:160px;width:180px;height:48px;border-radius:16px;background:#fff";
     const contentChild = document.createElement("div");
     contentChild.style.cssText = "background:#ff0000;width:100%;height:48px";
     content.append(contentChild);
 
     const scrolling = document.createElement("div");
-    scrolling.className = "jscm-block jscm-scroll";
+    scrolling.className = "jso-block jso-scroll";
     scrolling.style.cssText = "position:fixed;left:20px;top:230px;width:180px;height:40px;border-radius:16px";
     const tall = document.createElement("div");
     tall.style.height = "120px";
@@ -645,7 +645,7 @@ test("rounded blocks, rows and content rows clip children to the radius", async 
     document.body.append(block, row, content, scrolling);
   });
 
-  for (const selector of [".jscm-block:not(.jscm-scroll)", ".jscm-row", ".jscm-content-row"]) {
+  for (const selector of [".jso-block:not(.jso-scroll)", ".jso-row", ".jso-content-row"]) {
     const sample = await page.locator(selector).evaluate((element) => {
       const child = element.firstElementChild;
       const rect = element.getBoundingClientRect();
@@ -665,5 +665,5 @@ test("rounded blocks, rows and content rows clip children to the radius", async 
     expect(sample.centerHitsChild).toBe(true);
   }
 
-  await expect(page.locator(".jscm-scroll")).toHaveCSS("overflow-y", "auto");
+  await expect(page.locator(".jso-scroll")).toHaveCSS("overflow-y", "auto");
 });

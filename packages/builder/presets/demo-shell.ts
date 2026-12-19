@@ -13,7 +13,7 @@ import type {
   MenuItemStyle,
   MenuSize,
   MenuTheme
-} from "@octolo/js-contextmenu";
+} from "@octolo/js-overlay";
 import {
   appearanceColorPreset,
   appearancePresetRadiusPx,
@@ -23,7 +23,6 @@ import type { AppearanceColorPreset } from "../src/appearance-presets.ts";
 import {
   contrastRatio,
   createPaletteItemStyle,
-  finalizePaletteItemStyle,
   parseHexColor,
   toHex
 } from "../src/palette.ts";
@@ -79,12 +78,16 @@ interface PresetSelectorHandle {
   destroy(): void;
 }
 
-const preferencesKey = "jscm-demo-preferences";
+const preferencesKey = "jso-demo-preferences";
 // r2: drop advanced color locks left by the old global palette push.
 // r3: advanced surface colors left global UI; strip any leftover locks again.
 // r4: radius / blur global fields are px (older prefs stored rem).
 // r5: opacity and blur belong to the theme; drop them from saved itemStyle.
-const preferencesRevision = 5;
+// r6: global itemStyle no longer stores surface colors; strip leftover locks.
+const preferencesRevision = 6;
+const surfaceColorKeys = [
+  "background", "borderColor", "color", "hoverBackground", "hoverColor"
+] as const;
 const rootFontSizePx = 16;
 /** Neutral swatch for empty optional pickers — never theme black / palette fills. */
 const automaticPickerSwatch = "#cbd5e1";
@@ -120,7 +123,7 @@ const frameworks: PresetSummary[] = [
     id: "vanilla-classic",
     title: "Vanilla (classic)",
     category: "Framework",
-    description: "HTML script tags and the global JSContextMenu API."
+    description: "HTML script tags and the global JSOverlay API."
   },
   {
     id: "react",
@@ -138,6 +141,37 @@ const frameworks: PresetSummary[] = [
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function fieldName(name: string): string {
+  return name.endsWith(".value") ? name.slice(0, -".value".length) : name;
+}
+
+function resetPresetControl(target: EventTarget | null): HTMLElement | null {
+  if (!(target instanceof HTMLElement)) return null;
+  if (target.dataset.fieldServiceAction === "resetPreset") return target;
+  const control = target.closest<HTMLElement>(
+    '[data-field-service="resetPreset"], [data-field-service-action="resetPreset"]'
+  );
+  return control;
+}
+
+function consumeResetPreset(target: EventTarget | null): boolean {
+  const control = resetPresetControl(target);
+  if (!control) return false;
+  if (control instanceof HTMLInputElement && control.type === "checkbox") {
+    if (!control.checked) return false;
+    control.checked = false;
+  }
+  return true;
+}
+
+function flattenFormValues(values: FormValues): FormValues {
+  const next: FormValues = {};
+  for (const [key, value] of Object.entries(values)) {
+    next[key] = isRecord(value) && "value" in value ? value.value as FormValues[string] : value;
+  }
+  return next;
 }
 
 function isHexColor(value: unknown): value is string {
@@ -158,17 +192,61 @@ function isOneOf<Value extends string>(
   return typeof value === "string" && values.includes(value as Value);
 }
 
-function stripSurfaceTreatment(style: MenuItemStyle): MenuItemStyle {
+function stripAdvancedColorLocks(style: MenuItemStyle): MenuItemStyle {
   const next = { ...style };
-  for (const key of styleOpacityKeys) delete next[key];
-  for (const key of styleBlurKeys) delete next[key];
+  for (const key of surfaceColorKeys) delete next[key];
   return next;
 }
 
-function stripAdvancedColorLocks(style: MenuItemStyle): MenuItemStyle {
-  const next = stripSurfaceTreatment(style);
-  for (const key of styleColorKeys) delete next[key];
-  return next;
+const workspaceViews = [
+  "builder",
+  "playground",
+  "code",
+  "builder-playground",
+  "builder-code",
+  "playground-code",
+  "all",
+  "none"
+] as const satisfies readonly DemoView[];
+
+function readPreferenceFlags(
+  parsed: Record<string, unknown>,
+  preferences: DemoPreferences
+): void {
+  for (const key of ["wrapLabels", "closeOnMouseLeave"] as const) {
+    if (parsed[key] === undefined) continue;
+    if (typeof parsed[key] !== "boolean") {
+      throw new TypeError(`Invalid ${key} preference`);
+    }
+    preferences[key] = parsed[key];
+  }
+}
+
+function readPreferenceView(
+  parsed: Record<string, unknown>,
+  preferences: DemoPreferences
+): void {
+  if (parsed.view === undefined) return;
+  if (!isOneOf(parsed.view, workspaceViews)) {
+    throw new TypeError("Invalid workspace view preference");
+  }
+  preferences.view = parsed.view;
+}
+
+function migratePreferences(
+  preferences: DemoPreferences,
+  storedRevision: number
+): boolean {
+  if (storedRevision >= preferencesRevision) return false;
+  if (preferences.itemStyle) {
+    const style = stripAdvancedColorLocks(preferences.itemStyle);
+    preferences.itemStyle = Object.keys(style).length ? style : undefined;
+  }
+  // r3 and earlier stored menuRadius in rem.
+  if (storedRevision < 4 && preferences.menuRadius !== undefined) {
+    preferences.menuRadius = preferences.menuRadius * rootFontSizePx;
+  }
+  return true;
 }
 
 function readPreferences(): { preferences: DemoPreferences; migrated: boolean } {
@@ -201,46 +279,12 @@ function readPreferences(): { preferences: DemoPreferences; migrated: boolean } 
     const style = readStoredItemStyle(parsed.itemStyle);
     if (Object.keys(style).length) preferences.itemStyle = style;
   }
-  for (const key of ["wrapLabels", "closeOnMouseLeave"] as const) {
-    if (parsed[key] !== undefined) {
-      if (typeof parsed[key] !== "boolean") {
-        throw new TypeError(`Invalid ${key} preference`);
-      }
-      preferences[key] = parsed[key];
-    }
-  }
-  if (parsed.view !== undefined) {
-    if (!isOneOf(parsed.view, [
-      "builder",
-      "playground",
-      "code",
-      "builder-playground",
-      "builder-code",
-      "playground-code",
-      "all",
-      "none"
-    ])) {
-      throw new TypeError("Invalid workspace view preference");
-    }
-    preferences.view = parsed.view;
-  }
+  readPreferenceFlags(parsed, preferences);
+  readPreferenceView(parsed, preferences);
   const storedRevision = typeof parsed.preferencesRevision === "number"
     ? parsed.preferencesRevision
     : 0;
-  let migrated = false;
-  if (storedRevision < preferencesRevision) {
-    if (preferences.itemStyle) {
-      const style = storedRevision < 4
-        ? stripAdvancedColorLocks(preferences.itemStyle)
-        : stripSurfaceTreatment(preferences.itemStyle);
-      preferences.itemStyle = Object.keys(style).length ? style : undefined;
-    }
-    // r3 and earlier stored menuRadius in rem.
-    if (storedRevision < 4 && preferences.menuRadius !== undefined) {
-      preferences.menuRadius = preferences.menuRadius * rootFontSizePx;
-    }
-    migrated = true;
-  }
+  const migrated = migratePreferences(preferences, storedRevision);
   preferences.preferencesRevision = preferencesRevision;
   return { preferences, migrated };
 }
@@ -279,20 +323,6 @@ function readStoredRadius(value: unknown): number | undefined {
   throw new TypeError("Invalid menu radius preference");
 }
 
-const styleColorKeys = [
-  "background", "borderColor", "color", "hoverBackground", "hoverColor"
-] as const;
-
-const styleOpacityKeys = [
-  "backgroundOpacity", "borderColorOpacity", "colorOpacity",
-  "hoverBackgroundOpacity", "hoverColorOpacity"
-] as const;
-
-const styleBlurKeys = [
-  "backgroundBlur", "borderColorBlur", "colorBlur",
-  "hoverBackgroundBlur", "hoverColorBlur"
-] as const;
-
 function readStoredItemStyle(value: unknown): MenuItemStyle {
   if (!isRecord(value)) {
     throw new TypeError("Invalid menu item style preference");
@@ -300,9 +330,6 @@ function readStoredItemStyle(value: unknown): MenuItemStyle {
   const style: MenuItemStyle = {};
   readStoredBorderWidth(value, style);
   readStoredTextStyles(value, style);
-  readStoredStyleColors(value, style);
-  readStoredStyleOpacities(value, style);
-  readStoredStyleBlurs(value, style);
   return style;
 }
 
@@ -332,49 +359,6 @@ function readStoredTextStyles(
   }
 }
 
-function readStoredStyleColors(
-  value: Record<string, unknown>,
-  style: MenuItemStyle
-): void {
-  for (const key of styleColorKeys) {
-    const color = value[key];
-    if (color === undefined) continue;
-    if (!isHexColor(color)) {
-      throw new TypeError(`Invalid ${key} menu style preference`);
-    }
-    style[key] = color;
-  }
-}
-
-function readStoredStyleOpacities(
-  value: Record<string, unknown>,
-  style: MenuItemStyle
-): void {
-  for (const key of styleOpacityKeys) {
-    const opacity = value[key];
-    if (opacity === undefined) continue;
-    if (typeof opacity !== "number" || !Number.isFinite(opacity) ||
-      opacity < 0 || opacity > 1) {
-      throw new TypeError(`Invalid ${key} menu style preference`);
-    }
-    style[key] = opacity;
-  }
-}
-
-function readStoredStyleBlurs(
-  value: Record<string, unknown>,
-  style: MenuItemStyle
-): void {
-  for (const key of styleBlurKeys) {
-    const blur = value[key];
-    if (blur === undefined) continue;
-    if (typeof blur !== "string" || !blur.trim()) {
-      throw new TypeError(`Invalid ${key} menu style preference`);
-    }
-    style[key] = blur;
-  }
-}
-
 function savePreferences(preferences: DemoPreferences): void {
   localStorage.setItem(preferencesKey, JSON.stringify(preferences));
 }
@@ -383,7 +367,7 @@ function clearDemoLocalStorage(): void {
   const keys: string[] = [];
   for (let index = 0; index < localStorage.length; index += 1) {
     const key = localStorage.key(index);
-    if (key?.startsWith("jscm-demo")) keys.push(key);
+    if (key?.startsWith("jso-demo")) keys.push(key);
   }
   for (const key of keys) localStorage.removeItem(key);
 }
@@ -439,13 +423,33 @@ function readDimension(value: unknown, name: string): number | undefined {
   return dimension;
 }
 
+function matchedAppearancePreset(
+  preferences: DemoPreferences
+): AppearanceColorPreset | undefined {
+  const id = matchAppearanceColorPreset({
+    theme: preferences.menuTheme ?? "default",
+    radius: preferences.menuRadius === undefined
+      ? undefined
+      : `${preferences.menuRadius}px`,
+    itemStyle: preferences.itemStyle,
+    primaryColor: preferences.primaryColor ?? "",
+    secondaryColor: preferences.secondaryColor ?? ""
+  });
+  return id ? appearanceColorPreset(id) : undefined;
+}
+
+function overlayColorScheme(preferences: DemoPreferences): DemoScheme {
+  return matchedAppearancePreset(preferences)?.colorScheme ??
+    preferences.demoScheme ?? "auto";
+}
+
 function getSettingsFormValues(
   preferences: DemoPreferences
 ): FormValues {
   const style = preferences.itemStyle ?? {};
   const values: FormValues = {
     theme: preferences.menuTheme ?? "default",
-    colorScheme: preferences.demoScheme ?? "auto",
+    colorScheme: overlayColorScheme(preferences),
     size: preferences.menuSize ?? "normal",
     radius: preferences.menuRadius ?? "",
     borderWidth: style.borderWidth ?? "",
@@ -456,20 +460,8 @@ function getSettingsFormValues(
       primaryColor: preferences.primaryColor,
       secondaryColor: preferences.secondaryColor
     }),
-    ...Object.fromEntries(styleColorKeys.map((key) => [key, style[key] ?? ""])),
-    ...resolvedColorFormValues(preferences, style)
+    ...resolvedColorFormValues(preferences)
   };
-  // Optional pickers must not look "filled" with theme/palette probes (e.g. theme
-  // none + dark → black). Neutral swatch when empty; contrast companions only
-  // when a related fill is explicitly set.
-  const suggestedDefaults: Partial<Record<(typeof styleColorKeys)[number], string>> =
-    {};
-  if (isHexColor(values.background) && !values.color) {
-    suggestedDefaults.color = contrastText(values.background);
-  }
-  if (isHexColor(values.hoverBackground) && !values.hoverColor) {
-    suggestedDefaults.hoverColor = contrastText(values.hoverBackground);
-  }
   return {
     ...values,
     colorPreset: matchAppearanceColorPreset({
@@ -477,21 +469,8 @@ function getSettingsFormValues(
       radius: radiusSetting(values.radius),
       itemStyle: readItemStyleSettings(values),
       ...paletteMatchColors(values)
-    }),
-    ...Object.fromEntries(styleColorKeys.map((key) => {
-      const explicit = values[key];
-      if (typeof explicit === "string" && explicit !== "") {
-        return [`${key}Default`, explicit];
-      }
-      return [`${key}Default`, suggestedDefaults[key] ?? automaticPickerSwatch];
-    }))
+    })
   };
-}
-
-function clearAdvancedColorValues(values: FormValues): FormValues {
-  const next = { ...values };
-  for (const key of styleColorKeys) next[key] = "";
-  return next;
 }
 
 function paletteMatchColors(values: FormValues): {
@@ -513,7 +492,7 @@ function applyColorPresetValues(
   values: FormValues,
   preset: AppearanceColorPreset
 ): FormValues {
-  const next = clearAdvancedColorValues({
+  const next = {
     ...values,
     theme: preset.theme,
     primaryColor: preset.primaryColor,
@@ -523,24 +502,21 @@ function applyColorPresetValues(
     bold: preset.itemStyle.bold === true,
     italic: preset.itemStyle.italic === true,
     underline: preset.itemStyle.underline === true,
-    colorPreset: preset.id
-  });
+    colorPreset: preset.id,
+    colorScheme: preset.colorScheme ?? values.colorScheme
+  };
   const radiusPx = appearancePresetRadiusPx(preset.radius);
   next.radius = radiusPx === undefined ? "" : Math.round(radiusPx);
-  for (const key of styleColorKeys) {
-    next[key] = preset.itemStyle[key] ?? "";
-  }
   return next;
 }
 
 function resolvedColorFormValues(
-  preferences: DemoPreferences,
-  style: MenuItemStyle
+  preferences: DemoPreferences
 ): FormValues {
   const probe = createColorProbe(preferences);
   document.body.append(probe);
   try {
-    return resolveColorFormValues(probe, preferences, style);
+    return resolveColorFormValues(probe, preferences);
   } finally {
     probe.remove();
   }
@@ -548,17 +524,16 @@ function resolvedColorFormValues(
 
 function createColorProbe(preferences: DemoPreferences): HTMLDivElement {
   const probe = document.createElement("div");
-  probe.className = "jscm-context-menu";
-  probe.dataset.jscmTheme = preferences.menuTheme ?? "default";
-  probe.dataset.jscmColorScheme = preferences.demoScheme ?? "auto";
+  probe.className = "jso-context-menu";
+  probe.dataset.jsoTheme = preferences.menuTheme ?? "default";
+  probe.dataset.jsoColorScheme = overlayColorScheme(preferences);
   probe.style.cssText = "position:fixed;visibility:hidden;pointer-events:none";
   return probe;
 }
 
 function resolveColorFormValues(
   probe: HTMLElement,
-  preferences: DemoPreferences,
-  style: MenuItemStyle
+  preferences: DemoPreferences
 ): FormValues {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1;
@@ -566,12 +541,7 @@ function resolveColorFormValues(
   if (!context) throw new Error("Unable to resolve settings colors");
   const colors = {
     primaryColor: preferences.primaryColor ?? "var(--demo-accent)",
-    secondaryColor: preferences.secondaryColor ?? "var(--demo-text)",
-    background: style.background ?? "var(--jscm-bg)",
-    borderColor: style.borderColor ?? "var(--jscm-border)",
-    color: style.color ?? "var(--jscm-color)",
-    hoverBackground: style.hoverBackground ?? "var(--jscm-hover-bg)",
-    hoverColor: style.hoverColor ?? "var(--jscm-hover-color)"
+    secondaryColor: preferences.secondaryColor ?? "var(--demo-text)"
   };
   const values: FormValues = {};
   for (const [name, color] of Object.entries(colors)) {
@@ -595,14 +565,9 @@ function resolveColorValue(
   if (red === undefined || green === undefined || blue === undefined) {
     throw new Error("Unable to read settings colors");
   }
-  // Primary/secondary probe into *Default only — never overwrite the control
-  // value while disabled, or the swatch looks "set" without enabling the palette.
-  const key = styleColorKeys.some((styleKey) => styleKey === name) ||
-    name === "primaryColor" || name === "secondaryColor"
-    ? `${name}Default`
-    : name;
-  const resolvedColor = toHex([red, green, blue]);
-  values[key] = resolvedColor;
+  // Probe into *Default only — never overwrite the control value while
+  // disabled, or the swatch looks "set" without enabling the palette.
+  values[`${name}Default`] = toHex([red, green, blue]);
 }
 
 function colorFormValues(
@@ -623,12 +588,6 @@ function readItemStyleSettings(values: FormValues): MenuItemStyle {
   if (borderWidth !== undefined) itemStyle.borderWidth = borderWidth;
   for (const key of ["bold", "italic", "underline"] as const) {
     if (values[key] === true) itemStyle[key] = true;
-  }
-  for (const key of styleColorKeys) {
-    const color = values[key];
-    if (color === "" || color === undefined) continue;
-    if (!isHexColor(color)) throw new TypeError(`Invalid ${key} color`);
-    itemStyle[key] = color;
   }
   return itemStyle;
 }
@@ -654,9 +613,6 @@ function resolveSettingsStyle(values: FormValues): MenuItemStyle {
     ? readPaletteColor(values, "primaryColor") : "";
   const secondaryColor = values.secondaryColorEnabled === true
     ? readPaletteColor(values, "secondaryColor") : "";
-  // Primary/secondary paint the runtime palette. Explicit advanced fields seed
-  // overrides; empty Automatic fields stay unset so they are not written back
-  // into the form as locked fills.
   const explicitStyle = readItemStyleSettings(values);
   const resolvedStyle = createPaletteItemStyle(
     explicitStyle,
@@ -688,17 +644,14 @@ function settingsToOptions(values: FormValues): Partial<ContextMenuBuilderOption
     throw new TypeError("Invalid menu theme setting");
   }
   if (!isMenuSize(size)) throw new TypeError("Invalid menu size setting");
-  // Runtime itemStyle comes from primary/secondary (+ explicit advanced only).
-  // Form Automatic fields stay empty; generated fills are not written to prefs.
-  const explicitStyle = readItemStyleSettings(values);
-  const resolvedStyle = finalizePaletteItemStyle(
-    resolveSettingsStyle(values),
-    explicitStyle,
-    { theme }
-  );
+  // Runtime itemStyle comes from primary/secondary. Generated fills stay
+  // runtime-only and are not written back into saved preferences.
+  const resolvedStyle = resolveSettingsStyle(values);
+  const colorScheme = values.colorScheme;
   const options: Partial<ContextMenuBuilderOptions> = {
     theme,
     size,
+    ...(isOneOf(colorScheme, ["auto", "light", "dark"]) ? { colorScheme } : {}),
     ...(radius === undefined ? {} : { radius: `${radius}px` }),
     ...(Object.keys(resolvedStyle).length
       ? { itemStyle: resolvedStyle }
@@ -741,61 +694,44 @@ function setSettingsFormValues(
   }
 }
 
+function setPaletteColorControl(
+  control: HTMLInputElement,
+  values: FormValues,
+  name: string,
+  value: FormValues[string]
+): void {
+  const enabled = values[`${name}Enabled`] === true;
+  const fallback = values[`${name}Default`];
+  control.value = enabled && typeof value === "string" && value !== ""
+    ? value
+    : (typeof fallback === "string" ? fallback : automaticPickerSwatch);
+  control.closest(".demo-settings-color")?.classList.toggle(
+    "demo-settings-color-unset",
+    !enabled
+  );
+}
+
 function setSettingsFormValue(
   form: HTMLFormElement,
   values: FormValues,
   name: string,
   value: FormValues[string]
 ): void {
-  const control = form.elements.namedItem(name);
+  const control = form.elements.namedItem(name)
+    ?? form.elements.namedItem(`${name}.value`);
   if (control instanceof HTMLInputElement && control.type === "checkbox") {
     control.checked = value === true;
     return;
   }
-  if (control instanceof HTMLInputElement && control.type === "text" &&
-    styleColorKeys.some((key) => key === name)) {
-    setColorFormValue(form, control, values, name, value);
-    return;
-  }
   if (control instanceof HTMLInputElement && control.type === "color" &&
     (name === "primaryColor" || name === "secondaryColor")) {
-    const enabled = values[`${name}Enabled`] === true;
-    const fallback = values[`${name}Default`];
-    control.value = enabled && typeof value === "string" && value !== ""
-      ? value
-      : (typeof fallback === "string" ? fallback : automaticPickerSwatch);
-    control.closest(".demo-settings-color")?.classList.toggle(
-      "demo-settings-color-unset",
-      !enabled
-    );
+    setPaletteColorControl(control, values, name, value);
     return;
   }
   if (control instanceof HTMLInputElement ||
     control instanceof HTMLSelectElement ||
     control instanceof HTMLTextAreaElement) {
     control.value = value === undefined ? "" : String(value);
-  }
-}
-
-function setColorFormValue(
-  form: HTMLFormElement,
-  input: HTMLInputElement,
-  values: FormValues,
-  name: string,
-  value: FormValues[string]
-): void {
-  const explicit = typeof value === "string" ? value : "";
-  input.value = explicit;
-  const picker = form.elements.namedItem(`${name}Picker`);
-  if (!(picker instanceof HTMLInputElement)) return;
-  const override = styleColorKeys.some((key) => key === name) && explicit !== "";
-  const fallback = values[`${name}Default`];
-  picker.value = override
-    ? explicit
-    : (typeof fallback === "string" ? fallback : automaticPickerSwatch);
-  const block = picker.closest(".demo-settings-color-override");
-  if (block instanceof HTMLElement) {
-    block.dataset.automatic = override ? "false" : "true";
   }
 }
 
@@ -816,62 +752,70 @@ function createSettingsForm(
   };
   // Sync picker automatic state (data-automatic) after the initial render.
   setSettingsFormValues(form, values);
-  const handleChange = (event: Event) => {
-    if (!form.reportValidity()) return;
-    // Keep in-memory advanced keys from color presets; they are not form fields.
-    const fromForm = readForm(form);
-    let next = { ...values, ...fromForm };
-    for (const key of styleColorKeys) {
-      if (!(key in fromForm)) next[key] = values[key] ?? "";
-    }
-    const target = event.target;
-    if (target instanceof HTMLSelectElement && target.name === "colorPreset") {
-      const selected = target.value;
-      const preset = selected
-        ? appearanceColorPreset(selected)
-        : undefined;
-      // Named presets may still carry surface colors into prefs/runtime.
-      // Custom / none clears those locks; individual overrides live on components.
-      next = preset
-        ? applyColorPresetValues({ ...next, colorPreset: selected }, preset)
-        : clearAdvancedColorValues({
-          ...next,
-          colorPreset: "",
-          primaryColorEnabled: false,
-          secondaryColorEnabled: false
-        });
-      setValues(onChange(next));
-      return;
-    }
-    if (target instanceof HTMLSelectElement && target.name === "theme") {
-      next.colorPreset = "";
-    }
-    if (target instanceof HTMLInputElement && target.type === "color") {
-      next[`${target.name}Enabled`] = true;
-      if (target.name === "primaryColor" && values.background === values.primaryColor) {
-        next.background = next.primaryColor;
-      }
-      if (target.name === "secondaryColor" && values.color === values.secondaryColor) {
-        next.color = next.secondaryColor;
-      }
-    }
+  const resetPalette = () => {
+    setValues(onChange({
+      ...values,
+      colorPreset: "",
+      primaryColorEnabled: false,
+      secondaryColorEnabled: false
+    }));
+  };
+  const mergeSettingsFormChange = (): FormValues => {
+    const fromForm = flattenFormValues(readForm(form));
+    return { ...values, ...fromForm };
+  };
+  const applyColorPresetChange = (next: FormValues, selected: string): FormValues => {
+    const preset = selected ? appearanceColorPreset(selected) : undefined;
+    return preset
+      ? applyColorPresetValues({ ...next, colorPreset: selected }, preset)
+      : {
+        ...next,
+        colorPreset: "",
+        primaryColorEnabled: false,
+        secondaryColorEnabled: false
+      };
+  };
+  const applyPaletteColorInput = (
+    next: FormValues,
+    target: EventTarget | null
+  ): void => {
+    if (!(target instanceof HTMLInputElement) || target.type !== "color") return;
+    next[`${fieldName(target.name)}Enabled`] = true;
+  };
+  const rematchColorPreset = (next: FormValues): void => {
     next.colorPreset = matchAppearanceColorPreset({
       theme: typeof next.theme === "string" ? next.theme : "default",
       radius: radiusSetting(next.radius),
       itemStyle: readItemStyleSettings(next),
       ...paletteMatchColors(next)
     });
+  };
+  const applySettingsChange = (event: Event) => {
+    if (!form.reportValidity()) return;
+    const next = mergeSettingsFormChange();
+    const target = event.target;
+    if (target instanceof HTMLSelectElement && fieldName(target.name) === "colorPreset") {
+      setValues(onChange(applyColorPresetChange(next, target.value)));
+      return;
+    }
+    if (target instanceof HTMLSelectElement && fieldName(target.name) === "theme") {
+      next.colorPreset = "";
+    }
+    applyPaletteColorInput(next, target);
+    rematchColorPreset(next);
     setValues(onChange(next));
+  };
+  const handleChange = (event: Event) => {
+    if (consumeResetPreset(event.target)) {
+      resetPalette();
+      return;
+    }
+    applySettingsChange(event);
   };
   const handleReset = (event: Event) => {
     if (!(event instanceof CustomEvent) || !isRecord(event.detail) ||
       event.detail.action !== "resetPreset") return;
-    setValues(onChange(clearAdvancedColorValues({
-      ...values,
-      colorPreset: "",
-      primaryColorEnabled: false,
-      secondaryColorEnabled: false
-    })));
+    resetPalette();
   };
   host.addEventListener("change", handleChange, true);
   host.addEventListener("jdf-service-action", handleReset);
@@ -924,20 +868,27 @@ function createSearchableSelector(
         optionDisplay: "stacked",
         selectedDisplay: "stacked",
         services: onReset ? [{
-          type: "button",
+          type: "checkbox",
           name: "resetPreset",
           title: "Reset preset",
           position: "left",
-          icon: { text: "↻" }
+          stateIcons: {
+            false: { text: "↻" },
+            true: { text: "↻" }
+          }
         }] : [],
         search: true,
         value
       }
     ]
   });
-  const handleChange = () => {
+  const handleChange = (event: Event) => {
+    if (consumeResetPreset(event.target)) {
+      onReset?.();
+      return;
+    }
     if (!form) return;
-    const value = readForm(form)[fieldName];
+    const value = flattenFormValues(readForm(form))[fieldName];
     if (typeof value === "string" && value && value !== selectedId) {
       selectedId = value;
       onChange(value);
@@ -945,8 +896,7 @@ function createSearchableSelector(
   };
   host.addEventListener("change", handleChange, true);
   const handleReset = (event: Event) => {
-    if (event.target instanceof HTMLElement &&
-      event.target.dataset.fieldServiceAction === "resetPreset") onReset?.();
+    if (consumeResetPreset(event.target)) onReset?.();
   };
   host.addEventListener("jdf-service-action", handleReset);
   const mount = (value: string) => {
@@ -1021,9 +971,9 @@ export function initializeDemoShell(): {
   header.className = "demo-header";
   header.innerHTML = `
     <div class="demo-header-inner">
-      <a class="demo-brand" href="./index.html" aria-label="js-contextmenu presets">
+      <a class="demo-brand" href="./index.html" aria-label="js-overlay presets">
         <span class="demo-brand-mark" aria-hidden="true">J</span>
-        <span class="demo-brand-copy"><strong>js-contextmenu</strong><small>Interactive lab</small></span>
+        <span class="demo-brand-copy"><strong>js-overlay</strong><small>Interactive lab</small></span>
       </a>
       <div class="demo-header-spacer"></div>
       <div class="demo-header-controls">
@@ -1079,7 +1029,7 @@ export function initializeDemoShell(): {
     <p class="demo-drawer-intro">Shared defaults. Component settings take priority.</p>
     <div class="demo-settings-form"></div>`;
 
-  document.body.classList.add("jscm-demo");
+  document.body.classList.add("jso-demo");
   document.body.prepend(header, backdrop, drawer);
   const presetContent = document.querySelector(".demo-preset-content");
   if (presetContent instanceof HTMLElement) {
@@ -1130,7 +1080,7 @@ export function initializeDemoShell(): {
       settingsForm.setValues(getSettingsFormValues(preferences));
     }
     document.dispatchEvent(
-      new CustomEvent("jscm-demo:schemechange", { detail: scheme })
+      new CustomEvent("jso-demo:schemechange", { detail: scheme })
     );
     savePreferences(preferences);
   }
@@ -1138,7 +1088,7 @@ export function initializeDemoShell(): {
   function dispatchDefaultsChange(): void {
     const formValues = getSettingsFormValues(preferences);
     document.dispatchEvent(
-      new CustomEvent("jscm-demo:defaultschange", {
+      new CustomEvent("jso-demo:defaultschange", {
         detail: {
           colorScheme: preferences.demoScheme ?? "auto",
           ...settingsToOptions(formValues),
@@ -1263,10 +1213,7 @@ export function initializeDemoShell(): {
   return {
     settingsButton,
     getBuilderOptions() {
-      return {
-        colorScheme: preferences.demoScheme ?? "auto",
-        ...settingsToOptions(getSettingsFormValues(preferences))
-      };
+      return settingsToOptions(getSettingsFormValues(preferences));
     },
     createSelector(host, label, options, selectedId, onChange, onReset) {
       return createSearchableSelector(

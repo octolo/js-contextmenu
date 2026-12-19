@@ -18,10 +18,10 @@ test.beforeEach(async ({ page }) => {
   `);
   await page.addStyleTag({ path: resolve("packages/core/src/base.css") });
   await page.addScriptTag({
-    path: resolve("packages/core/browser/js-contextmenu.js")
+    path: resolve("packages/core/browser/js-overlay.js")
   });
   await page.evaluate(() => {
-    window.lightbox = JSContextMenu.createLightbox(
+    window.lightbox = JSOverlay.createLightbox(
       document.querySelector("#image"),
       { label: "Image viewer" }
     );
@@ -35,7 +35,7 @@ test("opens an accessible modal and constrains media to the viewport", async ({ 
 
   const lightbox = page.getByRole("dialog", { name: "Image viewer" });
   await expect(lightbox).toBeVisible();
-  await expect(lightbox).toHaveClass(/jscm-lightbox/);
+  await expect(lightbox).toHaveClass(/jso-lightbox/);
   await expect(page.getByRole("img", { name: "A mountain at sunset" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Close image viewer" })).toBeFocused();
   const bounds = await page.locator("#image").boundingBox();
@@ -57,7 +57,7 @@ test("closes on backdrop by default and supports disabling backdrop dismissal", 
 
   await page.evaluate(() => {
     window.lightbox.destroy();
-    window.lightbox = JSContextMenu.createLightbox(
+    window.lightbox = JSOverlay.createLightbox(
       document.querySelector("#image"),
       { label: "Image viewer", closeOnBackdrop: false }
     );
@@ -77,14 +77,14 @@ test("destroy restores content and removes the close control", async ({ page }) 
   });
 
   await expect(page.locator("#origin #image")).toBeVisible();
-  await expect(page.locator(".jscm-lightbox-layer")).toHaveCount(0);
-  await expect(page.locator(".jscm-lightbox-close")).toHaveCount(0);
+  await expect(page.locator(".jso-lightbox-layer")).toHaveCount(0);
+  await expect(page.locator(".jso-lightbox-close")).toHaveCount(0);
 });
 
 test("rejects an invalid close label before moving content", async ({ page }) => {
   await page.evaluate(() => window.lightbox.destroy());
   await expect(page.evaluate(() => {
-    JSContextMenu.createLightbox(
+    JSOverlay.createLightbox(
       document.querySelector("#image"),
       { label: "Image viewer", closeLabel: " " }
     );
@@ -93,7 +93,7 @@ test("rejects an invalid close label before moving content", async ({ page }) =>
     "id",
     "origin"
   );
-  await expect(page.locator(".jscm-dialog-layer")).toHaveCount(0);
+  await expect(page.locator(".jso-dialog-layer")).toHaveCount(0);
 });
 
 test("respects reduced-motion preferences", async ({ page }) => {

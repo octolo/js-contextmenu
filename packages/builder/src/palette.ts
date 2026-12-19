@@ -1,4 +1,4 @@
-import type { MenuItemStyle } from "@octolo/js-contextmenu";
+import type { MenuItemStyle } from "@octolo/js-overlay";
 
 export type RGB = [number, number, number];
 
@@ -52,6 +52,21 @@ export function contrastingColor(color: RGB, background: RGB, minimum = 4.5): st
   throw new Error("Unable to generate a contrasting text color");
 }
 
+function generatedPaletteBackground(
+  base: RGB,
+  secondary: RGB | undefined,
+  dark: boolean
+): string {
+  // Light secondary (e.g. rose + white) keeps a brand-tinted surface even when
+  // the surrounding UI chrome is dark — do not crush primary into near-black.
+  if (secondary && luminance(secondary) > 0.7) {
+    return toHex(mixColor(secondary, base, dark ? 0.82 : 0.88));
+  }
+  return toHex(mixColor(
+    base, dark ? [0, 0, 0] : [255, 255, 255], dark ? 0.18 : 0.12
+  ));
+}
+
 export function createPaletteItemStyle(
   style: MenuItemStyle,
   primaryValue: string,
@@ -67,17 +82,10 @@ export function createPaletteItemStyle(
 
   const text = secondary ?? base;
   const surface = secondary ? mixColor(base, secondary, 0.7) : base;
-  const dark = colorScheme === "dark";
   if (values.background === undefined) {
-    // Light secondary (e.g. rose + white) keeps a brand-tinted surface even when
-    // the surrounding UI chrome is dark — do not crush primary into near-black.
-    if (secondary && luminance(secondary) > 0.7) {
-      values.background = toHex(mixColor(secondary, base, dark ? 0.82 : 0.88));
-    } else {
-      values.background = toHex(mixColor(
-        base, dark ? [0, 0, 0] : [255, 255, 255], dark ? 0.18 : 0.12
-      ));
-    }
+    values.background = generatedPaletteBackground(
+      base, secondary, colorScheme === "dark"
+    );
   }
   const background = resolveBackground(values.background);
   values.borderColor ??= contrastingColor(surface, background, 3);
@@ -90,21 +98,4 @@ export function createPaletteItemStyle(
   values.badgeBackground ??= contrastingColor(surface, background, 3);
   values.badgeColor ??= contrastingColor(text, background);
   return values;
-}
-
-/**
- * Keep glass frosted: generated hover fills would cover the theme surface.
- * Surface, border and hover alphas stay in the glass theme.
- */
-export function finalizePaletteItemStyle(
-  generated: MenuItemStyle,
-  explicit: MenuItemStyle,
-  options: { theme?: string } = {}
-): MenuItemStyle {
-  const style = { ...generated };
-  if (options.theme === "glass" && explicit.hoverBackground === undefined) {
-    delete style.hoverBackground;
-    if (explicit.hoverColor === undefined) delete style.hoverColor;
-  }
-  return style;
 }

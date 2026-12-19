@@ -6,13 +6,13 @@ test.beforeEach(async ({ page }) => {
   await page.setContent("");
   await page.addStyleTag({ path: resolve("packages/core/src/base.css") });
   await page.addScriptTag({
-    path: resolve("packages/core/browser/js-contextmenu.js")
+    path: resolve("packages/core/browser/js-overlay.js")
   });
 });
 
 test("rich content and timed progress preserve the native action focus order", async ({ page }) => {
   await page.evaluate(() => {
-    window.snackbar = JSContextMenu.createSnackbar({
+    window.snackbar = JSOverlay.createSnackbar({
       label: "Report archived",
       detail: "You can undo this change.",
       inlineActions: [{ name: "details", label: "View details", icon: "ⓘ" }]
@@ -22,7 +22,7 @@ test("rich content and timed progress preserve the native action focus order", a
       action: { label: "Undo", onAction: () => { window.undone = true; } }
     });
   });
-  await expect(page.locator(".jscm-toast-progress")).toBeVisible();
+  await expect(page.locator(".jso-toast-progress")).toBeVisible();
   await expect(page.getByRole("status")).toContainText("You can undo this change.");
   await page.getByRole("button", { name: "View details" }).focus();
   await page.keyboard.press("Tab");
@@ -31,12 +31,12 @@ test("rich content and timed progress preserve the native action focus order", a
   await expect(page.getByRole("button", { name: "Dismiss notification" })).toBeFocused();
   await page.getByRole("button", { name: "Undo" }).click();
   expect(await page.evaluate(() => window.undone)).toBe(true);
-  await expect(page.locator(".jscm-toast")).toHaveCount(0);
+  await expect(page.locator(".jso-toast")).toHaveCount(0);
 });
 
 test("uses a bottom-center status region and runs its action", async ({ page }) => {
   await page.evaluate(() => {
-    window.snackbar = JSContextMenu.createSnackbar("Record archived", {
+    window.snackbar = JSOverlay.createSnackbar("Record archived", {
       duration: 0,
       action: {
         label: "Undo",
@@ -47,8 +47,8 @@ test("uses a bottom-center status region and runs its action", async ({ page }) 
     });
   });
 
-  const snackbar = page.locator(".jscm-toast");
-  await expect(page.locator(".jscm-toast-region-bottom-center")).toHaveCount(1);
+  const snackbar = page.locator(".jso-toast");
+  await expect(page.locator(".jso-toast-region-bottom-center")).toHaveCount(1);
   await expect(page.getByRole("status")).toHaveText("Record archived");
   await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
@@ -59,24 +59,24 @@ test("uses a bottom-center status region and runs its action", async ({ page }) 
 
 test("supports a snackbar without an action and configurable positions", async ({ page }) => {
   await page.evaluate(() => {
-    window.snackbar = JSContextMenu.createSnackbar("Saved", {
+    window.snackbar = JSOverlay.createSnackbar("Saved", {
       position: "top-center",
       duration: 0
     });
   });
 
-  await expect(page.locator(".jscm-toast-region-top-center")).toHaveCount(1);
+  await expect(page.locator(".jso-toast-region-top-center")).toHaveCount(1);
   await expect(page.getByRole("status")).toHaveText("Saved");
-  await expect(page.locator(".jscm-snackbar-action")).toHaveCount(0);
+  await expect(page.locator(".jso-snackbar-action")).toHaveCount(0);
   await page.evaluate(() => window.snackbar.close());
-  await expect(page.locator(".jscm-toast-region")).toHaveCount(0);
+  await expect(page.locator(".jso-toast-region")).toHaveCount(0);
 });
 
 test("leaves the snackbar open and surfaces an action error", async ({ page }) => {
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
   await page.evaluate(() => {
-    window.snackbar = JSContextMenu.createSnackbar("Failed action", {
+    window.snackbar = JSOverlay.createSnackbar("Failed action", {
       duration: 0,
       action: {
         label: "Retry",
@@ -88,16 +88,16 @@ test("leaves the snackbar open and surfaces an action error", async ({ page }) =
   });
 
   await page.getByRole("button", { name: "Retry" }).click();
-  await expect(page.locator(".jscm-toast")).toBeVisible();
+  await expect(page.locator(".jso-toast")).toBeVisible();
   expect(pageErrors).toContain("action failed");
 });
 
 test("rejects incomplete actions without creating a toast", async ({ page }) => {
-  await expect(page.evaluate(() => JSContextMenu.createSnackbar("Saved", {
+  await expect(page.evaluate(() => JSOverlay.createSnackbar("Saved", {
     action: {
       label: " ",
       onAction: () => {}
     }
   }))).rejects.toThrow("Snackbar action requires a label and callback");
-  await expect(page.locator(".jscm-toast-region")).toHaveCount(0);
+  await expect(page.locator(".jso-toast-region")).toHaveCount(0);
 });

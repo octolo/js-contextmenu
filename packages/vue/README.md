@@ -1,6 +1,6 @@
-# @octolo/js-contextmenu-vue
+# @octolo/js-overlay-vue
 
-Vue integration for `@octolo/js-contextmenu`, providing the `useContextMenu`
+Vue integration for `@octolo/js-overlay`, providing the `useContextMenu`
 composable, a `ContextMenuTrigger` component and the legacy `contextMenuMixin`.
 
 The mixin's `CtxMenuOpen(event, payload)` opens directly from the supplied event
@@ -15,13 +15,13 @@ For new Vue code, prefer `ContextMenuTrigger` or `useContextMenu`.
 ## Tooltip discovery
 
 Install `createTooltipPlugin` once on the app to register the native
-`v-jscm-tooltip` directive. The directive writes the shared core's
-`data-jscm-tooltip` attributes; the core keeps one delegated discovery manager
+`v-jso-tooltip` directive. The directive writes the shared core's
+`data-jso-tooltip` attributes; the core keeps one delegated discovery manager
 for the app and cleans up targets when Vue unmounts them:
 
 ```js
 import { createApp } from "vue";
-import { createTooltipPlugin } from "@octolo/js-contextmenu-vue";
+import { createTooltipPlugin } from "@octolo/js-overlay-vue";
 import App from "./App.vue";
 
 createApp(App)
@@ -34,9 +34,9 @@ createApp(App)
 ```
 
 ```vue
-<button v-jscm-tooltip="'A shared hint'">Help</button>
+<button v-jso-tooltip="'A shared hint'">Help</button>
 <button
-  v-jscm-tooltip="{
+  v-jso-tooltip="{
     text: 'An independent hint',
     mode: 'instance',
     position: ['top', 'bottom-left']
@@ -49,18 +49,18 @@ createApp(App)
 
 The directive accepts a text string or an object with `text`, optional
 `mode` (`"shared"` or `"instance"`) and optional ordered `position` values.
-Tooltip action events bubble from the target as `jscm:tooltip-action`.
+Tooltip action events bubble from the target as `jso:tooltip-action`.
 
 ## Context menu discovery
 
-Install `createContextMenuPlugin` to register the native `v-jscm-menu`
+Install `createContextMenuPlugin` to register the native `v-jso-menu`
 directive. Configure menu values through the core registry or `getMenu`; the
 directive adds the key and optional mode and placement attributes, while one
 delegated core manager handles the app's targets:
 
 ```js
 import { createApp } from "vue";
-import { createContextMenuPlugin } from "@octolo/js-contextmenu-vue";
+import { createContextMenuPlugin } from "@octolo/js-overlay-vue";
 import App from "./App.vue";
 
 createApp(App)
@@ -76,12 +76,12 @@ createApp(App)
 ```
 
 ```vue
-<button v-jscm-menu="'files'">Shared menu</button>
-<button v-jscm-menu="{ key: 'files', mode: 'instance', position: 'top' }">
+<button v-jso-menu="'files'">Shared menu</button>
+<button v-jso-menu="{ key: 'files', mode: 'instance', position: 'top' }">
   Independent menu
 </button>
 ```
 
-Actionless items emit a bubbling `jscm:menu-select` event with the selected
+Actionless items emit a bubbling `jso:menu-select` event with the selected
 menu, item, data and trigger in `event.detail`. Targets added by Vue are
 discovered automatically, and their instance menus are cleaned up on unmount.

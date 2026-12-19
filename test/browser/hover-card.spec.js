@@ -18,10 +18,10 @@ test.beforeEach(async ({ page }) => {
   `);
   await page.addStyleTag({ path: resolve("packages/core/src/base.css") });
   await page.addScriptTag({
-    path: resolve("packages/core/browser/js-contextmenu.js")
+    path: resolve("packages/core/browser/js-overlay.js")
   });
   await page.evaluate(() => {
-    window.hoverCard = JSContextMenu.createHoverCard(
+    window.hoverCard = JSOverlay.createHoverCard(
       document.querySelector("#trigger"),
       document.querySelector("#content"),
       { label: "Profile preview", openDelay: 100, closeDelay: 120 }
@@ -101,7 +101,7 @@ test("destroy cancels timers, restores content and trigger attributes", async ({
   await page.waitForTimeout(150);
 
   await expect(page.locator("#origin #content")).toBeVisible();
-  await expect(page.locator(".jscm-hover-card")).toHaveCount(0);
+  await expect(page.locator(".jso-hover-card")).toHaveCount(0);
   await expect(trigger).not.toHaveAttribute("aria-haspopup");
   await expect(trigger).not.toHaveAttribute("aria-expanded");
 });
@@ -109,14 +109,14 @@ test("destroy cancels timers, restores content and trigger attributes", async ({
 test("rejects invalid delays before moving content", async ({ page }) => {
   await page.evaluate(() => window.hoverCard.destroy());
   await expect(page.evaluate(() => {
-    JSContextMenu.createHoverCard(
+    JSOverlay.createHoverCard(
       document.querySelector("#trigger"),
       document.querySelector("#content"),
       { label: "Profile preview", openDelay: -1 }
     );
   })).rejects.toThrow("HoverCard open delay must be a non-negative finite number");
   await expect(page.evaluate(() => {
-    JSContextMenu.createHoverCard(
+    JSOverlay.createHoverCard(
       document.querySelector("#trigger"),
       document.querySelector("#content"),
       { label: "Profile preview", closeDelay: Number.POSITIVE_INFINITY }
@@ -126,5 +126,5 @@ test("rejects invalid delays before moving content", async ({ page }) => {
     "id",
     "origin"
   );
-  await expect(page.locator(".jscm-hover-card")).toHaveCount(0);
+  await expect(page.locator(".jso-hover-card")).toHaveCount(0);
 });

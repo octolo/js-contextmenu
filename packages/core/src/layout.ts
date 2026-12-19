@@ -42,15 +42,15 @@ export function createLayoutElement(
   cleanups.set(element, []);
   element.className = [
     className, options.className,
-    options.grow ? "jscm-grow" : "",
-    options.scroll ? "jscm-scroll" : ""
+    options.grow ? "jso-grow" : "",
+    options.scroll ? "jso-scroll" : ""
   ].filter(Boolean).join(" ");
   if (columns !== undefined) {
     if (!Number.isSafeInteger(columns) || columns < 1) {
       throw new TypeError("columns must be a positive safe integer");
     }
-    element.dataset.jscmColumns = String(columns);
-    element.style.setProperty("--jscm-columns", String(columns));
+    element.dataset.jsoColumns = String(columns);
+    element.style.setProperty("--jso-columns", String(columns));
   }
   for (const child of children) element.appendChild(child);
   return element;
@@ -72,19 +72,19 @@ export function applyLayoutSpacing(element: HTMLElement, options: LayoutOptions)
   if (!["top", "right", "bottom", "left", "all"].includes(options.border)) {
     throw new TypeError("Layout border must be an edge or all");
   }
-  element.dataset.jscmBorder = options.border;
+  element.dataset.jsoBorder = options.border;
 }
 
 export function createRow(
   children: readonly Node[] = [],
   options: RowOptions = {}
 ): LayoutElement {
-  return createLayoutElement("jscm-row", children, options, options.columns);
+  return createLayoutElement("jso-row", children, options, options.columns);
 }
 
 export function createBlock(
   children: readonly Node[] = [],
   options: LayoutOptions = {}
 ): LayoutElement {
-  return createLayoutElement("jscm-block", children, options);
+  return createLayoutElement("jso-block", children, options);
 }

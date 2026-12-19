@@ -13,8 +13,8 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      "@octolo/js-contextmenu": resolve(root, "packages/core/src/index.ts"),
-      "@octolo/js-contextmenu-builder": resolve(root, "packages/builder/src/index.ts")
+      "@octolo/js-overlay": resolve(root, "packages/core/src/index.ts"),
+      "@octolo/js-overlay-builder": resolve(root, "packages/builder/src/index.ts")
     }
   },
   optimizeDeps: {

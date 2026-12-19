@@ -23,13 +23,13 @@ test.beforeEach(async ({ page }) => {
     </section>
   `);
   await page.addScriptTag({
-    path: resolve(process.cwd(), "packages/core/browser/js-contextmenu.js")
+    path: resolve(process.cwd(), "packages/core/browser/js-overlay.js")
   });
 });
 
 test("moves by keyboard within element bounds and restores attributes", async ({ page }) => {
   await page.evaluate(() => {
-    window.moveInteraction = JSContextMenu.createMoveInteraction(
+    window.moveInteraction = JSOverlay.createMoveInteraction(
       document.querySelector("#keyboard-panel"),
       {
         handle: document.querySelector("#keyboard-handle"),
@@ -64,7 +64,7 @@ test("moves by keyboard within element bounds and restores attributes", async ({
 
 test("drags by pointer and clamps to the viewport", async ({ page }) => {
   await page.evaluate(() => {
-    window.moveInteraction = JSContextMenu.createMoveInteraction(
+    window.moveInteraction = JSOverlay.createMoveInteraction(
       document.querySelector("#pointer-panel"),
       { handle: document.querySelector("#pointer-handle") }
     );

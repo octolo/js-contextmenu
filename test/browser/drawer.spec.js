@@ -12,10 +12,10 @@ test.beforeEach(async ({ page }) => {
   `);
   await page.addStyleTag({ path: resolve("packages/core/src/base.css") });
   await page.addScriptTag({
-    path: resolve("packages/core/browser/js-contextmenu.js")
+    path: resolve("packages/core/browser/js-overlay.js")
   });
   await page.evaluate(() => {
-    window.drawer = JSContextMenu.createDrawer(
+    window.drawer = JSOverlay.createDrawer(
       document.querySelector("#content"),
       { label: "Filters" }
     );
@@ -29,7 +29,7 @@ test("opens from the right and reuses modal focus and Escape handling", async ({
 
   const drawer = page.getByRole("dialog", { name: "Filters" });
   await expect(drawer).toBeVisible();
-  await expect(drawer).toHaveClass(/jscm-drawer-right/);
+  await expect(drawer).toHaveClass(/jso-drawer-right/);
   await expect(drawer).toHaveCSS("transform", "none");
   await expect(page.locator("#first")).toBeFocused();
   const bounds = await drawer.boundingBox();
@@ -46,7 +46,7 @@ test("opens from the right and reuses modal focus and Escape handling", async ({
 test("supports left and bottom placements", async ({ page }) => {
   await page.evaluate(() => {
     window.drawer.destroy();
-    window.drawer = JSContextMenu.createDrawer(
+    window.drawer = JSOverlay.createDrawer(
       document.querySelector("#content"),
       { label: "Filters", side: "left" }
     );
@@ -60,14 +60,14 @@ test("supports left and bottom placements", async ({ page }) => {
 
   await page.evaluate(() => {
     window.drawer.destroy();
-    window.drawer = JSContextMenu.createDrawer(
+    window.drawer = JSOverlay.createDrawer(
       document.querySelector("#content"),
       { label: "Filters", side: "bottom" }
     );
     window.drawer.open();
   });
   const bottomDrawer = page.getByRole("dialog", { name: "Filters" });
-  await expect(bottomDrawer).toHaveClass(/jscm-drawer-bottom/);
+  await expect(bottomDrawer).toHaveClass(/jso-drawer-bottom/);
   await expect(bottomDrawer).toHaveCSS("transform", "none");
   bounds = await bottomDrawer.boundingBox();
   expect(bounds).not.toBeNull();
@@ -88,7 +88,7 @@ test("respects reduced-motion preferences", async ({ page }) => {
 test("closes on backdrop only when configured", async ({ page }) => {
   await page.evaluate(() => {
     window.drawer.destroy();
-    window.drawer = JSContextMenu.createDrawer(
+    window.drawer = JSOverlay.createDrawer(
       document.querySelector("#content"),
       { label: "Filters", closeOnBackdrop: true }
     );
@@ -103,14 +103,14 @@ test("destroy restores content and removes modal state", async ({ page }) => {
   await page.evaluate(() => window.drawer.destroy());
 
   await expect(page.locator("#origin #content")).toBeVisible();
-  await expect(page.locator(".jscm-dialog-layer")).toHaveCount(0);
+  await expect(page.locator(".jso-dialog-layer")).toHaveCount(0);
   await expect(page.locator("#outside")).not.toHaveAttribute("inert");
 });
 
 test("rejects an invalid side without moving content", async ({ page }) => {
   await page.evaluate(() => window.drawer.destroy());
   await expect(page.evaluate(() => {
-    JSContextMenu.createDrawer(
+    JSOverlay.createDrawer(
       document.querySelector("#content"),
       { label: "Filters", side: "top" }
     );
@@ -119,5 +119,5 @@ test("rejects an invalid side without moving content", async ({ page }) => {
     "id",
     "origin"
   );
-  await expect(page.locator(".jscm-dialog-layer")).toHaveCount(0);
+  await expect(page.locator(".jso-dialog-layer")).toHaveCount(0);
 });

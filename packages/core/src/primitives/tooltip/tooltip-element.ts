@@ -8,7 +8,7 @@ export function appendTooltipContent(
   ...children: HTMLElement[]
 ): void {
   element.appendChild(createLayoutElement(
-    "jscm-row jscm-tooltip-surface", children, {}, undefined, element.ownerDocument
+    "jso-row jso-tooltip-surface", children, {}, undefined, element.ownerDocument
   ));
 }
 
@@ -19,7 +19,7 @@ export function createTooltipContent(
   const content = createContentRow(
     typeof value === "string" ? { label: value } : value, doc
   );
-  content.classList.add("jscm-tooltip-content");
+  content.classList.add("jso-tooltip-content");
   return content;
 }
 
@@ -28,10 +28,10 @@ export function createTooltipElement(
   options: TooltipOptions
 ): HTMLDivElement {
   const element = doc.createElement("div");
-  element.className = `jscm-context-menu jscm-tooltip ${options.size ?? "small"}`;
-  element.dataset.jscmTheme = options.theme ?? "default";
-  element.dataset.jscmColorScheme = options.colorScheme ?? "auto";
-  if (options.wrapLabels) element.dataset.jscmWrapLabels = "true";
+  element.className = `jso-context-menu jso-tooltip ${options.size ?? "small"}`;
+  element.dataset.jsoTheme = options.theme ?? "default";
+  element.dataset.jsoColorScheme = options.colorScheme ?? "auto";
+  if (options.wrapLabels) element.dataset.jsoWrapLabels = "true";
   element.hidden = true;
   if (options.itemStyle) applyItemStyle(element, options.itemStyle);
   applyOverlaySpacing(element, options);

@@ -227,11 +227,11 @@ class ContextMenuImpl implements ContextMenu {
   #paint(node: HTMLElement): void {
     node.classList.remove("small", "large");
     if (this.#size === "small" || this.#size === "large") node.classList.add(this.#size);
-    node.dataset.jscmTheme = this.#theme;
+    node.dataset.jsoTheme = this.#theme;
     if (this.#radius !== undefined) node.style.setProperty("border-radius", this.#radius);
-    if (this.#wrapLabels) node.dataset.jscmWrapLabels = "true";
-    if (this.#colorScheme === "auto") delete node.dataset.jscmColorScheme;
-    else node.dataset.jscmColorScheme = this.#colorScheme;
+    if (this.#wrapLabels) node.dataset.jsoWrapLabels = "true";
+    if (this.#colorScheme === "auto") delete node.dataset.jsoColorScheme;
+    else node.dataset.jsoColorScheme = this.#colorScheme;
     if (this.#itemStyle) applyItemStyle(node, this.#itemStyle);
     syncGlassFrostHeight(node);
   }
@@ -533,7 +533,7 @@ class ContextMenuImpl implements ContextMenu {
     } else if (item.type === "custom") {
       this.#createCustom(li, item, cleanups);
     } else if (item.type === "heading") {
-      li.className = this.#classes.heading ?? "jscm-heading";
+      li.className = this.#classes.heading ?? "jso-heading";
       li.setAttribute("role", "presentation");
       li.textContent = item.label;
     } else if (item.type === "separator") {
@@ -570,8 +570,8 @@ class ContextMenuImpl implements ContextMenu {
     const left = visuals.filter((visual) => visual.position === "left");
     const right = visuals.filter((visual) => visual.position === "right");
     this.#itemActions.set(li, [...left, ...right].flatMap(({ button }) => button ? [button] : []));
-    if (left.length) li.classList.add("jscm-has-left-actions");
-    if (right.length) li.classList.add("jscm-has-right-actions");
+    if (left.length) li.classList.add("jso-has-left-actions");
+    if (right.length) li.classList.add("jso-has-right-actions");
     const element = (visual: typeof visuals[number]) => visual.button ??
       createRowVisual(document, visual.icon, this.#classes.icon, this.#iconClass || undefined);
     for (const visual of left) li.appendChild(element(visual));
@@ -600,7 +600,7 @@ class ContextMenuImpl implements ContextMenu {
     li: HTMLLIElement,
     item: Extract<MenuItem, { type?: undefined | "checkbox" | "radio" }>
   ): string {
-    li.className = `${this.#classes.item} jscm-row`;
+    li.className = `${this.#classes.item} jso-row`;
     applyLayoutSpacing(li, item);
     li.tabIndex = -1;
     const role =
@@ -615,7 +615,7 @@ class ContextMenuImpl implements ContextMenu {
       li.classList.add(this.#classes.disabled);
       li.setAttribute("aria-disabled", "true");
     }
-    if (item.danger) li.classList.add("jscm-is-danger");
+    if (item.danger) li.classList.add("jso-is-danger");
     return role;
   }
 
@@ -627,7 +627,7 @@ class ContextMenuImpl implements ContextMenu {
         ? document.createElement("span")
         : null;
     if (shortcut) {
-      shortcut.className = "jscm-shortcut";
+      shortcut.className = "jso-shortcut";
       shortcut.textContent = item.shortcut ?? "";
       shortcut.title = item.shortcut ?? "";
     }
@@ -642,7 +642,7 @@ class ContextMenuImpl implements ContextMenu {
     actionCount: number
   ): void {
     if (actionCount === 0) return;
-    li.classList.add("jscm-has-inline-actions");
+    li.classList.add("jso-has-inline-actions");
     li.setAttribute("role", "group");
     li.tabIndex = -1;
     label.setAttribute("role", role);
@@ -660,15 +660,15 @@ class ContextMenuImpl implements ContextMenu {
     cleanups: Array<() => void>
   ): void {
     if (item.lines !== undefined) assertScrollLines(item.lines);
-    li.className = "jscm-block";
-    li.dataset.jscmBlock = "true";
+    li.className = "jso-block";
+    li.dataset.jsoBlock = "true";
     li.setAttribute("role", "group");
     const viewport = document.createElement("ul");
-    viewport.className = "jscm-block-items";
+    viewport.className = "jso-block-items";
     viewport.setAttribute("role", "presentation");
     if (item.lines !== undefined) {
-      viewport.dataset.jscmScrollLines = String(item.lines);
-      viewport.style.setProperty("--jscm-scroll-lines", String(item.lines));
+      viewport.dataset.jsoScrollLines = String(item.lines);
+      viewport.style.setProperty("--jso-scroll-lines", String(item.lines));
     }
     for (const child of item.items ?? []) {
       viewport.appendChild(this.#createItem(child, cleanups));
@@ -681,8 +681,8 @@ class ContextMenuImpl implements ContextMenu {
     item: Extract<MenuItem, { type: "custom" }>,
     cleanups: Array<() => void>
   ): void {
-    li.className = this.#classes.custom ?? "jscm-custom";
-    li.dataset.jscmCustom = "true";
+    li.className = this.#classes.custom ?? "jso-custom";
+    li.dataset.jsoCustom = "true";
     li.setAttribute("role", "presentation");
     li.addEventListener("click", (event) => event.stopPropagation());
     const cleanup = item.render(li, this.#data);
@@ -702,9 +702,9 @@ class ContextMenuImpl implements ContextMenu {
     if (item.type === "checkbox" || item.type === "radio") {
       this.#statefulItems.set(li, item);
       li.setAttribute("aria-checked", String(item.checked));
-      if (item.type === "radio") li.dataset.jscmRadioGroup = item.radioGroup;
+      if (item.type === "radio") li.dataset.jsoRadioGroup = item.radioGroup;
       const checkmark = document.createElement("span");
-      checkmark.className = "jscm-checkmark";
+      checkmark.className = "jso-checkmark";
       checkmark.setAttribute("aria-hidden", "true");
       checkmark.textContent = item.checked
         ? item.type === "checkbox"
@@ -796,7 +796,7 @@ class ContextMenuImpl implements ContextMenu {
       }
 
       const indicator = createRowVisual(
-        document, { icon: { class: "jscm-caret", text: "›" } }, this.#classes.icon
+        document, { icon: { class: "jso-caret", text: "›" } }, this.#classes.icon
       );
       indicator.className += ` ${this.#classes.subIndicator}`;
 
@@ -874,7 +874,7 @@ class ContextMenuImpl implements ContextMenu {
     if (item.type === undefined && item.input && action) {
       const input = document.createElement("input");
       input.type = "file";
-      input.className = "jscm-file-input";
+      input.className = "jso-file-input";
       input.addEventListener("change", () => {
         const file = input.files?.[0];
         if (!file) return;
@@ -919,19 +919,19 @@ class ContextMenuImpl implements ContextMenu {
     item.checked = checked;
     itemElement.setAttribute("aria-checked", String(checked));
     this.#itemTargets.get(itemElement)?.setAttribute("aria-checked", String(checked));
-    const mark = itemElement.querySelector(".jscm-checkmark");
+    const mark = itemElement.querySelector(".jso-checkmark");
     if (mark) mark.textContent = checked ? (item.type === "checkbox" ? "✓" : "●") : "";
 
     if (item.type !== "radio" || !item.radioGroup) return;
     const menu = this.#ownerMenu(itemElement);
     if (!menu) return;
     this.#forEachEntry(menu, (sibling) => {
-      if (sibling === itemElement || sibling.dataset.jscmRadioGroup !== item.radioGroup) return;
+      if (sibling === itemElement || sibling.dataset.jsoRadioGroup !== item.radioGroup) return;
       const siblingItem = this.#statefulItems.get(sibling);
       if (siblingItem) siblingItem.checked = false;
       sibling.setAttribute("aria-checked", "false");
       this.#itemTargets.get(sibling)?.setAttribute("aria-checked", "false");
-      const siblingMark = sibling.querySelector(".jscm-checkmark");
+      const siblingMark = sibling.querySelector(".jso-checkmark");
       if (siblingMark) siblingMark.textContent = "";
     });
   }
@@ -949,7 +949,7 @@ class ContextMenuImpl implements ContextMenu {
     const target = this.#triggerTarget ?? this.element;
     const view = target.ownerDocument?.defaultView;
     const EventConstructor = view?.CustomEvent ?? CustomEvent;
-    target.dispatchEvent(new EventConstructor("jscm:menu-select", {
+    target.dispatchEvent(new EventConstructor("jso:menu-select", {
       bubbles: true,
       detail: {
         menu: this.#menuConfig ?? this.#currentItems,
@@ -977,7 +977,7 @@ class ContextMenuImpl implements ContextMenu {
   #walkEntries(parent: Element, visit: EntryVisitor): boolean {
     for (const child of parent.children) {
       if (!(child instanceof HTMLLIElement)) continue;
-      if (child.dataset.jscmBlock === "true") {
+      if (child.dataset.jsoBlock === "true") {
         const viewport = child.children[0];
         if (viewport instanceof HTMLElement && this.#walkEntries(viewport, visit)) return true;
         continue;
@@ -1008,7 +1008,7 @@ class ContextMenuImpl implements ContextMenu {
       'input:not([disabled]), button:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
     let focused = false;
     this.#forEachEntry(menu, (child) => {
-      if (child.dataset.jscmCustom === "true") {
+      if (child.dataset.jsoCustom === "true") {
         const control = child.querySelector<HTMLElement>(customControl);
         if (!control) return;
         control.focus();
@@ -1025,7 +1025,7 @@ class ContextMenuImpl implements ContextMenu {
 
   #limitScrollZones(root: HTMLElement): void {
     const visit = (node: Element) => {
-      if (node instanceof HTMLElement && node.dataset.jscmScrollLines) this.#capScrollZone(node);
+      if (node instanceof HTMLElement && node.dataset.jsoScrollLines) this.#capScrollZone(node);
       for (const child of node.children) {
         if (child instanceof HTMLElement) visit(child);
       }
@@ -1035,7 +1035,7 @@ class ContextMenuImpl implements ContextMenu {
   }
 
   #capScrollZone(viewport: HTMLElement): void {
-    const lines = Number(viewport.dataset.jscmScrollLines);
+    const lines = Number(viewport.dataset.jsoScrollLines);
     if (!Number.isInteger(lines) || lines < 1) return;
     let row: HTMLElement | null = null;
     for (const child of viewport.children) {
@@ -1105,7 +1105,7 @@ class ContextMenuImpl implements ContextMenu {
     for (let offset = 1; offset <= items.length; offset += 1) {
       const candidate = items[(index + offset) % items.length];
       const label = (
-        candidate?.querySelector(".jscm-label-text") ??
+        candidate?.querySelector(".jso-label-text") ??
         candidate?.querySelector(`.${this.#classes.label}`)
       )?.textContent?.trim().toLocaleLowerCase();
       if (label?.startsWith(this.#typeahead)) {
@@ -1301,8 +1301,8 @@ class ContextMenuImpl implements ContextMenu {
     subMenu: HTMLUListElement,
     loader: MenuSubMenuLoader
   ): void {
-    if (subMenu.dataset.jscmLoaded === "true" || subMenu.dataset.jscmLoading === "true") return;
-    subMenu.dataset.jscmLoading = "true";
+    if (subMenu.dataset.jsoLoaded === "true" || subMenu.dataset.jsoLoading === "true") return;
+    subMenu.dataset.jsoLoading = "true";
     subMenu.setAttribute("aria-busy", "true");
     subMenu.replaceChildren(this.#statusItem("Loading…"));
     const generation = (this.#subGeneration.get(subMenu) ?? 0) + 1;
@@ -1313,8 +1313,8 @@ class ContextMenuImpl implements ContextMenu {
         if (this.#subGeneration.get(subMenu) !== generation) return;
         if (!menuItem.classList.contains(this.#classes.active)) return;
         subMenu.replaceChildren(...items.map((child) => this.#createItem(child)));
-        delete subMenu.dataset.jscmLoading;
-        subMenu.dataset.jscmLoaded = "true";
+        delete subMenu.dataset.jsoLoading;
+        subMenu.dataset.jsoLoaded = "true";
         subMenu.setAttribute("aria-busy", "false");
         positionSubMenu(subMenu);
         this.#limitScrollZones(subMenu);
@@ -1322,7 +1322,7 @@ class ContextMenuImpl implements ContextMenu {
       .catch(() => {
         if (this.#subGeneration.get(subMenu) !== generation) return;
         subMenu.replaceChildren(this.#statusItem("Unable to load"));
-        delete subMenu.dataset.jscmLoading;
+        delete subMenu.dataset.jsoLoading;
         subMenu.setAttribute("aria-busy", "false");
       });
   }

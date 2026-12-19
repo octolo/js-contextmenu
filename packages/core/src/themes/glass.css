@@ -1,36 +1,36 @@
 /* Frost lives on ::before so the scrolling surface is not a fixed containing
    block. A filter on the menu itself trapped submenus inside overflow clips. */
-.jscm-context-menu[data-jscm-theme="glass"] {
-  --jscm-radius: 0.75rem;
-  --jscm-bg-blur: 18px;
-  --jscm-glass-bg-alpha: 72%;
-  --jscm-glass-border-alpha: 62%;
-  --jscm-glass-hover-alpha: 8%;
-  --jscm-glass-separator-alpha: 14%;
-  --jscm-bg-saturate: 1.8;
-  --jscm-surface-filter: blur(
-    var(--jscm-custom-bg-blur, var(--jscm-bg-blur))
-  ) saturate(var(--jscm-bg-saturate, 1.8));
-  --jscm-color: #1c1917;
-  --jscm-bg: rgb(255 255 255 / 72%);
-  --jscm-border: rgb(255 255 255 / 62%);
-  --jscm-separator: rgb(28 25 23 / 14%);
-  --jscm-active-bg: rgb(28 25 23 / 8%);
-  --jscm-active-color: #1c1917;
-  --jscm-hover-bg: rgb(28 25 23 / 8%);
-  --jscm-hover-color: #1c1917;
-  --jscm-scrollbar: rgb(28 25 23 / 35%);
-  --jscm-shadow:
+.jso-context-menu[data-jso-theme="glass"] {
+  --jso-radius: 0.75rem;
+  --jso-bg-blur: 18px;
+  --jso-glass-bg-alpha: 48%;
+  --jso-glass-border-alpha: 62%;
+  --jso-glass-hover-alpha: 8%;
+  --jso-glass-separator-alpha: 14%;
+  --jso-bg-saturate: 1.8;
+  --jso-surface-filter: blur(
+    var(--jso-custom-bg-blur, var(--jso-bg-blur))
+  ) saturate(var(--jso-bg-saturate, 1.8));
+  --jso-color: #1c1917;
+  --jso-bg: rgb(255 255 255 / 48%);
+  --jso-border: rgb(255 255 255 / 62%);
+  --jso-separator: rgb(28 25 23 / 14%);
+  --jso-active-bg: rgb(28 25 23 / 8%);
+  --jso-active-color: #1c1917;
+  --jso-hover-bg: rgb(28 25 23 / 8%);
+  --jso-hover-color: #1c1917;
+  --jso-scrollbar: rgb(28 25 23 / 35%);
+  --jso-shadow:
     0 10px 28px rgb(0 0 0 / 16%),
     inset 0 1px 0 rgb(255 255 255 / 70%);
-  background-color: var(--jscm-resolved-bg, var(--jscm-bg));
+  background-color: var(--jso-resolved-bg, var(--jso-bg));
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   scrollbar-width: thin;
-  scrollbar-color: var(--jscm-scrollbar) transparent;
+  scrollbar-color: var(--jso-scrollbar) transparent;
 }
 
-.jscm-context-menu[data-jscm-theme="glass"]::before {
+.jso-context-menu[data-jso-theme="glass"]::before {
   content: "";
   position: sticky;
   top: 0;
@@ -38,16 +38,16 @@
   display: block;
   flex: 0 0 auto;
   width: 100%;
-  height: var(--jscm-visible-height, 0px);
-  margin-bottom: calc(-1 * var(--jscm-visible-height, 0px));
+  height: var(--jso-visible-height, 0px);
+  margin-bottom: calc(-1 * var(--jso-visible-height, 0px));
   pointer-events: none;
   border-radius: inherit;
-  -webkit-backdrop-filter: var(--jscm-surface-filter);
-  backdrop-filter: var(--jscm-surface-filter);
+  -webkit-backdrop-filter: var(--jso-surface-filter);
+  backdrop-filter: var(--jso-surface-filter);
 }
 
-.jscm-context-menu[data-jscm-theme="glass"]:is(
-  .jscm-dialog, .jscm-toast, .jscm-tooltip, .jscm-popover
+.jso-context-menu[data-jso-theme="glass"]:is(
+  .jso-dialog, .jso-toast, .jso-tooltip, .jso-popover
 )::before {
   position: absolute;
   inset: 0;
@@ -56,168 +56,168 @@
   margin: 0;
 }
 
-.jscm-context-menu[data-jscm-theme="glass"] .jscm-block-items {
+.jso-context-menu[data-jso-theme="glass"] .jso-block-items {
   scrollbar-width: thin;
-  scrollbar-color: var(--jscm-scrollbar) transparent;
+  scrollbar-color: var(--jso-scrollbar) transparent;
 }
 
 /* Custom colors stay tinted by the theme. Explicit itemStyle opacity still wins. */
-.jscm-context-menu[data-jscm-theme="glass"][style*="--jscm-custom-bg"]:not(
-  [style*="--jscm-resolved-bg"]
+.jso-context-menu[data-jso-theme="glass"][style*="--jso-custom-bg"]:not(
+  [style*="--jso-resolved-bg"]
 ) {
   background-color: color-mix(
     in srgb,
-    var(--jscm-custom-bg) var(--jscm-glass-bg-alpha),
+    var(--jso-custom-bg) var(--jso-glass-bg-alpha),
     transparent
   );
 }
 
-.jscm-context-menu[data-jscm-theme="glass"][style*="--jscm-custom-border"]:not(
-  [style*="--jscm-resolved-border"]
+.jso-context-menu[data-jso-theme="glass"][style*="--jso-custom-border"]:not(
+  [style*="--jso-resolved-border"]
 ) {
   border-color: color-mix(
     in srgb,
-    var(--jscm-custom-border) var(--jscm-glass-border-alpha),
+    var(--jso-custom-border) var(--jso-glass-border-alpha),
     transparent
   );
 }
 
-.jscm-context-menu[data-jscm-theme="glass"][style*="--jscm-custom-border"]:not(
-  [style*="--jscm-resolved-border"]
-) .jscm-separator {
+.jso-context-menu[data-jso-theme="glass"][style*="--jso-custom-border"]:not(
+  [style*="--jso-resolved-border"]
+) .jso-separator {
   background: color-mix(
     in srgb,
-    var(--jscm-custom-border) var(--jscm-glass-separator-alpha),
+    var(--jso-custom-border) var(--jso-glass-separator-alpha),
     transparent
   );
 }
 
 /* Rows stay clear so the surface frost shows through — same idea as tooltips.
    An element with its own background keeps that color. */
-.jscm-context-menu[data-jscm-theme="glass"] .jscm-item,
-.jscm-context-menu[data-jscm-theme="glass"] .jscm-heading,
-.jscm-context-menu[data-jscm-theme="glass"] .jscm-block,
-.jscm-context-menu[data-jscm-theme="glass"] .jscm-block-items {
+.jso-context-menu[data-jso-theme="glass"] .jso-item,
+.jso-context-menu[data-jso-theme="glass"] .jso-heading,
+.jso-context-menu[data-jso-theme="glass"] .jso-block,
+.jso-context-menu[data-jso-theme="glass"] .jso-block-items {
   background: transparent;
 }
 
-.jscm-context-menu[data-jscm-theme="glass"] :is(
-  .jscm-item, .jscm-heading, .jscm-block, .jscm-content-row, .jscm-separator, hr
-)[style*="--jscm-custom-bg"] {
-  background-color: var(--jscm-resolved-bg, var(--jscm-custom-bg));
+.jso-context-menu[data-jso-theme="glass"] :is(
+  .jso-item, .jso-heading, .jso-block, .jso-content-row, .jso-separator, hr
+)[style*="--jso-custom-bg"] {
+  background-color: var(--jso-resolved-bg, var(--jso-custom-bg));
 }
 
-.jscm-context-menu[data-jscm-theme="glass"] .jscm-item.jscm-is-active,
-.jscm-context-menu[data-jscm-theme="glass"] .jscm-item:not(.jscm-has-sub-menu):not(.jscm-is-disabled):hover {
+.jso-context-menu[data-jso-theme="glass"] .jso-item.jso-is-active,
+.jso-context-menu[data-jso-theme="glass"] .jso-item:not(.jso-has-sub-menu):not(.jso-is-disabled):hover {
   background: var(
-    --jscm-resolved-item-hover-bg,
-    var(--jscm-hover-bg)
+    --jso-resolved-item-hover-bg,
+    var(--jso-hover-bg)
   );
   color: var(
-    --jscm-resolved-item-hover-color,
-    var(--jscm-item-hover-color, var(--jscm-hover-color))
+    --jso-resolved-item-hover-color,
+    var(--jso-item-hover-color, var(--jso-hover-color))
   );
 }
 
-.jscm-context-menu[data-jscm-theme="glass"][style*="--jscm-item-hover-bg"]:not(
-  [style*="--jscm-resolved-item-hover-bg"]
-) .jscm-item.jscm-is-active,
-.jscm-context-menu[data-jscm-theme="glass"][style*="--jscm-item-hover-bg"]:not(
-  [style*="--jscm-resolved-item-hover-bg"]
-) .jscm-item:not(.jscm-has-sub-menu):not(.jscm-is-disabled):hover {
+.jso-context-menu[data-jso-theme="glass"][style*="--jso-item-hover-bg"]:not(
+  [style*="--jso-resolved-item-hover-bg"]
+) .jso-item.jso-is-active,
+.jso-context-menu[data-jso-theme="glass"][style*="--jso-item-hover-bg"]:not(
+  [style*="--jso-resolved-item-hover-bg"]
+) .jso-item:not(.jso-has-sub-menu):not(.jso-is-disabled):hover {
   background: color-mix(
     in srgb,
-    var(--jscm-item-hover-bg) var(--jscm-glass-hover-alpha),
+    var(--jso-item-hover-bg) var(--jso-glass-hover-alpha),
     transparent
   );
 }
 
-.jscm-context-menu[data-jscm-theme="glass"] .jscm-item.jscm-is-danger {
-  --jscm-hover-bg: rgb(180 35 24 / 12%);
-  --jscm-item-hover-color: #8f1d18;
+.jso-context-menu[data-jso-theme="glass"] .jso-item.jso-is-danger {
+  --jso-hover-bg: rgb(180 35 24 / 12%);
+  --jso-item-hover-color: #8f1d18;
 }
 
-.jscm-context-menu[data-jscm-theme="glass"]::-webkit-scrollbar,
-.jscm-context-menu[data-jscm-theme="glass"] .jscm-block-items::-webkit-scrollbar {
+.jso-context-menu[data-jso-theme="glass"]::-webkit-scrollbar,
+.jso-context-menu[data-jso-theme="glass"] .jso-block-items::-webkit-scrollbar {
   width: 0.5rem;
   height: 0.5rem;
 }
 
-.jscm-context-menu[data-jscm-theme="glass"]::-webkit-scrollbar-track,
-.jscm-context-menu[data-jscm-theme="glass"] .jscm-block-items::-webkit-scrollbar-track {
+.jso-context-menu[data-jso-theme="glass"]::-webkit-scrollbar-track,
+.jso-context-menu[data-jso-theme="glass"] .jso-block-items::-webkit-scrollbar-track {
   background: transparent;
 }
 
-.jscm-context-menu[data-jscm-theme="glass"]::-webkit-scrollbar-thumb,
-.jscm-context-menu[data-jscm-theme="glass"] .jscm-block-items::-webkit-scrollbar-thumb {
+.jso-context-menu[data-jso-theme="glass"]::-webkit-scrollbar-thumb,
+.jso-context-menu[data-jso-theme="glass"] .jso-block-items::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: var(--jscm-scrollbar);
+  background: var(--jso-scrollbar);
 }
 
 @media (prefers-color-scheme: dark) {
-  .jscm-context-menu[data-jscm-theme="glass"]:not([data-jscm-color-scheme="light"]) {
-    --jscm-glass-border-alpha: 16%;
-    --jscm-glass-hover-alpha: 12%;
-    --jscm-color: #f6f3ee;
-    --jscm-bg: rgb(32 29 26 / 72%);
-    --jscm-border: rgb(255 255 255 / 16%);
-    --jscm-separator: rgb(255 255 255 / 14%);
-    --jscm-active-bg: rgb(255 255 255 / 12%);
-    --jscm-active-color: #f6f3ee;
-    --jscm-hover-bg: rgb(255 255 255 / 12%);
-    --jscm-hover-color: #f6f3ee;
-    --jscm-scrollbar: rgb(255 255 255 / 35%);
-    --jscm-shadow:
+  .jso-context-menu[data-jso-theme="glass"]:not([data-jso-color-scheme="light"]) {
+    --jso-glass-border-alpha: 16%;
+    --jso-glass-hover-alpha: 12%;
+    --jso-color: #f6f3ee;
+    --jso-bg: rgb(32 29 26 / 48%);
+    --jso-border: rgb(255 255 255 / 16%);
+    --jso-separator: rgb(255 255 255 / 14%);
+    --jso-active-bg: rgb(255 255 255 / 12%);
+    --jso-active-color: #f6f3ee;
+    --jso-hover-bg: rgb(255 255 255 / 12%);
+    --jso-hover-color: #f6f3ee;
+    --jso-scrollbar: rgb(255 255 255 / 35%);
+    --jso-shadow:
       0 14px 34px rgb(0 0 0 / 45%),
       inset 0 1px 0 rgb(255 255 255 / 16%);
   }
 
-  .jscm-context-menu[data-jscm-theme="glass"]:not([data-jscm-color-scheme="light"]) .jscm-item.jscm-is-danger {
-    --jscm-hover-bg: rgb(255 180 171 / 16%);
-    --jscm-item-hover-color: #ffdad6;
+  .jso-context-menu[data-jso-theme="glass"]:not([data-jso-color-scheme="light"]) .jso-item.jso-is-danger {
+    --jso-hover-bg: rgb(255 180 171 / 16%);
+    --jso-item-hover-color: #ffdad6;
   }
 }
 
-.jscm-context-menu[data-jscm-theme="glass"][data-jscm-color-scheme="light"] {
+.jso-context-menu[data-jso-theme="glass"][data-jso-color-scheme="light"] {
   color-scheme: light;
 }
 
-.jscm-context-menu[data-jscm-theme="glass"][data-jscm-color-scheme="dark"] {
+.jso-context-menu[data-jso-theme="glass"][data-jso-color-scheme="dark"] {
   color-scheme: dark;
-  --jscm-glass-border-alpha: 16%;
-  --jscm-glass-hover-alpha: 12%;
-  --jscm-color: #f6f3ee;
-  --jscm-bg: rgb(32 29 26 / 72%);
-  --jscm-border: rgb(255 255 255 / 16%);
-  --jscm-separator: rgb(255 255 255 / 14%);
-  --jscm-active-bg: rgb(255 255 255 / 12%);
-  --jscm-active-color: #f6f3ee;
-  --jscm-hover-bg: rgb(255 255 255 / 12%);
-  --jscm-hover-color: #f6f3ee;
-  --jscm-scrollbar: rgb(255 255 255 / 35%);
-  --jscm-shadow:
+  --jso-glass-border-alpha: 16%;
+  --jso-glass-hover-alpha: 12%;
+  --jso-color: #f6f3ee;
+  --jso-bg: rgb(32 29 26 / 48%);
+  --jso-border: rgb(255 255 255 / 16%);
+  --jso-separator: rgb(255 255 255 / 14%);
+  --jso-active-bg: rgb(255 255 255 / 12%);
+  --jso-active-color: #f6f3ee;
+  --jso-hover-bg: rgb(255 255 255 / 12%);
+  --jso-hover-color: #f6f3ee;
+  --jso-scrollbar: rgb(255 255 255 / 35%);
+  --jso-shadow:
     0 14px 34px rgb(0 0 0 / 45%),
     inset 0 1px 0 rgb(255 255 255 / 16%);
 }
 
-.jscm-context-menu[data-jscm-theme="glass"][data-jscm-color-scheme="dark"] .jscm-item.jscm-is-danger {
-  --jscm-hover-bg: rgb(255 180 171 / 16%);
-  --jscm-item-hover-color: #ffdad6;
+.jso-context-menu[data-jso-theme="glass"][data-jso-color-scheme="dark"] .jso-item.jso-is-danger {
+  --jso-hover-bg: rgb(255 180 171 / 16%);
+  --jso-item-hover-color: #ffdad6;
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .jscm-context-menu[data-jscm-theme="glass"] {
-    --jscm-bg: rgb(255 255 255 / 96%);
-    --jscm-surface-filter: none;
+  .jso-context-menu[data-jso-theme="glass"] {
+    --jso-bg: rgb(255 255 255 / 96%);
+    --jso-surface-filter: none;
   }
 
   @media (prefers-color-scheme: dark) {
-    .jscm-context-menu[data-jscm-theme="glass"]:not([data-jscm-color-scheme="light"]) {
-      --jscm-bg: rgb(32 29 26 / 96%);
+    .jso-context-menu[data-jso-theme="glass"]:not([data-jso-color-scheme="light"]) {
+      --jso-bg: rgb(32 29 26 / 96%);
     }
   }
 
-  .jscm-context-menu[data-jscm-theme="glass"][data-jscm-color-scheme="dark"] {
-    --jscm-bg: rgb(32 29 26 / 96%);
+  .jso-context-menu[data-jso-theme="glass"][data-jso-color-scheme="dark"] {
+    --jso-bg: rgb(32 29 26 / 96%);
   }
 }

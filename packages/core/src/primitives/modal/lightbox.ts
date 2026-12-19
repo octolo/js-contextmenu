@@ -30,13 +30,13 @@ export function createLightbox(
     throw new Error("Lightbox dialog layer was not created");
   }
 
-  layer.classList.add("jscm-lightbox-layer");
-  dialog.element.classList.add("jscm-lightbox");
-  dialog.element.dataset.jscmCloseButton = String(showCloseButton);
+  layer.classList.add("jso-lightbox-layer");
+  dialog.element.classList.add("jso-lightbox");
+  dialog.element.dataset.jsoCloseButton = String(showCloseButton);
   const closeButton = createRowAction(content.ownerDocument, {
     name: "close", label: closeLabel, icon: "×"
   });
-  closeButton.classList.add("jscm-lightbox-close");
+  closeButton.classList.add("jso-lightbox-close");
   const onClose = (): void => dialog.close();
   closeButton.addEventListener("click", onClose);
   if (showCloseButton) dialog.element.prepend(closeButton);

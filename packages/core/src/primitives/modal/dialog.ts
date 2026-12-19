@@ -46,17 +46,17 @@ export function createDialog(
   validateRadius(options.radius);
 
   const layer = doc.createElement("div");
-  layer.className = "jscm-dialog-layer";
+  layer.className = "jso-dialog-layer";
   layer.hidden = true;
 
   const element = doc.createElement("div");
   do {
     nextId += 1;
-    element.id = `jscm-dialog-${nextId}`;
+    element.id = `jso-dialog-${nextId}`;
   } while (doc.getElementById(element.id));
-  element.className = `jscm-context-menu jscm-dialog ${options.size ?? "normal"}`;
-  element.dataset.jscmTheme = options.theme ?? "default";
-  element.dataset.jscmColorScheme = options.colorScheme ?? "auto";
+  element.className = `jso-context-menu jso-dialog ${options.size ?? "normal"}`;
+  element.dataset.jsoTheme = options.theme ?? "default";
+  element.dataset.jsoColorScheme = options.colorScheme ?? "auto";
   element.setAttribute("role", "dialog");
   element.setAttribute("aria-modal", "true");
   element.setAttribute("aria-label", options.label);
@@ -68,8 +68,8 @@ export function createDialog(
   }
 
   const contentContainer = doc.createElement("div");
-  contentContainer.className = "jscm-dialog-content";
-  const placeholder = doc.createComment("jscm-dialog-content");
+  contentContainer.className = "jso-dialog-content";
+  const placeholder = doc.createComment("jso-dialog-content");
   content.parentNode?.insertBefore(placeholder, content);
   contentContainer.append(content);
   element.append(contentContainer);
@@ -141,7 +141,7 @@ export function createDialog(
       : undefined;
     open = true;
     layer.hidden = false;
-    element.classList.add("jscm-is-active");
+    element.classList.add("jso-is-active");
     modalRegistration = registerModal(doc, layer);
     doc.addEventListener("focusin", onFocusIn, true);
     element.addEventListener("keydown", onKeyDown);
@@ -160,7 +160,7 @@ export function createDialog(
   function hide(): void {
     open = false;
     layer.hidden = true;
-    element.classList.remove("jscm-is-active");
+    element.classList.remove("jso-is-active");
     doc.removeEventListener("focusin", onFocusIn, true);
     element.removeEventListener("keydown", onKeyDown);
     unregisterOverlay?.();
@@ -204,7 +204,7 @@ export function createDialog(
     },
     setTheme(theme: OverlayTheme) {
       ensureAlive();
-      element.dataset.jscmTheme = theme;
+      element.dataset.jsoTheme = theme;
     },
     setSize(size: OverlaySize) {
       ensureAlive();
@@ -213,7 +213,7 @@ export function createDialog(
     },
     setColorScheme(scheme: OverlayColorScheme) {
       ensureAlive();
-      element.dataset.jscmColorScheme = scheme;
+      element.dataset.jsoColorScheme = scheme;
     },
     setRadius(radius?: string) {
       ensureAlive();

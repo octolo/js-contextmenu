@@ -1,8 +1,8 @@
-import * as JSContextMenu from "../../core/src/index.ts";
-import * as JSContextMenuBuilder from "../src/index.ts";
+import * as JSOverlay from "../../core/src/index.ts";
+import * as JSOverlayBuilder from "../src/index.ts";
 import { initializeDemoShell } from "./demo-shell.ts";
-import * as JSContextMenuReactPreview from "./framework-preview-react.tsx";
-import * as JSContextMenuVuePreview from "./framework-preview-vue.ts";
+import * as JSOverlayReactPreview from "./framework-preview-react.tsx";
+import * as JSOverlayVuePreview from "./framework-preview-vue.ts";
 import {
   initializePresetPage,
   showInitializationError,
@@ -19,11 +19,11 @@ import "@octolo/js-dynamic-form/style.css";
 // Classic helpers (component-tree / preset-renderers) still read globals.
 // Dev registers compiled-package previews from source; static loads IIFE bundles.
 Object.assign(globalThis, {
-  JSContextMenu,
-  JSContextMenuBuilder,
-  JSContextMenuDemo: { initializeDemoShell },
-  JSContextMenuReactPreview,
-  JSContextMenuVuePreview
+  JSOverlay,
+  JSOverlayBuilder,
+  JSOverlayDemo: { initializeDemoShell },
+  JSOverlayReactPreview,
+  JSOverlayVuePreview
 });
 
 await import("./presets-data.js");
@@ -33,7 +33,7 @@ await import("./component-tree.js");
 
 try {
   const presets = validatePresets(
-    (globalThis as { JSContextMenuPresetCatalog?: unknown }).JSContextMenuPresetCatalog
+    (globalThis as { JSOverlayPresetCatalog?: unknown }).JSOverlayPresetCatalog
   );
   initializePresetPage(initializeDemoShell(), presets);
 } catch (error) {

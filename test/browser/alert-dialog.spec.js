@@ -10,12 +10,12 @@ test.beforeEach(async ({ page }) => {
   `);
   await page.addStyleTag({ path: resolve("packages/core/src/base.css") });
   await page.addScriptTag({
-    path: resolve("packages/core/browser/js-contextmenu.js")
+    path: resolve("packages/core/browser/js-overlay.js")
   });
   await page.evaluate(() => {
     window.confirmed = 0;
     window.openChanges = [];
-    window.alertDialog = JSContextMenu.createAlertDialog(
+    window.alertDialog = JSOverlay.createAlertDialog(
       document.querySelector("#trigger"),
       {
         title: "Delete record?",
@@ -36,14 +36,14 @@ test.beforeEach(async ({ page }) => {
 test("rich supporting content preserves native confirmation semantics and ownership", async ({ page }) => {
   await page.evaluate(() => {
     window.alertDialog.destroy();
-    window.support = JSContextMenu.createContentBlock([{
+    window.support = JSOverlay.createContentBlock([{
       label: "Report.pdf",
       detail: "The selected document",
       icon: "▣",
       inlineActions: [{ name: "inspect", label: "Inspect document", icon: "ⓘ" }]
     }]);
     document.body.append(window.support);
-    window.alertDialog = JSContextMenu.createAlertDialog(
+    window.alertDialog = JSOverlay.createAlertDialog(
       document.querySelector("#trigger"),
       {
         title: "Delete record?",
@@ -59,20 +59,20 @@ test("rich supporting content preserves native confirmation semantics and owners
   await page.locator("#trigger").click();
   const alert = page.getByRole("alertdialog", { name: "Delete record?" });
   await expect(alert).toContainText("Report.pdf");
-  await expect(alert.locator(".jscm-detail")).toHaveText("The selected document");
+  await expect(alert.locator(".jso-detail")).toHaveText("The selected document");
   await expect(alert.getByRole("button", { name: "Inspect document" })).toBeVisible();
   await expect(alert.getByRole("button", { name: "Keep record" })).toBeFocused();
   await alert.getByRole("button", { name: "Delete", exact: true }).click();
   expect(await page.evaluate(() => window.confirmed)).toBe(1);
   await page.evaluate(() => window.alertDialog.destroy());
   expect(await page.evaluate(() => window.support.parentElement === document.body)).toBe(true);
-  await expect(page.locator(".jscm-dialog-layer")).toHaveCount(0);
+  await expect(page.locator(".jso-dialog-layer")).toHaveCount(0);
 });
 
 test("a full composition owns the visible layout while native confirmation and safe focus remain intact", async ({ page }) => {
   await page.evaluate(() => {
     window.alertDialog.destroy();
-    window.composition = JSContextMenu.createContentBlock([
+    window.composition = JSOverlay.createContentBlock([
       { label: "Custom title" },
       { type: "block", content: "Custom explanation" },
       { label: "", inlineActions: [
@@ -81,7 +81,7 @@ test("a full composition owns the visible layout while native confirmation and s
       ] }
     ]);
     document.body.append(window.composition);
-    window.alertDialog = JSContextMenu.createAlertDialog(
+    window.alertDialog = JSOverlay.createAlertDialog(
       document.querySelector("#trigger"), {
         title: "Accessible title", description: "Accessible explanation",
         cancelLabel: "Unused default cancel", confirmLabel: "Unused default confirm",
@@ -94,7 +94,7 @@ test("a full composition owns the visible layout while native confirmation and s
   const alert = page.getByRole("alertdialog", { name: "Accessible title" });
   await expect(alert).toHaveAccessibleDescription("Accessible explanation");
   await expect(alert.getByText("Custom title", { exact: true })).toBeVisible();
-  await expect(alert.locator(".jscm-alert-dialog-title")).toHaveCount(0);
+  await expect(alert.locator(".jso-alert-dialog-title")).toHaveCount(0);
   await expect(alert.getByRole("button")).toHaveCount(2);
   await expect(alert.getByText("Confirm composed action", { exact: true })).toBeVisible();
   await expect(alert.getByRole("button", { name: "Cancel composed action" })).toBeFocused();
@@ -102,7 +102,7 @@ test("a full composition owns the visible layout while native confirmation and s
   expect(await page.evaluate(() => window.confirmed)).toBe(1);
   await page.evaluate(() => window.alertDialog.destroy());
   expect(await page.evaluate(() => window.composition.parentElement === document.body)).toBe(true);
-  await expect(page.locator('[data-jscm-action="cancel"]')).not.toHaveAttribute("autofocus");
+  await expect(page.locator('[data-jso-action="cancel"]')).not.toHaveAttribute("autofocus");
   await page.evaluate(() => window.composition.destroy());
 });
 
@@ -110,12 +110,12 @@ test("confirms or cancels with accessible labels and trigger state", async ({ pa
   const trigger = page.locator("#trigger");
   await expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
   await expect(trigger).toHaveAttribute("aria-expanded", "false");
-  await expect(trigger).toHaveAttribute("aria-controls", /existing-panel jscm-dialog-/);
+  await expect(trigger).toHaveAttribute("aria-controls", /existing-panel jso-dialog-/);
 
   await trigger.click();
   const alert = page.getByRole("alertdialog", { name: "Delete record?" });
   await expect(alert).toBeVisible();
-  await expect(alert).toHaveAttribute("aria-describedby", /jscm-alert-description-/);
+  await expect(alert).toHaveAttribute("aria-describedby", /jso-alert-description-/);
   await expect(page.getByText("This action cannot be undone.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Delete record?" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Keep record" })).toBeFocused();
@@ -159,13 +159,13 @@ test("destroy restores trigger attributes and removes the alert", async ({ page 
     "aria-controls",
     "existing-panel"
   );
-  await expect(page.locator(".jscm-dialog-layer")).toHaveCount(0);
+  await expect(page.locator(".jso-dialog-layer")).toHaveCount(0);
 });
 
 test("rejects incomplete options before modifying the trigger", async ({ page }) => {
   await page.evaluate(() => window.alertDialog.destroy());
   await expect(page.evaluate(() => {
-    JSContextMenu.createAlertDialog(
+    JSOverlay.createAlertDialog(
       document.querySelector("#trigger"),
       {
         title: " ",
@@ -178,5 +178,5 @@ test("rejects incomplete options before modifying the trigger", async ({ page })
   })).rejects.toThrow("Alert dialog title must be a non-empty string");
 
   await expect(page.locator("#trigger")).not.toHaveAttribute("aria-haspopup");
-  await expect(page.locator(".jscm-dialog-layer")).toHaveCount(0);
+  await expect(page.locator(".jso-dialog-layer")).toHaveCount(0);
 });

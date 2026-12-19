@@ -8,18 +8,18 @@ import type {
 import { positionElement, rectAtPoint } from "./positioning.ts";
 
 export const DEFAULT_CLASS_NAMES: ContextMenuClassNames = {
-  root: "jscm-context-menu",
-  sub: "jscm-sub-menu",
-  hasSub: "jscm-has-sub-menu",
-  active: "jscm-is-active",
-  item: "jscm-item",
-  disabled: "jscm-is-disabled",
-  icon: "jscm-icon",
-  label: "jscm-label",
-  heading: "jscm-heading",
-  custom: "jscm-custom",
-  subIndicator: "jscm-sub-indicator",
-  separator: "jscm-separator"
+  root: "jso-context-menu",
+  sub: "jso-sub-menu",
+  hasSub: "jso-has-sub-menu",
+  active: "jso-is-active",
+  item: "jso-item",
+  disabled: "jso-is-disabled",
+  icon: "jso-icon",
+  label: "jso-label",
+  heading: "jso-heading",
+  custom: "jso-custom",
+  subIndicator: "jso-sub-indicator",
+  separator: "jso-separator"
 };
 
 export function mergeClassNames(
@@ -121,6 +121,23 @@ export function isRtlElement(element: HTMLElement): boolean {
   }
 }
 
+function isFixedContainingStyle(style: CSSStyleDeclaration): boolean {
+  const filter = style.filter;
+  const backdrop = style.backdropFilter ||
+    (style as CSSStyleDeclaration & { webkitBackdropFilter?: string })
+      .webkitBackdropFilter;
+  const contain = style.contain ?? "";
+  const willChange = style.willChange ?? "";
+  if (style.transform && style.transform !== "none") return true;
+  if (style.perspective && style.perspective !== "none") return true;
+  if (filter && filter !== "none") return true;
+  if (backdrop && backdrop !== "none") return true;
+  if (contain.includes("paint") || contain.includes("layout")) return true;
+  return willChange.includes("transform") ||
+    willChange.includes("filter") ||
+    willChange.includes("backdrop-filter");
+}
+
 /** Ancestor that becomes the containing block for position:fixed descendants. */
 export function fixedContainingBlock(element: HTMLElement): HTMLElement | null {
   const view = element.ownerDocument?.defaultView;
@@ -133,24 +150,7 @@ export function fixedContainingBlock(element: HTMLElement): HTMLElement | null {
     } catch {
       return null;
     }
-    const filter = style.filter;
-    const backdrop = style.backdropFilter ||
-      (style as CSSStyleDeclaration & { webkitBackdropFilter?: string })
-        .webkitBackdropFilter;
-    const willChange = style.willChange ?? "";
-    if (
-      (style.transform && style.transform !== "none") ||
-      (style.perspective && style.perspective !== "none") ||
-      (filter && filter !== "none") ||
-      (backdrop && backdrop !== "none") ||
-      style.contain.includes("paint") ||
-      style.contain.includes("layout") ||
-      willChange.includes("transform") ||
-      willChange.includes("filter") ||
-      willChange.includes("backdrop-filter")
-    ) {
-      return node;
-    }
+    if (isFixedContainingStyle(style)) return node;
     node = node.parentElement;
   }
   return null;

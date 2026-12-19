@@ -23,10 +23,10 @@ export function writeLabel(
     return;
   }
   const title = label.ownerDocument.createElement("span");
-  title.className = "jscm-label-text";
+  title.className = "jso-label-text";
   title.textContent = text;
   const extra = label.ownerDocument.createElement("span");
-  extra.className = "jscm-detail";
+  extra.className = "jso-detail";
   extra.textContent = detail;
   label.appendChild(title);
   label.appendChild(extra);
@@ -37,7 +37,7 @@ export function createBadge(badge: MenuBadge, doc = document): HTMLElement {
   validateColor(badge.backgroundColor, "badge.backgroundColor");
   const element = doc.createElement("span");
   const text = badge.text === undefined ? "" : String(badge.text);
-  element.className = text ? "jscm-badge" : "jscm-badge jscm-badge-dot";
+  element.className = text ? "jso-badge" : "jso-badge jso-badge-dot";
   element.textContent = text;
   element.setAttribute("role", "img");
   element.setAttribute("aria-label", badge.ariaLabel ??
@@ -53,7 +53,7 @@ export function createBadge(badge: MenuBadge, doc = document): HTMLElement {
 export function createRowIcon(
   doc: Document,
   value: string | MenuIcon | undefined,
-  className = "jscm-icon",
+  className = "jso-icon",
   iconClass?: string
 ): HTMLElement | null {
   const icon = resolveIcon(value, iconClass);
@@ -68,7 +68,7 @@ export function createRowIcon(
 export function createRowAction(
   doc: Document,
   action: PublicMenuInlineAction,
-  iconClassName = "jscm-icon",
+  iconClassName = "jso-icon",
   iconClass?: string
 ): HTMLButtonElement {
   const icon = createRowIcon(doc, action.icon, iconClassName, iconClass);
@@ -77,8 +77,8 @@ export function createRowAction(
     throw new TypeError("Inline actions require a name, label and icon");
   }
   const button = createActionButton(doc, action.label, icon, action.showLabel);
-  button.className = "jscm-action jscm-inline-action";
-  button.dataset.jscmAction = action.name;
+  button.className = "jso-action jso-inline-action";
+  button.dataset.jsoAction = action.name;
   button.disabled = Boolean(action.disabled);
   return button;
 }
@@ -106,7 +106,7 @@ export function rowIconPosition(icon: RowIcon): "left" | "right" {
 export function createRowVisual(
   doc: Document,
   icon: RowIcon,
-  iconClassName = "jscm-icon",
+  iconClassName = "jso-icon",
   iconClass?: string
 ): HTMLElement {
   if (icon.name !== undefined) {
@@ -119,7 +119,7 @@ export function createRowVisual(
   const glyph = createRowIcon(doc, icon.icon, iconClassName, iconClass);
   if (!glyph) throw new TypeError("Icons require a symbol or CSS class");
   const element = doc.createElement("span");
-  element.className = "jscm-inline-icon";
+  element.className = "jso-inline-icon";
   element.setAttribute("aria-hidden", "true");
   element.appendChild(glyph);
   return element;
@@ -133,15 +133,15 @@ export function createActionButton(
 ): HTMLButtonElement {
   const button = doc.createElement("button");
   button.type = "button";
-  button.className = "jscm-action";
+  button.className = "jso-action";
   button.setAttribute("aria-label", label);
   button.title = label;
   if (icon) button.appendChild(icon);
   if (!icon || showLabel) {
     const text = doc.createElement("span");
-    text.className = "jscm-action-label";
+    text.className = "jso-action-label";
     text.textContent = label;
-    button.dataset.jscmShowLabel = "true";
+    button.dataset.jsoShowLabel = "true";
     button.append(text);
   }
   return button;
@@ -152,7 +152,7 @@ export function createContentRow(
   doc = document
 ): LayoutElement {
   const row = createLayoutElement(
-    "jscm-row jscm-content-row", [], content, content.columns, doc
+    "jso-row jso-content-row", [], content, content.columns, doc
   );
   appendContentRowDetails(row, content, doc);
   appendContentRowActions(row, content, doc);
@@ -166,7 +166,7 @@ function appendContentRowDetails(
   doc: Document
 ): void {
   const label = doc.createElement("span");
-  label.className = "jscm-label";
+  label.className = "jso-label";
   writeLabel(label, content.label, content.detail);
   const icon = content.icon
     ? createRowVisual(doc, { icon: content.icon }) : null;
@@ -175,7 +175,7 @@ function appendContentRowDetails(
   if (content.badge) row.append(createBadge(content.badge, doc));
   if (content.shortcut) {
     const shortcut = doc.createElement("span");
-    shortcut.className = "jscm-shortcut";
+    shortcut.className = "jso-shortcut";
     shortcut.textContent = content.shortcut;
     row.append(shortcut);
   }
@@ -206,7 +206,7 @@ function createContentRowAction(
   button.addEventListener("click", () => {
     if (button.disabled) return;
     const EventClass = doc.defaultView?.CustomEvent ?? CustomEvent;
-    row.dispatchEvent(new EventClass("jscm:row-action", {
+    row.dispatchEvent(new EventClass("jso:row-action", {
       bubbles: true,
       detail: { name: action.name, item: content, action }
     }));
@@ -244,9 +244,9 @@ function createStructuredBlock(item: ContentBlock, doc: Document): LayoutElement
   if (item.lines !== undefined && (!Number.isInteger(item.lines) || item.lines < 1)) {
     throw new TypeError("Block lines must be an integer of at least 1");
   }
-  const block = createLayoutElement("jscm-block", [], item, undefined, doc);
+  const block = createLayoutElement("jso-block", [], item, undefined, doc);
   if (item.lines !== undefined) {
-    block.style.maxHeight = `calc(${item.lines} * var(--jscm-row-height, 2.5rem))`;
+    block.style.maxHeight = `calc(${item.lines} * var(--jso-row-height, 2.5rem))`;
     block.style.overflowY = "auto";
   }
   if (item.appearance) applyElementAppearance(block, item.appearance);
@@ -260,7 +260,7 @@ function createContentItem(item: ContentItem, doc: Document): HTMLElement {
   }
   if (item.type === "heading") {
     const heading = doc.createElement("h3");
-    heading.className = "jscm-heading";
+    heading.className = "jso-heading";
     heading.textContent = item.label;
     if (item.appearance) applyElementAppearance(heading, item.appearance);
     return heading;

@@ -12,7 +12,7 @@ import type {
   TooltipPosition
 } from "../../types.ts";
 
-const menuSelector = "[data-jscm-menu]";
+const menuSelector = "[data-jso-menu]";
 const defaultPositions: TooltipPosition[] = [
   "bottom-left",
   "top-left",
@@ -154,7 +154,7 @@ export function createContextMenuDiscovery(
   }
 
   function reportError(error: unknown, target?: HTMLElement, key?: string): void {
-    root.dispatchEvent(new browserWindow.CustomEvent("jscm:menu-error", {
+    root.dispatchEvent(new browserWindow.CustomEvent("jso:menu-error", {
       bubbles: true,
       detail: { error, target, key }
     }));
@@ -193,8 +193,8 @@ export function createContextMenuDiscovery(
   ): {
     menu: MenuItemsResult | Promise<MenuItemsResult>;
   } {
-    const value = target.getAttribute("data-jscm-menu")?.trim();
-    if (!value) throw new TypeError("data-jscm-menu requires a menu key or JSON config");
+    const value = target.getAttribute("data-jso-menu")?.trim();
+    if (!value) throw new TypeError("data-jso-menu requires a menu key or JSON config");
     const json = value.startsWith("json:") ? value.slice(5) : value;
     if (json.startsWith("{") || json.startsWith("[")) {
       const menu = parseJsonMenu(json, actions);
@@ -216,7 +216,7 @@ export function createContextMenuDiscovery(
     event.preventDefault();
     const mode = (() => {
       try {
-        return resolveOverlayMode(target, "data-jscm-menu-mode");
+        return resolveOverlayMode(target, "data-jso-menu-mode");
       } catch (error) {
         reportError(error, target);
         return null;
@@ -228,7 +228,7 @@ export function createContextMenuDiscovery(
       const config = resolveDefinition(target, event);
       const positions = resolveOverlayPositions(
         target,
-        "data-jscm-menu-position",
+        "data-jso-menu-position",
         fallbackPositions
       );
       const menu = getMenuInstance(target, mode);

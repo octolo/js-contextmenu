@@ -16,7 +16,7 @@ try {
     path: resolve("packages/core/src/base.css")
   });
   await page.addScriptTag({
-    path: resolve("packages/core/browser/js-contextmenu.js")
+    path: resolve("packages/core/browser/js-overlay.js")
   });
 
   const results = await page.evaluate(
@@ -45,7 +45,7 @@ try {
         for (let index = 0; index < count; index += 1) {
           const cell = document.createElement("button");
           cell.textContent = `Cell ${index + 1}`;
-          cell.dataset.jscmTooltip = `Details for cell ${index + 1}`;
+          cell.dataset.jsoTooltip = `Details for cell ${index + 1}`;
           cells.appendChild(cell);
         }
         root.appendChild(cells);
@@ -53,7 +53,7 @@ try {
 
         const setupStart = performance.now();
         for (let sample = 0; sample < setupCount; sample += 1) {
-          const discovery = window.JSContextMenu.createTooltipDiscovery(root);
+          const discovery = window.JSOverlay.createTooltipDiscovery(root);
           discovery.destroy();
         }
         const setupAverageMs =
@@ -63,7 +63,7 @@ try {
         const target = root.lastElementChild;
         let activeTooltipCount = 0;
         for (let sample = 0; sample < activationCount; sample += 1) {
-          const discovery = window.JSContextMenu.createTooltipDiscovery(root, {
+          const discovery = window.JSOverlay.createTooltipDiscovery(root, {
             delay: 0
           });
           const start = performance.now();
@@ -75,7 +75,7 @@ try {
           activationSamples.push(performance.now() - start);
 
           const visibleTooltips = [...document.querySelectorAll(
-            ".jscm-context-menu.jscm-tooltip"
+            ".jso-context-menu.jso-tooltip"
           )].filter((tooltip) => !tooltip.hidden);
           activeTooltipCount = visibleTooltips.length;
           if (visibleTooltips.length !== 1) {

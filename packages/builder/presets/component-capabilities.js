@@ -99,12 +99,14 @@
     return componentCapabilities[kind] ?? { contains: [], triggers: [] };
   }
 
+  function rootCapabilityKind(entryKind) {
+    if (entryKind === "row") return "row";
+    if (entryKind === "tooltip" || entryKind === "tooltip-discovery") return "row";
+    return entryKind;
+  }
+
   function capabilityKindFor(entryKind, node, role) {
-    if (role === "root") {
-      if (entryKind === "row") return "row";
-      if (["tooltip", "tooltip-discovery"].includes(entryKind)) return "row";
-      return entryKind;
-    }
+    if (role === "root") return rootCapabilityKind(entryKind);
     if (role === "trigger") return node?.trigger?.kind ?? node?.kind ?? entryKind;
     if (!node || node.type === undefined) {
       return entryKind === "menu" ? "action" : "row";
@@ -112,7 +114,7 @@
     return node.type;
   }
 
-  globalThis.JSContextMenuComponentCapabilities = {
+  globalThis.JSOverlayComponentCapabilities = {
     componentCapabilities,
     triggerKindMeta,
     itemKindMeta,

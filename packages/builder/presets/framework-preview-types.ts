@@ -1,7 +1,7 @@
 import type {
   ContextMenuOptions,
   MenuItem
-} from "@octolo/js-contextmenu";
+} from "@octolo/js-overlay";
 
 export interface FrameworkMenuPreviewConfig {
   items: MenuItem[];

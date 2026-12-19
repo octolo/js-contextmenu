@@ -45,7 +45,7 @@ function getToastRegion(
   let region = regions.get(position);
   if (!region) {
     const element = doc.createElement("div");
-    element.className = `jscm-toast-region jscm-toast-region-${position}`;
+    element.className = `jso-toast-region jso-toast-region-${position}`;
     doc.body.append(element);
     region = { element, count: 0 };
     regions.set(position, region);
@@ -97,6 +97,36 @@ function validateToast(message: string | ContentRow, options: ToastOptions) {
   return { role, position, duration, closeLabel };
 }
 
+function applyToastChrome(element: HTMLElement, options: ToastOptions): void {
+  if (options.level !== undefined) element.dataset.jsoLevel = options.level;
+  if (options.itemStyle) applyItemStyle(element, options.itemStyle);
+  applyOverlaySpacing(element, options);
+  if (options.radius !== undefined) {
+    element.style.setProperty("border-radius", options.radius);
+  }
+  if (options.progressColor !== undefined && options.progressColor !== "") {
+    element.style.setProperty("--jso-toast-progress", options.progressColor);
+  }
+}
+
+function createToastMessage(
+  doc: Document,
+  message: string | ContentRow,
+  role: "status" | "alert"
+): { announcement: HTMLElement; structuredContent: ReturnType<typeof createContentRow> | undefined } {
+  const announcement = doc.createElement(typeof message === "string" ? "span" : "div");
+  announcement.className = "jso-toast-message";
+  announcement.setAttribute("role", role);
+  announcement.setAttribute("aria-live", role === "alert" ? "assertive" : "polite");
+  announcement.setAttribute("aria-atomic", "true");
+  const structuredContent = typeof message === "string"
+    ? undefined
+    : createContentRow(message, doc);
+  if (structuredContent) announcement.append(structuredContent);
+  else announcement.textContent = String(message);
+  return { announcement, structuredContent };
+}
+
 export function createToast(message: string | ContentRow, options: ToastOptions = {}): Toast {
   const { role, position, duration, closeLabel } = validateToast(message, options);
   const doc = globalThis.document;
@@ -107,32 +137,17 @@ export function createToast(message: string | ContentRow, options: ToastOptions 
   const browserWindow = view;
 
   const element = doc.createElement("div");
-  element.className = `jscm-context-menu jscm-toast jscm-row jscm-is-active ${options.size ?? "normal"}`;
-  element.dataset.jscmTheme = options.theme ?? "default";
-  element.dataset.jscmColorScheme = options.colorScheme ?? "auto";
-  if (options.level !== undefined) element.dataset.jscmLevel = options.level;
-  if (options.itemStyle) applyItemStyle(element, options.itemStyle);
-  applyOverlaySpacing(element, options);
-  if (options.radius !== undefined) {
-    element.style.setProperty("border-radius", options.radius);
-  }
-  if (options.progressColor !== undefined && options.progressColor !== "") {
-    element.style.setProperty("--jscm-toast-progress", options.progressColor);
-  }
+  element.className = `jso-context-menu jso-toast jso-row jso-is-active ${options.size ?? "normal"}`;
+  element.dataset.jsoTheme = options.theme ?? "default";
+  element.dataset.jsoColorScheme = options.colorScheme ?? "auto";
+  applyToastChrome(element, options);
 
-  const announcement = doc.createElement(typeof message === "string" ? "span" : "div");
-  announcement.className = "jscm-toast-message";
-  announcement.setAttribute("role", role);
-  announcement.setAttribute("aria-live", role === "alert" ? "assertive" : "polite");
-  announcement.setAttribute("aria-atomic", "true");
-  const structuredContent = typeof message === "string" ? undefined : createContentRow(message, doc);
-  if (structuredContent) announcement.append(structuredContent);
-  else announcement.textContent = String(message);
+  const { announcement, structuredContent } = createToastMessage(doc, message, role);
 
   const closeButton = createRowAction(doc, {
     name: "dismiss", label: closeLabel, icon: "×"
   });
-  closeButton.classList.add("jscm-toast-dismiss");
+  closeButton.classList.add("jso-toast-dismiss");
   element.append(announcement, closeButton);
 
   const { region, regions } = getToastRegion(doc, position);
@@ -142,7 +157,7 @@ export function createToast(message: string | ContentRow, options: ToastOptions 
   let progress: Animation | undefined;
   if (options.progress && duration > 0) {
     const bar = doc.createElement("span");
-    bar.className = "jscm-toast-progress";
+    bar.className = "jso-toast-progress";
     bar.setAttribute("aria-hidden", "true");
     element.append(bar);
     progress = bar.animate(
@@ -228,7 +243,7 @@ export function createToast(message: string | ContentRow, options: ToastOptions 
     element.removeEventListener("focusin", onFocusIn);
     element.removeEventListener("focusout", onFocusOut);
     closeButton.removeEventListener("click", close);
-    element.removeEventListener("jscm:row-action", onRowAction);
+    element.removeEventListener("jso:row-action", onRowAction);
     element.remove();
     region.count -= 1;
     if (region.count === 0) {
@@ -244,7 +259,7 @@ export function createToast(message: string | ContentRow, options: ToastOptions 
   element.addEventListener("focusin", onFocusIn);
   element.addEventListener("focusout", onFocusOut);
   closeButton.addEventListener("click", close);
-  element.addEventListener("jscm:row-action", onRowAction);
+  element.addEventListener("jso:row-action", onRowAction);
   schedule();
 
   return {
@@ -254,7 +269,7 @@ export function createToast(message: string | ContentRow, options: ToastOptions 
     isOpen: () => open,
     setTheme(theme: OverlayTheme) {
       ensureOpen();
-      element.dataset.jscmTheme = theme;
+      element.dataset.jsoTheme = theme;
     },
     setSize(size: OverlaySize) {
       ensureOpen();
@@ -263,7 +278,7 @@ export function createToast(message: string | ContentRow, options: ToastOptions 
     },
     setColorScheme(scheme: OverlayColorScheme) {
       ensureOpen();
-      element.dataset.jscmColorScheme = scheme;
+      element.dataset.jsoColorScheme = scheme;
     },
     setRadius(radius?: string) {
       ensureOpen();

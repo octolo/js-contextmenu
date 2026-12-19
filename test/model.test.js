@@ -10,8 +10,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 describe("builder model", async () => {
   const builder = await import(pathToFileURL(resolve(root, "packages/builder/dist/index.js")).href);
 
-  it("exports createContextMenuBuilder", () => {
-    assert.equal(typeof builder.createContextMenuBuilder, "function");
+  it("exports createOverlayBuilder", () => {
+    assert.equal(typeof builder.createOverlayBuilder, "function");
   });
 
   it("exports the shared color palette helpers", () => {
@@ -114,18 +114,18 @@ describe("builder model", async () => {
     ]);
 
     const submenuHeader = [
-      '<div class="jscmb-nested" data-node-id="parent" data-capability-kind="action">',
-      '<div class="jscmb-nested-header">',
-      '<b class="jscmb-handle" title="folder">☰</b>',
-      '<strong class="jscmb-name" title="Parent">',
-      '<span class="jscmb-title">Parent</span><small>submenu</small></strong>'
+      '<div class="jsob-nested" data-node-id="parent" data-capability-kind="action">',
+      '<div class="jsob-nested-header">',
+      '<b class="jsob-handle" title="folder">☰</b>',
+      '<strong class="jsob-name" title="Parent">',
+      '<span class="jsob-title">Parent</span><small>submenu</small></strong>'
     ].join("");
     const blockHeader = [
-      '<div class="jscmb-nested" data-node-id="block" data-capability-kind="block">',
-      '<div class="jscmb-nested-header">',
-      '<b class="jscmb-handle" title="Block">☰</b>',
-      '<strong class="jscmb-name" title="Block">',
-      '<span class="jscmb-title">Block</span>',
+      '<div class="jsob-nested" data-node-id="block" data-capability-kind="block">',
+      '<div class="jsob-nested-header">',
+      '<b class="jsob-handle" title="Block">☰</b>',
+      '<strong class="jsob-name" title="Block">',
+      '<span class="jsob-title">Block</span>',
       '<small>block, 2 lines</small></strong>'
     ].join("");
 
@@ -175,7 +175,7 @@ describe("builder model", async () => {
     });
     const {
       parseHexColor, contrastingColor, contrastRatio, mixColor,
-      createPaletteItemStyle, finalizePaletteItemStyle
+      createPaletteItemStyle
     } = await import(
       `data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString("base64")}`
     );
@@ -221,26 +221,6 @@ describe("builder model", async () => {
       for (const [key, value] of Object.entries(explicit)) {
         assert.equal(overridden[key], value);
       }
-      const glass = finalizePaletteItemStyle(palette, {}, { theme: "glass" });
-      assert.equal(glass.background, palette.background);
-      assert.equal(glass.backgroundOpacity, undefined);
-      assert.equal(glass.hoverBackground, undefined);
-      assert.equal(glass.hoverColor, undefined);
-      assert.equal(glass.color, palette.color);
-      const withHover = { ...palette, hoverBackground: "#112233" };
-      const glassHover = finalizePaletteItemStyle(withHover, {
-        hoverBackground: "#112233"
-      }, { theme: "glass" });
-      assert.equal(glassHover.hoverBackground, "#112233");
-      assert.equal(glassHover.hoverBackgroundOpacity, undefined);
-      assert.equal(glassHover.hoverColor, palette.hoverColor);
-      const solidBg = finalizePaletteItemStyle(
-        { background: "#abcdef" },
-        { background: "#abcdef" },
-        { theme: "glass" }
-      );
-      assert.equal(solidBg.background, "#abcdef");
-      assert.equal(solidBg.backgroundOpacity, undefined);
     }
   });
 });
@@ -269,7 +249,7 @@ describe("web component", () => {
       const component = await import(
         pathToFileURL(resolve(root, "packages/web-component/dist/index.js")).href
       );
-      assert.equal(registry.get("js-contextmenu"), component.JSContextMenuElement);
+      assert.equal(registry.get("js-overlay"), component.JSOverlayElement);
     } finally {
       if (previousHTMLElement === undefined) delete globalThis.HTMLElement;
       else globalThis.HTMLElement = previousHTMLElement;

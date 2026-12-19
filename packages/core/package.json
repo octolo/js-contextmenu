@@ -1,7 +1,7 @@
 {
-  "name": "@octolo/js-contextmenu",
+  "name": "@octolo/js-overlay",
   "version": "0.5.0",
-  "description": "Vanilla TypeScript context menu with submenus, icons and file actions.",
+  "description": "Vanilla TypeScript overlays: menus, tooltips, popovers, dialogs and notifications.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/octolo/js-contextmenu.git",
@@ -15,7 +15,7 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./browser.js": "./browser/js-contextmenu.js",
+    "./browser.js": "./browser/js-overlay.js",
     "./base.css": "./src/base.css",
     "./style.css": "./src/style.css",
     "./themes/default.css": "./src/themes/default.css",

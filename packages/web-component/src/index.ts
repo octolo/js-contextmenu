@@ -1,9 +1,9 @@
-import { createContextMenu } from "@octolo/js-contextmenu";
-import type { ContextMenu, ContextMenuOptions, MenuItem } from "@octolo/js-contextmenu";
+import { createContextMenu } from "@octolo/js-overlay";
+import type { ContextMenu, ContextMenuOptions, MenuItem } from "@octolo/js-overlay";
 
-const TAG_NAME = "js-contextmenu";
+const TAG_NAME = "js-overlay";
 
-export class JSContextMenuElement extends HTMLElement {
+export class JSOverlayElement extends HTMLElement {
   #menu: ContextMenu | null = null;
   #unbind: (() => void) | null = null;
   #items: MenuItem[] = [];
@@ -88,7 +88,7 @@ export class JSContextMenuElement extends HTMLElement {
   }
 }
 
-export interface JSContextMenuElement {
+export interface JSOverlayElement {
   items: MenuItem[];
   data: unknown;
   options: ContextMenuOptions | undefined;
@@ -98,5 +98,5 @@ export interface JSContextMenuElement {
 }
 
 if (typeof customElements !== "undefined" && !customElements.get(TAG_NAME)) {
-  customElements.define(TAG_NAME, JSContextMenuElement);
+  customElements.define(TAG_NAME, JSOverlayElement);
 }

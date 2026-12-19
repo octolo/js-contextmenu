@@ -23,7 +23,7 @@ import type {
 } from "../../types.ts";
 import type { OverlayMode } from "../../types.ts";
 
-const tooltipSelector = "[data-jscm-tooltip]";
+const tooltipSelector = "[data-jso-tooltip]";
 let nextTooltipId = 0;
 
 interface TooltipView {
@@ -42,7 +42,7 @@ function replaceViewContent(
 ): void {
   const previous = tooltip.content;
   const content = createTooltipContent(tooltip.element.ownerDocument, value);
-  const placeholder = previous.ownerDocument.createComment("jscm-tooltip-content");
+  const placeholder = previous.ownerDocument.createComment("jso-tooltip-content");
   previous.replaceWith(placeholder);
   destroyContent(previous);
   placeholder.replaceWith(content);
@@ -62,8 +62,8 @@ function appendCloseAction(content: HTMLElement): void {
   const close = createRowAction(content.ownerDocument, {
     name: "close", label: "Close tooltip", icon: "×"
   });
-  close.classList.add("jscm-tooltip-close");
-  close.dataset.jscmTooltipClose = "";
+  close.classList.add("jso-tooltip-close");
+  close.dataset.jsoTooltipClose = "";
   content.append(close);
 }
 
@@ -76,10 +76,10 @@ function markTooltipActions(
     ...actions.filter(action => action.position !== "left")
   ];
   const buttons = content.querySelectorAll<HTMLButtonElement>(
-    ":scope > .jscm-inline-action"
+    ":scope > .jso-inline-action"
   );
   buttons.forEach((button, index) => {
-    button.dataset.jscmTooltipAction = button.dataset.jscmAction;
+    button.dataset.jsoTooltipAction = button.dataset.jsoAction;
     const callback = ordered[index]?.action;
     if (callback) button.addEventListener("click", () => callback(), true);
   });
@@ -123,7 +123,7 @@ function updateTooltipInteractivity(
     tooltip.content.querySelector(
       "button, a[href], input, select, textarea, [tabindex]"
     ) !== null;
-  tooltip.element.dataset.jscmInteractive = String(tooltip.interactive);
+  tooltip.element.dataset.jsoInteractive = String(tooltip.interactive);
   tooltip.element.setAttribute(
     "role", tooltip.interactive ? "dialog" : "tooltip"
   );
@@ -166,7 +166,7 @@ export function createTooltipDiscovery(
   const pendingInstances = new Map<HTMLElement, ReturnType<typeof setTimeout>>();
 
   function reportError(error: unknown, target?: HTMLElement): void {
-    root.dispatchEvent(new browserWindow.CustomEvent("jscm:tooltip-error", {
+    root.dispatchEvent(new browserWindow.CustomEvent("jso:tooltip-error", {
       bubbles: true,
       detail: { error, target }
     }));
@@ -185,7 +185,7 @@ export function createTooltipDiscovery(
   function getPositions(target: HTMLElement): TooltipPosition[] {
     return resolveOverlayPositions(
       target,
-      "data-jscm-tooltip-position",
+      "data-jso-tooltip-position",
       normalizeTooltipPositions(options.position)
     );
   }
@@ -203,7 +203,7 @@ export function createTooltipDiscovery(
 
   function renderView(tooltip: TooltipView, target: HTMLElement): void {
     const value = options.getContent?.(target) ??
-      target.getAttribute("data-jscm-tooltip") ?? "";
+      target.getAttribute("data-jso-tooltip") ?? "";
     const row = typeof value === "string" ? { label: value } : value;
     const additionalActions = options.getActions?.(target) ?? [];
     const inlineActions: MenuInlineAction[] = [
@@ -223,11 +223,11 @@ export function createTooltipDiscovery(
     const element = createTooltipElement(doc, options);
     do {
       nextTooltipId += 1;
-      element.id = `jscm-tooltip-${nextTooltipId}`;
+      element.id = `jso-tooltip-${nextTooltipId}`;
     } while (doc.getElementById(element.id));
 
     const content = doc.createElement("span");
-    content.className = "jscm-tooltip-content";
+    content.className = "jso-tooltip-content";
     appendTooltipContent(element, content);
     const tooltip: TooltipView = {
       element,
@@ -239,9 +239,9 @@ export function createTooltipDiscovery(
       unregisterOverlay: undefined
     };
     element.addEventListener("click", (event) => onTooltipClick(event, tooltip));
-    element.addEventListener("jscm:row-action", (event) => {
+    element.addEventListener("jso:row-action", (event) => {
       if (!(event instanceof browserWindow.CustomEvent)) return;
-      tooltip.target.dispatchEvent(new browserWindow.CustomEvent("jscm:tooltip-action", {
+      tooltip.target.dispatchEvent(new browserWindow.CustomEvent("jso:tooltip-action", {
         bubbles: true,
         detail: { name: event.detail.name, target: tooltip.target }
       }));
@@ -257,7 +257,7 @@ export function createTooltipDiscovery(
       ? event.target.closest<HTMLButtonElement>("button")
       : null;
     if (!button) return;
-    if (button.hasAttribute("data-jscm-tooltip-close")) {
+    if (button.hasAttribute("data-jso-tooltip-close")) {
       const shouldRestoreFocus = button === doc.activeElement;
       closeInstance(tooltip.target);
       if (shouldRestoreFocus && tooltip.target.isConnected) tooltip.target.focus();
@@ -279,7 +279,7 @@ export function createTooltipDiscovery(
         tooltip.target.getBoundingClientRect(),
         offset,
         tooltip.positions,
-        { widthProperty: "--jscm-tooltip-available-width", arrow: true }
+        { widthProperty: "--jso-tooltip-available-width", arrow: true }
       );
     } catch (error) {
       reportError(error, tooltip.target);
@@ -293,7 +293,7 @@ export function createTooltipDiscovery(
     shared.unregisterOverlay?.();
     shared.unregisterOverlay = undefined;
     shared.element.hidden = true;
-    shared.element.classList.remove("jscm-is-active");
+    shared.element.classList.remove("jso-is-active");
     if (sharedTarget) {
       removeToken(sharedTarget, "aria-describedby", shared.element.id);
       removeToken(sharedTarget, "aria-controls", shared.element.id);
@@ -374,7 +374,7 @@ export function createTooltipDiscovery(
           return;
         }
         tooltip.element.hidden = false;
-        tooltip.element.classList.add("jscm-is-active");
+        tooltip.element.classList.add("jso-is-active");
         tooltip.unregisterOverlay?.();
         tooltip.unregisterOverlay = registerOverlay(doc, hideShared);
         position(tooltip);
@@ -397,7 +397,7 @@ export function createTooltipDiscovery(
         instances.set(target, instance);
         addToken(target, "aria-controls", instance.element.id);
         instance.element.hidden = false;
-        instance.element.classList.add("jscm-is-active");
+        instance.element.classList.add("jso-is-active");
         instance.unregisterOverlay = registerOverlay(
           doc,
           () => closeInstance(target)
@@ -414,10 +414,10 @@ export function createTooltipDiscovery(
   }
 
   function activate(target: HTMLElement): void {
-    if (!target.hasAttribute("data-jscm-tooltip")) return;
+    if (!target.hasAttribute("data-jso-tooltip")) return;
     let mode: OverlayMode;
     try {
-      mode = resolveOverlayMode(target, "data-jscm-tooltip-mode");
+      mode = resolveOverlayMode(target, "data-jso-tooltip-mode");
     } catch (error) {
       reportError(error, target);
       return;
@@ -473,7 +473,7 @@ export function createTooltipDiscovery(
   }
 
   function cancelPendingInstance(target: HTMLElement): void {
-    if (target.dataset.jscmTooltipMode !== "instance") return;
+    if (target.dataset.jsoTooltipMode !== "instance") return;
     const timer = pendingInstances.get(target);
     if (timer !== undefined) clearTimeout(timer);
     pendingInstances.delete(target);

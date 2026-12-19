@@ -20,5 +20,5 @@ const serialized = JSON.stringify(catalog)
 
 await writeFile(
   outputPath,
-  `globalThis.JSContextMenuPresetCatalog = ${serialized};\n`
+  `globalThis.JSOverlayPresetCatalog = ${serialized};\n`
 );

@@ -22,14 +22,14 @@ function emitDeclarations(project) {
 
 function coreGlobal() {
   return {
-    name: "js-contextmenu-global",
+    name: "js-overlay-global",
     setup(build) {
-      build.onResolve({ filter: /^@octolo\/js-contextmenu$/ }, (args) => ({
+      build.onResolve({ filter: /^@octolo\/js-overlay$/ }, (args) => ({
         path: args.path,
-        namespace: "js-contextmenu-global"
+        namespace: "js-overlay-global"
       }));
-      build.onLoad({ filter: /.*/, namespace: "js-contextmenu-global" }, () => ({
-        contents: `const api = globalThis.JSContextMenu;
+      build.onLoad({ filter: /.*/, namespace: "js-overlay-global" }, () => ({
+        contents: `const api = globalThis.JSOverlay;
 export const createContextMenu = api.createContextMenu;
 export const createContextMenuDiscovery = api.createContextMenuDiscovery;
 export const createTooltipDiscovery = api.createTooltipDiscovery;
@@ -69,11 +69,11 @@ await esbuild.build({
 await esbuild.build({
   absWorkingDir: core,
   entryPoints: [resolve(core, "src/index.ts")],
-  outfile: resolve(core, "browser/js-contextmenu.js"),
+  outfile: resolve(core, "browser/js-overlay.js"),
   bundle: true,
   minify: true,
   format: "iife",
-  globalName: "JSContextMenu",
+  globalName: "JSOverlay",
   platform: "browser",
   target: "es2022",
   logLevel: "warning"
@@ -93,7 +93,7 @@ await esbuild.build({
   format: "esm",
   platform: "neutral",
   target: "es2022",
-  external: ["@octolo/js-contextmenu"],
+  external: ["@octolo/js-overlay"],
   sourcemap: true,
   logLevel: "warning"
 });
@@ -101,11 +101,11 @@ await esbuild.build({
 await esbuild.build({
   absWorkingDir: builder,
   entryPoints: [resolve(builder, "src/index.ts")],
-  outfile: resolve(builder, "browser/js-contextmenu-builder.js"),
+  outfile: resolve(builder, "browser/js-overlay-builder.js"),
   bundle: true,
   minify: true,
   format: "iife",
-  globalName: "JSContextMenuBuilder",
+  globalName: "JSOverlayBuilder",
   platform: "browser",
   target: "es2022",
   logLevel: "warning",
@@ -115,11 +115,11 @@ await esbuild.build({
 await esbuild.build({
   absWorkingDir: builder,
   entryPoints: [resolve(builder, "presets/demo-shell.ts")],
-  outfile: resolve(builder, "browser/js-contextmenu-demo.js"),
+  outfile: resolve(builder, "browser/js-overlay-demo.js"),
   bundle: true,
   minify: true,
   format: "iife",
-  globalName: "JSContextMenuDemo",
+  globalName: "JSOverlayDemo",
   platform: "browser",
   target: "es2022",
   loader: { ".css": "css" },
@@ -130,7 +130,7 @@ await esbuild.build({
 await esbuild.build({
   absWorkingDir: builder,
   entryPoints: [resolve(builder, "presets/static-boot.js")],
-  outfile: resolve(builder, "browser/js-contextmenu-demo-boot.js"),
+  outfile: resolve(builder, "browser/js-overlay-demo-boot.js"),
   bundle: true,
   minify: true,
   format: "iife",
@@ -142,11 +142,11 @@ await esbuild.build({
 await esbuild.build({
   absWorkingDir: builder,
   entryPoints: [resolve(builder, "presets/framework-preview-react.tsx")],
-  outfile: resolve(builder, "browser/js-contextmenu-react-preview.js"),
+  outfile: resolve(builder, "browser/js-overlay-react-preview.js"),
   bundle: true,
   minify: true,
   format: "iife",
-  globalName: "JSContextMenuReactPreview",
+  globalName: "JSOverlayReactPreview",
   platform: "browser",
   target: "es2022",
   jsx: "automatic",
@@ -157,11 +157,11 @@ await esbuild.build({
 await esbuild.build({
   absWorkingDir: builder,
   entryPoints: [resolve(builder, "presets/framework-preview-vue.ts")],
-  outfile: resolve(builder, "browser/js-contextmenu-vue-preview.js"),
+  outfile: resolve(builder, "browser/js-overlay-vue-preview.js"),
   bundle: true,
   minify: true,
   format: "iife",
-  globalName: "JSContextMenuVuePreview",
+  globalName: "JSOverlayVuePreview",
   platform: "browser",
   target: "es2022",
   logLevel: "warning",
@@ -182,7 +182,7 @@ await esbuild.build({
   format: "esm",
   platform: "neutral",
   target: "es2022",
-  external: ["@octolo/js-contextmenu"],
+  external: ["@octolo/js-overlay"],
   sourcemap: true,
   logLevel: "warning"
 });
@@ -190,11 +190,11 @@ await esbuild.build({
 await esbuild.build({
   absWorkingDir: webComponent,
   entryPoints: [resolve(webComponent, "src/index.ts")],
-  outfile: resolve(webComponent, "browser/js-contextmenu-element.js"),
+  outfile: resolve(webComponent, "browser/js-overlay-element.js"),
   bundle: true,
   minify: true,
   format: "iife",
-  globalName: "JSContextMenuElement",
+  globalName: "JSOverlayElement",
   platform: "browser",
   target: "es2022",
   logLevel: "warning",
@@ -214,7 +214,7 @@ await esbuild.build({
   platform: "neutral",
   target: "es2022",
   jsx: "automatic",
-  external: ["@octolo/js-contextmenu", "react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime"],
+  external: ["@octolo/js-overlay", "react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime"],
   sourcemap: true,
   logLevel: "warning"
 });
@@ -230,7 +230,7 @@ await esbuild.build({
   format: "esm",
   platform: "neutral",
   target: "es2022",
-  external: ["@octolo/js-contextmenu", "vue"],
+  external: ["@octolo/js-overlay", "vue"],
   sourcemap: true,
   logLevel: "warning"
 });

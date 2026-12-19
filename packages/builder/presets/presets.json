@@ -2192,7 +2192,7 @@
         },
         {
           "label": "",
-          "className": "jscm-alert-dialog-actions",
+          "className": "jso-alert-dialog-actions",
           "inlineActions": [
             {
               "name": "cancel",
@@ -2236,7 +2236,7 @@
         },
         {
           "label": "",
-          "className": "jscm-alert-dialog-actions",
+          "className": "jso-alert-dialog-actions",
           "inlineActions": [
             {
               "name": "cancel",

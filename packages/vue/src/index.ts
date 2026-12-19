@@ -5,7 +5,7 @@ import {
   createContextMenu,
   createContextMenuDiscovery,
   createTooltipDiscovery
-} from "@octolo/js-contextmenu";
+} from "@octolo/js-overlay";
 import type {
   ContextMenu,
   ContextMenuDiscovery,
@@ -15,15 +15,15 @@ import type {
   TooltipDiscovery,
   TooltipDiscoveryOptions,
   TooltipPosition
-} from "@octolo/js-contextmenu";
+} from "@octolo/js-overlay";
 
-export type { MenuItem, ContextMenu, ContextMenuOptions } from "@octolo/js-contextmenu";
+export type { MenuItem, ContextMenu, ContextMenuOptions } from "@octolo/js-overlay";
 export type {
   ContextMenuDefinition,
   ContextMenuDiscoveryOptions,
   TooltipAction,
   TooltipDiscoveryOptions
-} from "@octolo/js-contextmenu";
+} from "@octolo/js-overlay";
 
 export interface ContextMenuDirectiveOptions {
   key: string;
@@ -48,8 +48,8 @@ function updateOverlayAttributes(
   prefix: "menu" | "tooltip",
   config: { mode?: "shared" | "instance"; position?: TooltipPosition | readonly TooltipPosition[] }
 ): void {
-  const mode = `data-jscm-${prefix}-mode`;
-  const position = `data-jscm-${prefix}-position`;
+  const mode = `data-jso-${prefix}-mode`;
+  const position = `data-jso-${prefix}-position`;
   if (config.mode === undefined) element.removeAttribute(mode);
   else element.setAttribute(mode, config.mode);
   if (config.position === undefined) element.removeAttribute(position);
@@ -70,30 +70,30 @@ export function createContextMenuPlugin(options?: ContextMenuDiscoveryOptions) {
         value: ContextMenuDirectiveValue
       ): void {
         if (value == null) {
-          element.removeAttribute("data-jscm-menu");
-          element.removeAttribute("data-jscm-menu-mode");
-          element.removeAttribute("data-jscm-menu-position");
+          element.removeAttribute("data-jso-menu");
+          element.removeAttribute("data-jso-menu-mode");
+          element.removeAttribute("data-jso-menu-position");
           return;
         }
         const config = typeof value === "string" ? { key: value } : value;
         if (typeof config.key !== "string" || config.key.trim() === "") {
-          throw new TypeError("v-jscm-menu requires a menu key");
+          throw new TypeError("v-jso-menu requires a menu key");
         }
-        element.setAttribute("data-jscm-menu", config.key);
+        element.setAttribute("data-jso-menu", config.key);
         updateOverlayAttributes(element, "menu", config);
       }
 
       function restoreTarget(element: HTMLElement): void {
         const original = savedAttributes.get(element);
         if (!original) return;
-        if (original.menu === null) element.removeAttribute("data-jscm-menu");
-        else element.setAttribute("data-jscm-menu", original.menu);
-        if (original.mode === null) element.removeAttribute("data-jscm-menu-mode");
-        else element.setAttribute("data-jscm-menu-mode", original.mode);
+        if (original.menu === null) element.removeAttribute("data-jso-menu");
+        else element.setAttribute("data-jso-menu", original.menu);
+        if (original.mode === null) element.removeAttribute("data-jso-menu-mode");
+        else element.setAttribute("data-jso-menu-mode", original.mode);
         if (original.position === null) {
-          element.removeAttribute("data-jscm-menu-position");
+          element.removeAttribute("data-jso-menu-position");
         } else {
-          element.setAttribute("data-jscm-menu-position", original.position);
+          element.setAttribute("data-jso-menu-position", original.position);
         }
         savedAttributes.delete(element);
       }
@@ -101,9 +101,9 @@ export function createContextMenuPlugin(options?: ContextMenuDiscoveryOptions) {
       const directive: ObjectDirective<HTMLElement, ContextMenuDirectiveValue> = {
         mounted(element, binding) {
           savedAttributes.set(element, {
-            menu: element.getAttribute("data-jscm-menu"),
-            mode: element.getAttribute("data-jscm-menu-mode"),
-            position: element.getAttribute("data-jscm-menu-position")
+            menu: element.getAttribute("data-jso-menu"),
+            mode: element.getAttribute("data-jso-menu-mode"),
+            position: element.getAttribute("data-jso-menu-position")
           });
           updateTarget(element, binding.value);
           discovery ??= createContextMenuDiscovery(element.ownerDocument.body, options);
@@ -111,15 +111,15 @@ export function createContextMenuPlugin(options?: ContextMenuDiscoveryOptions) {
         },
         updated(element, binding) {
           const previous = [
-            element.getAttribute("data-jscm-menu"),
-            element.getAttribute("data-jscm-menu-mode"),
-            element.getAttribute("data-jscm-menu-position")
+            element.getAttribute("data-jso-menu"),
+            element.getAttribute("data-jso-menu-mode"),
+            element.getAttribute("data-jso-menu-position")
           ];
           updateTarget(element, binding.value);
           const current = [
-            element.getAttribute("data-jscm-menu"),
-            element.getAttribute("data-jscm-menu-mode"),
-            element.getAttribute("data-jscm-menu-position")
+            element.getAttribute("data-jso-menu"),
+            element.getAttribute("data-jso-menu-mode"),
+            element.getAttribute("data-jso-menu-position")
           ];
           if (previous.some((value, index) => value !== current[index])) {
             discovery?.remove(element);
@@ -136,7 +136,7 @@ export function createContextMenuPlugin(options?: ContextMenuDiscoveryOptions) {
         }
       };
 
-      app.directive("jscm-menu", directive);
+      app.directive("jso-menu", directive);
     }
   };
 }
@@ -164,37 +164,37 @@ export function createTooltipPlugin(options?: TooltipDiscoveryOptions) {
 
       function updateTarget(element: HTMLElement, value: TooltipDirectiveValue): void {
         if (value == null) {
-          element.removeAttribute("data-jscm-tooltip");
-          element.removeAttribute("data-jscm-tooltip-mode");
-          element.removeAttribute("data-jscm-tooltip-position");
+          element.removeAttribute("data-jso-tooltip");
+          element.removeAttribute("data-jso-tooltip-mode");
+          element.removeAttribute("data-jso-tooltip-position");
           return;
         }
         const config = typeof value === "string" ? { text: value } : value;
         if (typeof config.text !== "string") {
-          throw new TypeError("v-jscm-tooltip requires tooltip text");
+          throw new TypeError("v-jso-tooltip requires tooltip text");
         }
-        element.setAttribute("data-jscm-tooltip", config.text);
+        element.setAttribute("data-jso-tooltip", config.text);
         updateOverlayAttributes(element, "tooltip", config);
       }
 
       function restoreTarget(element: HTMLElement): void {
         const original = savedAttributes.get(element);
         if (!original) return;
-        if (original.text === null) element.removeAttribute("data-jscm-tooltip");
-        else element.setAttribute("data-jscm-tooltip", original.text);
-        if (original.mode === null) element.removeAttribute("data-jscm-tooltip-mode");
-        else element.setAttribute("data-jscm-tooltip-mode", original.mode);
-        if (original.position === null) element.removeAttribute("data-jscm-tooltip-position");
-        else element.setAttribute("data-jscm-tooltip-position", original.position);
+        if (original.text === null) element.removeAttribute("data-jso-tooltip");
+        else element.setAttribute("data-jso-tooltip", original.text);
+        if (original.mode === null) element.removeAttribute("data-jso-tooltip-mode");
+        else element.setAttribute("data-jso-tooltip-mode", original.mode);
+        if (original.position === null) element.removeAttribute("data-jso-tooltip-position");
+        else element.setAttribute("data-jso-tooltip-position", original.position);
         savedAttributes.delete(element);
       }
 
       const directive: ObjectDirective<HTMLElement, TooltipDirectiveValue> = {
         mounted(element, binding) {
           savedAttributes.set(element, {
-            text: element.getAttribute("data-jscm-tooltip"),
-            mode: element.getAttribute("data-jscm-tooltip-mode"),
-            position: element.getAttribute("data-jscm-tooltip-position")
+            text: element.getAttribute("data-jso-tooltip"),
+            mode: element.getAttribute("data-jso-tooltip-mode"),
+            position: element.getAttribute("data-jso-tooltip-position")
           });
           updateTarget(element, binding.value);
           discovery ??= createTooltipDiscovery(element.ownerDocument.body, options);
@@ -214,7 +214,7 @@ export function createTooltipPlugin(options?: TooltipDiscoveryOptions) {
         }
       };
 
-      app.directive("jscm-tooltip", directive);
+      app.directive("jso-tooltip", directive);
     }
   };
 }
@@ -246,7 +246,7 @@ export function useContextMenu(options?: ContextMenuOptions) {
 }
 
 type MixinHost = {
-  _jscm: ContextMenu | null;
+  _jso: ContextMenu | null;
 };
 
 /**
@@ -256,12 +256,12 @@ type MixinHost = {
 export const contextMenuMixin = {
   data(): MixinHost {
     return {
-      _jscm: null
+      _jso: null
     };
   },
   beforeUnmount(this: MixinHost) {
-    this._jscm?.destroy();
-    this._jscm = null;
+    this._jso?.destroy();
+    this._jso = null;
   },
   methods: {
     CtxMenuOpen(
@@ -276,11 +276,11 @@ export const contextMenuMixin = {
         listeners_close?: string[];
       }
     ): void {
-      if (!this._jscm) this._jscm = createContextMenu();
-      this._jscm.open(event, payload.menu, payload.menu_data);
+      if (!this._jso) this._jso = createContextMenu();
+      this._jso.open(event, payload.menu, payload.menu_data);
     },
     ContextualMenuClose(this: MixinHost): void {
-      this._jscm?.close();
+      this._jso?.close();
     }
   }
 };

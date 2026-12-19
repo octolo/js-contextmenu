@@ -23,7 +23,7 @@ export function createDrawer(
     dialog.destroy();
     throw new Error("Drawer dialog layer was not created");
   }
-  layer.classList.add("jscm-drawer-layer", `jscm-drawer-layer-${side}`);
-  dialog.element.classList.add("jscm-drawer", `jscm-drawer-${side}`);
+  layer.classList.add("jso-drawer-layer", `jso-drawer-layer-${side}`);
+  dialog.element.classList.add("jso-drawer", `jso-drawer-${side}`);
   return dialog;
 }

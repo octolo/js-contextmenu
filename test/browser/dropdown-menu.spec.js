@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
     <button id="trigger" type="button"
       aria-haspopup="listbox"
       aria-expanded="true"
-      aria-controls="existing-panel jscm-dropdown-menu-1"
+      aria-controls="existing-panel jso-dropdown-menu-1"
       style="position:fixed; left:200px; top:200px; width:120px; height:40px">
       <span>Actions</span>
     </button>
@@ -15,12 +15,12 @@ test.beforeEach(async ({ page }) => {
   `);
   await page.addStyleTag({ path: resolve("packages/core/src/base.css") });
   await page.addScriptTag({
-    path: resolve("packages/core/browser/js-contextmenu.js")
+    path: resolve("packages/core/browser/js-overlay.js")
   });
   await page.evaluate(() => {
     window.openChanges = [];
     window.selectedItems = [];
-    window.dropdown = JSContextMenu.createDropdownMenu(
+    window.dropdown = JSOverlay.createDropdownMenu(
       document.querySelector("#trigger"),
       [
         {
@@ -43,12 +43,12 @@ test("opens an anchored menu and toggles it with the trigger", async ({ page }) 
 
   await trigger.locator("span").click();
   await expect(menu).toBeVisible();
-  await expect(menu).toHaveAttribute("id", "jscm-dropdown-menu-2");
+  await expect(menu).toHaveAttribute("id", "jso-dropdown-menu-2");
   await expect(trigger).toHaveAttribute("aria-haspopup", "menu");
   await expect(trigger).toHaveAttribute("aria-expanded", "true");
   await expect(trigger).toHaveAttribute(
     "aria-controls",
-    "existing-panel jscm-dropdown-menu-1 jscm-dropdown-menu-2"
+    "existing-panel jso-dropdown-menu-1 jso-dropdown-menu-2"
   );
   await expect(page.getByRole("menuitem", { name: "Save" })).toBeFocused();
 
@@ -100,22 +100,22 @@ test("destroy unbinds the trigger and restores its original ARIA attributes", as
   await expect(trigger).toHaveAttribute("aria-expanded", "true");
   await expect(trigger).toHaveAttribute(
     "aria-controls",
-    "existing-panel jscm-dropdown-menu-1"
+    "existing-panel jso-dropdown-menu-1"
   );
-  await expect(page.locator(".jscm-context-menu")).toHaveCount(0);
+  await expect(page.locator(".jso-context-menu")).toHaveCount(0);
 
   await trigger.click();
-  await expect(page.locator(".jscm-context-menu")).toHaveCount(0);
+  await expect(page.locator(".jso-context-menu")).toHaveCount(0);
 });
 
 test("rejects an invalid offset before creating a menu", async ({ page }) => {
   await page.evaluate(() => window.dropdown.destroy());
   await expect(page.evaluate(() => {
-    JSContextMenu.createDropdownMenu(
+    JSOverlay.createDropdownMenu(
       document.querySelector("#trigger"),
       [{ label: "Invalid" }],
       { offset: -1 }
     );
   })).rejects.toThrow("Dropdown menu offset");
-  await expect(page.locator(".jscm-context-menu")).toHaveCount(0);
+  await expect(page.locator(".jso-context-menu")).toHaveCount(0);
 });

@@ -51,7 +51,7 @@ export function createDropdownMenu(
 
   do {
     nextId += 1;
-    menu.element.id = `jscm-dropdown-menu-${nextId}`;
+    menu.element.id = `jso-dropdown-menu-${nextId}`;
   } while (doc.getElementById(menu.element.id) !== menu.element ||
     reservedControlIds.has(menu.element.id));
 

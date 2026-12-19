@@ -63,8 +63,8 @@ function mountComponentPlayground(
 
   function mountFrameworkMenu(entries) {
     const previewApi = currentFramework === "react"
-      ? globalThis.JSContextMenuReactPreview
-      : globalThis.JSContextMenuVuePreview;
+      ? globalThis.JSOverlayReactPreview
+      : globalThis.JSOverlayVuePreview;
     if (!previewApi || typeof previewApi.mountPreview !== "function") {
       throw new TypeError(
         `${currentFramework} preview bundle is unavailable`
@@ -96,8 +96,8 @@ function mountComponentPlayground(
         if (clicked) trigger.focus({ preventScroll: true });
         return api.createTooltip(trigger, entry.items[0], options);
       case "tooltip-discovery": {
-        trigger.dataset.jscmTooltip = entry.items[0].label;
-        trigger.dataset.jscmTooltipMode = entry.mode ?? "shared";
+        trigger.dataset.jsoTooltip = entry.items[0].label;
+        trigger.dataset.jsoTooltipMode = entry.mode ?? "shared";
         const discovery = api.createTooltipDiscovery(host, {
           ...options, getContent: () => entry.items[0]
         });
@@ -108,8 +108,8 @@ function mountComponentPlayground(
         return {
           destroy() {
             discovery.destroy();
-            delete trigger.dataset.jscmTooltip;
-            delete trigger.dataset.jscmTooltipMode;
+            delete trigger.dataset.jsoTooltip;
+            delete trigger.dataset.jsoTooltipMode;
           }
         };
       }
@@ -128,24 +128,18 @@ function mountComponentPlayground(
     }
   }
 
-  function openEmbeddedTrigger(triggerConfig, label) {
-    const kind = triggerConfig.kind;
-    const triggerOptions = { ...(triggerConfig.options ?? {}) };
-    const contentItems = triggerConfig.items ?? [];
-    const row = contentItems[0] ?? { label };
-    if (kind === "toast") return api.createToast(row, triggerOptions);
-    if (kind === "snackbar") {
-      if (triggerOptions.action) {
-        triggerOptions.action = {
-          ...triggerOptions.action,
-          onAction: () => { feedback.textContent = `Action: ${label}`; }
-        };
+  function snackbarTriggerOptions(triggerOptions, label) {
+    if (!triggerOptions.action) return triggerOptions;
+    return {
+      ...triggerOptions,
+      action: {
+        ...triggerOptions.action,
+        onAction: () => { feedback.textContent = `Action: ${label}`; }
       }
-      return api.createSnackbar(row, triggerOptions);
-    }
-    const block = api.createContentBlock(
-      contentItems.length ? contentItems : [{ label }]
-    );
+    };
+  }
+
+  function openComposedTrigger(kind, block, triggerOptions, label) {
     const factories = {
       popover: () => api.createPopover(document.body, block, triggerOptions),
       dialog: () => api.createDialog(block, triggerOptions),
@@ -158,7 +152,7 @@ function mountComponentPlayground(
     const factory = factories[kind];
     if (!factory) throw new TypeError(`Unsupported trigger: ${kind}`);
     const instance = factory();
-    if (["dialog", "drawer"].includes(kind)) instance.open();
+    if (kind === "dialog" || kind === "drawer") instance.open();
     return {
       element: instance.element,
       close: () => instance.close?.(),
@@ -169,39 +163,57 @@ function mountComponentPlayground(
     };
   }
 
-  function attachItemTriggers(items) {
-    return items.map((item) => {
-      if (item.type === "heading" || item.type === "separator") return item;
-      if (item.type === "block") {
-        return {
-          ...item,
-          ...(item.items ? { items: attachItemTriggers(item.items) } : {})
-        };
-      }
-      const next = {
+  function openEmbeddedTrigger(triggerConfig, label) {
+    const kind = triggerConfig.kind;
+    const triggerOptions = { ...(triggerConfig.options ?? {}) };
+    const contentItems = triggerConfig.items ?? [];
+    const row = contentItems[0] ?? { label };
+    if (kind === "toast") return api.createToast(row, triggerOptions);
+    if (kind === "snackbar") {
+      return api.createSnackbar(row, snackbarTriggerOptions(triggerOptions, label));
+    }
+    const block = api.createContentBlock(
+      contentItems.length ? contentItems : [{ label }]
+    );
+    return openComposedTrigger(kind, block, triggerOptions, label);
+  }
+
+  function activateItemTrigger(item) {
+    active.get(`trigger:${item.label}`)?.();
+    try {
+      const instance = openEmbeddedTrigger(item.trigger, item.label);
+      active.set(`trigger:${item.label}`, () => instance.destroy());
+      feedback.textContent = `Trigger · ${item.trigger.kind}: ${item.label}`;
+      errorOutput.textContent = "";
+    } catch (error) {
+      errorOutput.textContent =
+        error instanceof Error ? error.message : String(error);
+      console.error(error);
+    }
+  }
+
+  function attachItemTrigger(item) {
+    if (item.type === "heading" || item.type === "separator") return item;
+    if (item.type === "block") {
+      return {
         ...item,
-        ...(item.subMenu ? { subMenu: attachItemTriggers(item.subMenu) } : {}),
         ...(item.items ? { items: attachItemTriggers(item.items) } : {})
       };
-      if (!item.trigger) return next;
-      const trigger = item.trigger;
-      return {
-        ...next,
-        action: () => {
-          active.get(`trigger:${item.label}`)?.();
-          try {
-            const instance = openEmbeddedTrigger(trigger, item.label);
-            active.set(`trigger:${item.label}`, () => instance.destroy());
-            feedback.textContent = `Trigger · ${trigger.kind}: ${item.label}`;
-            errorOutput.textContent = "";
-          } catch (error) {
-            errorOutput.textContent =
-              error instanceof Error ? error.message : String(error);
-            console.error(error);
-          }
-        }
-      };
-    });
+    }
+    const next = {
+      ...item,
+      ...(item.subMenu ? { subMenu: attachItemTriggers(item.subMenu) } : {}),
+      ...(item.items ? { items: attachItemTriggers(item.items) } : {})
+    };
+    if (!item.trigger) return next;
+    return {
+      ...next,
+      action: () => activateItemTrigger(item)
+    };
+  }
+
+  function attachItemTriggers(items) {
+    return items.map(attachItemTrigger);
   }
 
   function createMenu(entry, trigger, options) {
@@ -268,7 +280,7 @@ function mountComponentPlayground(
       const instance = createComponent(entry, trigger, event.type === "click");
       if (instance.element) {
         instance.element.dataset.workspaceInstance = entry.id;
-        instance.element.addEventListener("jscm:row-action", ({ detail }) => {
+        instance.element.addEventListener("jso:row-action", ({ detail }) => {
           if (detail.name === "close" || detail.action.closeOnActivate) {
             instance.close?.();
           }
@@ -313,15 +325,12 @@ function mountComponentPlayground(
     return groups;
   }
 
-  function update(next, framework = currentFramework) {
-    disposeActive();
-    components = next;
-    currentFramework = framework;
-    layouts.replaceChildren();
-    const groups = renderLayoutsAndGroupComponents();
-    triggers.replaceChildren();
-    const useFrameworkMenu = currentFramework === "react"
-      || currentFramework === "vue";
+  function usesFrameworkMenu() {
+    return currentFramework === "react" || currentFramework === "vue";
+  }
+
+  function renderWorkspaceTriggers(groups) {
+    const useFrameworkMenu = usesFrameworkMenu();
     try {
       for (const [kind, entries] of groups) {
         if (kind === "menu" && useFrameworkMenu) {
@@ -340,14 +349,34 @@ function mountComponentPlayground(
         error instanceof Error ? error.message : String(error);
       console.error(error);
     }
+  }
+
+  function pruneWorkspaceCursors(groups) {
     for (const kind of cursors.keys()) {
       if (!groups.has(kind)) cursors.delete(kind);
     }
-    feedback.textContent = groups.size
-      ? useFrameworkMenu && groups.has("menu")
-        ? `Live ${currentFramework} menu preview from the compiled package.`
-        : "One trigger per type. Each click opens the next instance."
-      : components.length ? "" : "Add a component or layout in Builder to begin.";
+  }
+
+  function workspaceFeedback(groups) {
+    if (!groups.size) {
+      return components.length ? "" : "Add a component or layout in Builder to begin.";
+    }
+    if (usesFrameworkMenu() && groups.has("menu")) {
+      return `Live ${currentFramework} menu preview from the compiled package.`;
+    }
+    return "One trigger per type. Each click opens the next instance.";
+  }
+
+  function update(next, framework = currentFramework) {
+    disposeActive();
+    components = next;
+    currentFramework = framework;
+    layouts.replaceChildren();
+    const groups = renderLayoutsAndGroupComponents();
+    triggers.replaceChildren();
+    renderWorkspaceTriggers(groups);
+    pruneWorkspaceCursors(groups);
+    feedback.textContent = workspaceFeedback(groups);
   }
 
   // Prepare native trigger listeners before the click reaches its target.
@@ -369,15 +398,23 @@ function mountComponentPlayground(
 }
 
 function workspaceTooltipOptions(config) {
-  const options = { delay: config.delay ?? 0, offset: config.offset ?? 8 };
+  const options = { offset: config.offset ?? 8 };
+  if (config.delay !== undefined) options.delay = config.delay;
   if (config.position) {
     options.position = config.position.includes(",")
       ? config.position.split(",") : config.position;
   }
+  for (const key of [
+    "theme", "size", "radius", "colorScheme", "padding", "margin",
+    "wrapLabels", "closeOnMouseLeave", "itemStyle"
+  ]) {
+    if (config[key] !== undefined) options[key] = config[key];
+  }
+  if (config.options && typeof config.options === "object") {
+    Object.assign(options, config.options);
+  }
   return options;
 }
-
-const componentNotificationKeys = ["level", "progress", "progressColor"];
 
 function renderComponentTree({
   editor, playground, demoShell, presets, catalog, expandConfig,
@@ -400,7 +437,7 @@ function renderComponentTree({
     })),
     ...presets
   ];
-  const storageKey = `jscm-demo-preset:${initialPreset.id}`;
+  const storageKey = `jso-demo-preset:${initialPreset.id}`;
   const saved = reset ? null : localStorage.getItem(storageKey);
   const entries = saved === null ? [createEntry(initialPreset)] : JSON.parse(saved);
   const kinds = new Set(rootCatalog.map(({ id }) => id));
@@ -415,12 +452,12 @@ function renderComponentTree({
   }
   const builders = new Map();
   let pendingInsert;
-  const caps = globalThis.JSContextMenuComponentCapabilities;
+  const caps = globalThis.JSOverlayComponentCapabilities;
   if (!caps) throw new TypeError("Missing component capabilities");
-  const api = globalThis.JSContextMenu;
+  const api = globalThis.JSOverlay;
   const preview = mountComponentPlayground(
     playground, [], api, (entry, items, menu) => {
-      const behavior = globalThis.JSContextMenuPresetRenderers
+      const behavior = globalThis.JSOverlayPresetRenderers
         .createMenuBehavior({ behavior: entry.behavior });
       return behavior.transformPreviewItems
         ? behavior.transformPreviewItems(items, menu) : items;
@@ -476,8 +513,8 @@ function renderComponentTree({
     }]
   });
   catalogHeader.classList.add("demo-component-catalog-heading");
-  catalogHeader.querySelector(".jscm-label").setAttribute("role", "heading");
-  catalogHeader.querySelector(".jscm-label").setAttribute("aria-level", "2");
+  catalogHeader.querySelector(".jso-label").setAttribute("role", "heading");
+  catalogHeader.querySelector(".jso-label").setAttribute("aria-level", "2");
   picker.prepend(catalogHeader);
   const search = picker.querySelector("input");
   const searchLabel = picker.querySelector("label");
@@ -521,7 +558,7 @@ function renderComponentTree({
   addButton.addEventListener("click", () => {
     openCatalog(undefined);
   });
-  catalogHeader.addEventListener("jscm:row-action", () => catalogDialog.close());
+  catalogHeader.addEventListener("jso:row-action", () => catalogDialog.close());
   let selectedEntry;
 
   function definitions() {
@@ -532,7 +569,7 @@ function renderComponentTree({
         theme: defaults.theme, size: defaults.size, radius: defaults.radius,
         ...entry.options,
         itemStyle: { ...defaults.itemStyle, ...entry.options.itemStyle },
-        colorScheme: defaults.colorScheme
+        colorScheme: entry.options.colorScheme ?? defaults.colorScheme
       }
     }));
   }
@@ -546,7 +583,7 @@ function renderComponentTree({
       trigger: false,
       setup: [
         `const components = ${JSON.stringify(next, null, 2)};`,
-        `const playground = (${mountComponentPlayground.toString()})(host, components, JSContextMenu);`
+        `const playground = (${mountComponentPlayground.toString()})(host, components, JSOverlay);`
       ].join("\n"),
       cleanup: ["playground.destroy();"]
     });
@@ -560,14 +597,14 @@ function renderComponentTree({
     list.append(host);
     const row = ["row", "tooltip", "tooltip-discovery", "toast", "snackbar"]
       .includes(entry.kind);
-    const builder = globalThis.JSContextMenuBuilder.createContextMenuBuilder(
+    const builder = globalThis.JSOverlayBuilder.createOverlayBuilder(
       host, entry.items, {
         ...demoShell.getBuilderOptions(), structureTitle: entry.title,
         rootAppearance: appearanceFromOptions(entry.options),
         preview: false,
         ...(entry.kind === "menu" ? {} : { contentMode: row ? "row" : "block" }),
         onAdd(owner) {
-          const root = host.querySelector(".jscmb-root");
+          const root = host.querySelector(".jsob-root");
           const node = owner === "root"
             ? root
             : host.querySelector(`[data-node-id="${CSS.escape(owner)}"]`);
@@ -582,23 +619,23 @@ function renderComponentTree({
     );
     builders.set(entry.id, builder);
     function decorateRoot() {
-      const root = host.querySelector(".jscmb-root");
+      const root = host.querySelector(".jsob-root");
       const header = row
-        ? root.querySelector(":scope > .jscmb-list > .jscmb-item, :scope > .jscmb-list > .jscmb-nested > .jscmb-nested-header")
-        : root.querySelector(":scope > .jscmb-nested-header");
-      const kind = header.querySelector(".jscmb-name small");
+        ? root.querySelector(":scope > .jsob-list > .jsob-item, :scope > .jsob-list > .jsob-nested > .jsob-nested-header")
+        : root.querySelector(":scope > .jsob-nested-header");
+      const kind = header.querySelector(".jsob-name small");
       kind.textContent = row
         ? `${entry.componentTitle} · ${kind.textContent}` : entry.componentTitle;
       const actions = row
         ? document.createElement("span")
-        : header.querySelector(":scope > .jscmb-actions");
+        : header.querySelector(":scope > .jsob-actions");
       if (row) {
         actions.className = "demo-component-actions";
         header.append(actions);
       }
       const remove = document.createElement("button");
       remove.type = "button";
-      remove.className = "jscmb-icon";
+      remove.className = "jsob-icon";
       remove.dataset.deleteComponent = "";
       remove.title = remove.ariaLabel = "Delete component";
       remove.textContent = "×";
@@ -768,98 +805,99 @@ function renderComponentTree({
     paneSwitch.hidden = paneCount < 2;
   }
 
-  function filterCatalog() {
-    const query = search.value.trim().toLowerCase();
-    grid.replaceChildren();
-    let matches = 0;
-    const available = { layouts: false, components: false, triggers: false };
+  function catalogMatches(query, haystack) {
+    return !query || haystack.toLowerCase().includes(query);
+  }
 
-    if (pendingInsert) {
-      const capability = caps.capabilitiesFor(pendingInsert.capabilityKind);
-      const contentMode = contentInsertMode(pendingInsert.capabilityKind);
-      const layoutIds = capability.contains.filter((id) =>
-        isLayoutKind(id, contentMode) && caps.itemKindMeta[id]
-      );
-      const componentIds = capability.contains.filter((id) =>
-        !isLayoutKind(id, contentMode) && caps.itemKindMeta[id]
-      );
-      const triggerIds = capability.triggers.filter((id) => caps.triggerKindMeta[id]);
-      available.layouts = layoutIds.length > 0;
-      available.components = componentIds.length > 0;
-      available.triggers = triggerIds.length > 0;
-      syncCatalogPane(available);
-      if (catalogPane === "layouts") {
-        for (const id of layoutIds) {
-          const meta = caps.itemKindMeta[id];
-          const title = contentMode && id === "action" ? meta.contentTitle : meta.title;
-          const haystack = `${title} ${meta.description} ${id}`.toLowerCase();
-          if (query && !haystack.includes(query)) continue;
-          matches += 1;
-          appendCatalogButton({
-            dataset: { addItemType: id },
-            category: "Layout",
-            title,
-            description: meta.description,
-            onClick: () => addItemType(id)
-          });
-        }
-      } else if (catalogPane === "components") {
-        for (const id of componentIds) {
-          const meta = caps.itemKindMeta[id];
-          const haystack = `${meta.title} ${meta.description} ${id}`.toLowerCase();
-          if (query && !haystack.includes(query)) continue;
-          matches += 1;
-          appendCatalogButton({
-            dataset: { addItemType: id },
-            category: "Component",
-            title: meta.title,
-            description: meta.description,
-            onClick: () => addItemType(id)
-          });
-        }
-      } else {
-        for (const id of triggerIds) {
-          const meta = caps.triggerKindMeta[id];
-          const haystack = `${meta.title} ${meta.description} ${id}`.toLowerCase();
-          if (query && !haystack.includes(query)) continue;
-          matches += 1;
-          appendCatalogButton({
-            dataset: { addTriggerType: id },
-            category: "Trigger",
-            title: meta.title,
-            description: meta.description,
-            onClick: () => addTriggerType(id)
-          });
-        }
-      }
-    } else {
-      // One card per component/layout — not named presets (File, Long menu, …).
-      available.layouts = layoutCatalog.length > 0;
-      available.components = catalog.length > 0;
-      available.triggers = false;
-      syncCatalogPane(available);
-      const source = catalogPane === "layouts" ? layoutCatalog : catalog;
-      for (const component of source) {
-        const haystack = `${component.title} ${component.description} ${component.id}`
-          .toLowerCase();
-        if (query && !haystack.includes(query)) continue;
-        const preset = workspacePresetFor(component);
-        matches += 1;
-        appendCatalogButton({
-          dataset: { addPreset: preset.id },
-          category: component.category,
-          title: component.title,
-          description: component.description,
-          onClick: () => addComponent(preset)
-        });
-      }
+  function appendInsertCatalog(query) {
+    const capability = caps.capabilitiesFor(pendingInsert.capabilityKind);
+    const contentMode = contentInsertMode(pendingInsert.capabilityKind);
+    const layoutIds = capability.contains.filter((id) =>
+      isLayoutKind(id, contentMode) && caps.itemKindMeta[id]
+    );
+    const componentIds = capability.contains.filter((id) =>
+      !isLayoutKind(id, contentMode) && caps.itemKindMeta[id]
+    );
+    const triggerIds = capability.triggers.filter((id) => caps.triggerKindMeta[id]);
+    syncCatalogPane({
+      layouts: layoutIds.length > 0,
+      components: componentIds.length > 0,
+      triggers: triggerIds.length > 0
+    });
+    if (catalogPane === "layouts") {
+      return appendKindCatalog(query, layoutIds, contentMode, "Layout");
     }
+    if (catalogPane === "components") {
+      return appendKindCatalog(query, componentIds, false, "Component");
+    }
+    return appendTriggerCatalog(query, triggerIds);
+  }
 
+  function appendKindCatalog(query, ids, contentMode, category) {
+    let matches = 0;
+    for (const id of ids) {
+      const meta = caps.itemKindMeta[id];
+      const title = contentMode && id === "action" ? meta.contentTitle : meta.title;
+      if (!catalogMatches(query, `${title} ${meta.description} ${id}`)) continue;
+      matches += 1;
+      appendCatalogButton({
+        dataset: { addItemType: id },
+        category,
+        title,
+        description: meta.description,
+        onClick: () => addItemType(id)
+      });
+    }
+    return matches;
+  }
+
+  function appendTriggerCatalog(query, ids) {
+    let matches = 0;
+    for (const id of ids) {
+      const meta = caps.triggerKindMeta[id];
+      if (!catalogMatches(query, `${meta.title} ${meta.description} ${id}`)) continue;
+      matches += 1;
+      appendCatalogButton({
+        dataset: { addTriggerType: id },
+        category: "Trigger",
+        title: meta.title,
+        description: meta.description,
+        onClick: () => addTriggerType(id)
+      });
+    }
+    return matches;
+  }
+
+  function appendRootCatalog(query) {
+    // One card per component/layout — not named presets (File, Long menu, …).
+    syncCatalogPane({
+      layouts: layoutCatalog.length > 0,
+      components: catalog.length > 0,
+      triggers: false
+    });
+    const source = catalogPane === "layouts" ? layoutCatalog : catalog;
+    let matches = 0;
+    for (const component of source) {
+      if (!catalogMatches(
+        query,
+        `${component.title} ${component.description} ${component.id}`
+      )) continue;
+      const preset = workspacePresetFor(component);
+      matches += 1;
+      appendCatalogButton({
+        dataset: { addPreset: preset.id },
+        category: component.category,
+        title: component.title,
+        description: component.description,
+        onClick: () => addComponent(preset)
+      });
+    }
+    return matches;
+  }
+
+  function updateCatalogSearchCopy() {
     const searchCopy = {
-      layouts: {
-        label: "Find a layout",
-        placeholder: pendingInsert ? "Row, block…" : "Row, block…"
-      },
+      layouts: { label: "Find a layout", placeholder: "Row, block…" },
       components: {
         label: "Find a component",
         placeholder: pendingInsert
@@ -874,6 +912,15 @@ function renderComponentTree({
     searchLabel.firstChild.textContent = searchCopy.label;
     search.placeholder = searchCopy.placeholder;
     search.setAttribute("aria-label", searchCopy.label);
+  }
+
+  function filterCatalog() {
+    const query = search.value.trim().toLowerCase();
+    grid.replaceChildren();
+    const matches = pendingInsert
+      ? appendInsertCatalog(query)
+      : appendRootCatalog(query);
+    updateCatalogSearchCopy();
     picker.querySelector("[data-no-results]").hidden = matches > 0;
   }
 
@@ -885,8 +932,8 @@ function renderComponentTree({
   }
 
   search.addEventListener("input", filterCatalog);
-  document.addEventListener("jscm-demo:defaultschange", applyDefaults);
-  document.addEventListener("jscm-demo:schemechange", applyDefaults);
+  document.addEventListener("jso-demo:defaultschange", applyDefaults);
+  document.addEventListener("jso-demo:schemechange", applyDefaults);
   filterCatalog();
   for (const entry of entries) addEditor(entry);
   refresh();
@@ -895,8 +942,8 @@ function renderComponentTree({
       preview.setFramework(framework);
     },
     destroy() {
-      document.removeEventListener("jscm-demo:defaultschange", applyDefaults);
-      document.removeEventListener("jscm-demo:schemechange", applyDefaults);
+      document.removeEventListener("jso-demo:defaultschange", applyDefaults);
+      document.removeEventListener("jso-demo:schemechange", applyDefaults);
       for (const builder of builders.values()) builder.destroy();
       catalogDialog.destroy();
       catalogHeader.destroy();
@@ -908,4 +955,4 @@ function renderComponentTree({
   };
 }
 
-globalThis.JSContextMenuComponentTree = { renderComponentTree };
+globalThis.JSOverlayComponentTree = { renderComponentTree };

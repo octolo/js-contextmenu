@@ -9,22 +9,22 @@ import {
   createContextMenu,
   createContextMenuDiscovery,
   createTooltipDiscovery
-} from "@octolo/js-contextmenu";
+} from "@octolo/js-overlay";
 import type {
   ContextMenu,
   ContextMenuDiscoveryOptions,
   ContextMenuOptions,
   MenuItem,
   TooltipDiscoveryOptions
-} from "@octolo/js-contextmenu";
+} from "@octolo/js-overlay";
 
-export type { MenuItem, ContextMenu, ContextMenuOptions } from "@octolo/js-contextmenu";
+export type { MenuItem, ContextMenu, ContextMenuOptions } from "@octolo/js-overlay";
 export type {
   ContextMenuDefinition,
   ContextMenuDiscoveryOptions,
   TooltipAction,
   TooltipDiscoveryOptions
-} from "@octolo/js-contextmenu";
+} from "@octolo/js-overlay";
 
 export function useContextMenuDiscovery(
   root: RefObject<HTMLElement | null>,
