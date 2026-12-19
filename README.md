@@ -103,8 +103,8 @@ Give every package the same new version, including each wrapper's
 `v` plus that version and push the tag. For example:
 
 ```bash
-git tag v0.5.0
-git push origin v0.5.0
+git tag v0.6.0
+git push origin v0.6.0
 ```
 
 The workflow publishes every package from that one tag. The version in each

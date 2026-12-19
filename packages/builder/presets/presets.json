@@ -405,7 +405,7 @@
         {
           "label": "Documentation",
           "icon": "?",
-          "href": "https://github.com/octolo/js-contextmenu",
+          "href": "https://github.com/octolo/js-overlay",
           "target": "_blank"
         },
         {
@@ -1072,13 +1072,13 @@
         {
           "label": "Documentation",
           "icon": "?",
-          "href": "https://github.com/octolo/js-contextmenu",
+          "href": "https://github.com/octolo/js-overlay",
           "target": "_blank"
         },
         {
           "label": "Project",
           "icon": "↗",
-          "href": "https://github.com/octolo/js-contextmenu"
+          "href": "https://github.com/octolo/js-overlay"
         }
       ]
     }

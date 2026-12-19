@@ -1,10 +1,10 @@
 {
   "name": "@octolo/js-overlay-web-component",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Web Component wrapper for js-overlay.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/octolo/js-contextmenu.git",
+    "url": "git+https://github.com/octolo/js-overlay.git",
     "directory": "packages/web-component"
   },
   "type": "module",
@@ -22,7 +22,7 @@
     "browser"
   ],
   "dependencies": {
-    "@octolo/js-overlay": "^0.5.0"
+    "@octolo/js-overlay": "^0.6.0"
   },
   "license": "MIT",
   "sideEffects": true
