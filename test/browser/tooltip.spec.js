@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const preset = "/packages/builder/presets/index.html#dropdown";
+const preset = "/packages/builder/presets/dev.html#dropdown";
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 600 });
@@ -78,7 +78,8 @@ test("tooltip appearance accepts menu styles and can be updated while open", asy
         delay: 0,
         radius: "12px",
         itemStyle: {
-          background: "#234567", borderColor: "#88aacc", color: "#fefefe",
+          background: "#234567", backgroundOpacity: 1, backgroundBlur: "0px",
+          borderColor: "#88aacc", color: "#fefefe",
           bold: true, italic: true, underline: true
         }
       }
@@ -88,19 +89,37 @@ test("tooltip appearance accepts menu styles and can be updated while open", asy
   const tooltip = page.locator('[role="tooltip"]');
   await target.focus();
   await expect(tooltip).toBeVisible();
-  await expect(tooltip).toHaveCSS("background-color", "rgb(35, 69, 103)");
-  await expect(tooltip).toHaveCSS("border-color", "rgb(136, 170, 204)");
+  const surfaces = await tooltip.evaluate((element) => {
+    const sample = (color) => {
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d");
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      return [...context.getImageData(0, 0, 1, 1).data];
+    };
+    const style = getComputedStyle(element);
+    const arrow = getComputedStyle(element, "::after");
+    return {
+      background: sample(style.backgroundColor),
+      border: sample(style.borderColor),
+      opacity: element.style.getPropertyValue("--jscm-custom-bg-opacity"),
+      blur: element.style.getPropertyValue("--jscm-custom-bg-blur"),
+      arrowBackground: sample(arrow.backgroundColor),
+      arrowBorder: sample(arrow.borderBottomColor)
+    };
+  });
+  expect(surfaces.background.slice(0, 3)).toEqual([35, 69, 103]);
+  expect(surfaces.border.slice(0, 3)).toEqual([136, 170, 204]);
+  expect(surfaces.opacity).toBe("1");
+  expect(surfaces.blur).toBe("0px");
+  expect(surfaces.arrowBackground.slice(0, 3)).toEqual([35, 69, 103]);
+  expect(surfaces.arrowBorder.slice(0, 3)).toEqual([136, 170, 204]);
   await expect(tooltip).toHaveCSS("border-radius", "12px");
   const content = tooltip.locator(".jscm-tooltip-content");
   await expect(content).toHaveCSS("color", "rgb(254, 254, 254)");
   await expect(content).toHaveCSS("font-weight", "700");
   await expect(content).toHaveCSS("font-style", "italic");
   await expect(content).toHaveCSS("text-decoration-line", "underline");
-  const arrow = await tooltip.evaluate((element) => {
-    const style = getComputedStyle(element, "::after");
-    return { background: style.backgroundColor, border: style.borderBottomColor };
-  });
-  expect(arrow).toEqual({ background: "rgb(35, 69, 103)", border: "rgb(136, 170, 204)" });
   await page.evaluate(() => {
     window.tooltip.setTheme("glass");
     window.tooltip.setSize("large");

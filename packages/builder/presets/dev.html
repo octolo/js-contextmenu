@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore interactive js-contextmenu presets.">
+  <title>Interactive presets — js-contextmenu (dev)</title>
+</head>
+<body>
+  <main class="demo-preset-page">
+    <section class="demo-preset-content" aria-label="Selected preset">
+      <div id="preset-controls" hidden></div>
+      <div id="builder"></div>
+      <div id="preset-renderer" hidden></div>
+      <section id="demo-code-panel" aria-label="Preset configuration" hidden>
+        <fieldset class="demo-code-heading demo-code-tabs demo-segmented-switch"
+          aria-label="Code source">
+          <button type="button" data-demo-source="js"
+            aria-pressed="true" aria-controls="demo-js-panel">JavaScript</button>
+          <button type="button" data-demo-source="html"
+            aria-pressed="false" aria-controls="demo-html-panel">HTML</button>
+        </fieldset>
+        <pre id="demo-js-panel"><code id="demo-code"></code></pre>
+        <pre id="demo-html-panel" hidden><code id="demo-html"></code></pre>
+      </section>
+    </section>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

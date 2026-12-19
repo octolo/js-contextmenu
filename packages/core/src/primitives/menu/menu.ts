@@ -1,5 +1,8 @@
 import {
+  applyElementAppearance,
   applyItemStyle,
+  applyOverlaySpacing,
+  syncGlassFrostHeight,
   validateRadius
 } from "../../core/appearance.ts";
 import {
@@ -105,6 +108,7 @@ class ContextMenuImpl implements ContextMenu {
   #size: MenuSize;
   #radius: string | undefined;
   #colorScheme: ColorScheme;
+  #itemStyle: ContextMenuOptions["itemStyle"];
   #data: unknown = undefined;
   #menuConfig: unknown = undefined;
   #currentItems: MenuItem[] = [];
@@ -141,9 +145,10 @@ class ContextMenuImpl implements ContextMenu {
     this.#theme = options.theme ?? "default";
     this.#size = options.size ?? "normal";
     this.#colorScheme = options.colorScheme ?? "auto";
+    this.#itemStyle = options.itemStyle;
     this.element = document.createElement("ul");
     this.setRadius(options.radius);
-    if (options.itemStyle) applyItemStyle(this.element, options.itemStyle);
+    applyOverlaySpacing(this.element, options);
     this.element.className = this.#classes.root;
     this.element.setAttribute("role", "menu");
     this.element.tabIndex = -1;
@@ -161,12 +166,6 @@ class ContextMenuImpl implements ContextMenu {
       }
     });
     this.element.hidden = true;
-    this.element.addEventListener("scroll", (event) => {
-      const target = event.target;
-      if (target instanceof HTMLElement) {
-        target.style.setProperty("--jscm-scroll-top", `${target.scrollTop || 0}px`);
-      }
-    }, true);
     this.element.addEventListener("pointermove", (event: PointerEvent) => {
       if (event.pointerType !== "mouse" && event.pointerType !== "pen") return;
       if (this.#pointer) {
@@ -233,6 +232,8 @@ class ContextMenuImpl implements ContextMenu {
     if (this.#wrapLabels) node.dataset.jscmWrapLabels = "true";
     if (this.#colorScheme === "auto") delete node.dataset.jscmColorScheme;
     else node.dataset.jscmColorScheme = this.#colorScheme;
+    if (this.#itemStyle) applyItemStyle(node, this.#itemStyle);
+    syncGlassFrostHeight(node);
   }
 
   #paintSubs(): void {
@@ -508,7 +509,6 @@ class ContextMenuImpl implements ContextMenu {
     this.#customCleanups = nextCleanups;
     this.element.innerHTML = "";
     for (const node of nodes) this.element.appendChild(node);
-    this.element.style.setProperty("--jscm-scroll-top", `${this.element.scrollTop || 0}px`);
   }
 
   #disposeCustomItems(cleanups = this.#customCleanups): unknown[] {
@@ -530,25 +530,22 @@ class ContextMenuImpl implements ContextMenu {
     const li = document.createElement("li");
     if (item.type === "block") {
       this.#createBlock(li, item, cleanups);
-      return li;
-    }
-    if (item.type === "custom") {
+    } else if (item.type === "custom") {
       this.#createCustom(li, item, cleanups);
-      return li;
-    }
-    if (item.type === "heading") {
+    } else if (item.type === "heading") {
       li.className = this.#classes.heading ?? "jscm-heading";
       li.setAttribute("role", "presentation");
       li.textContent = item.label;
-      return li;
-    }
-    if (item.type === "separator") {
+    } else if (item.type === "separator") {
       li.className = this.#classes.separator;
       li.setAttribute("role", "separator");
       li.setAttribute("aria-orientation", "horizontal");
-      return li;
+    } else {
+      this.#createCommandItem(li, item, cleanups);
     }
-    this.#createCommandItem(li, item, cleanups);
+    if (item.type !== "custom" && item.appearance) {
+      applyElementAppearance(li, item.appearance);
+    }
     return li;
   }
 
@@ -1034,6 +1031,7 @@ class ContextMenuImpl implements ContextMenu {
       }
     };
     visit(root);
+    syncGlassFrostHeight(root);
   }
 
   #capScrollZone(viewport: HTMLElement): void {

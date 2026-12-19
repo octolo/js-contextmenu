@@ -7,7 +7,9 @@
   ],
   "scripts": {
     "audit": "node scripts/audit.js",
+    "dev": "vite",
     "build": "node scripts/build-browser.js && node scripts/build-presets.js",
+    "demo:static": "npm run build && python3 -m http.server 8765",
     "typecheck": "tsc -p tsconfig.typecheck.json --noEmit",
     "benchmark:tooltip-discovery": "node scripts/benchmark-tooltip-discovery.js",
     "lint": "biome lint .",
@@ -16,7 +18,7 @@
     "test": "npm run test:unit",
     "test:unit": "node --test test/menu.test.js test/model.test.js test/react.test.js test/audit.test.js",
     "test:unit:coverage": "node --experimental-test-coverage --test test/menu.test.js test/model.test.js test/react.test.js test/audit.test.js",
-    "test:browser": "npm run build && playwright test",
+    "test:browser": "playwright test",
     "pack:check": "npm pack --dry-run --workspaces"
   },
   "engines": {

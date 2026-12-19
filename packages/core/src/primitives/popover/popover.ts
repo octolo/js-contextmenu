@@ -1,4 +1,4 @@
-import { applyItemStyle, validateRadius } from "../../core/appearance.ts";
+import { applyItemStyle, applyOverlaySpacing, validateRadius } from "../../core/appearance.ts";
 import { registerOverlay } from "../../core/overlay-manager.ts";
 import {
   normalizePositions,
@@ -98,6 +98,7 @@ export function createPopoverWithBehavior(
   element.tabIndex = -1;
   element.hidden = true;
   if (options.itemStyle) applyItemStyle(element, options.itemStyle);
+  applyOverlaySpacing(element, options);
   if (options.radius !== undefined) {
     element.style.setProperty("border-radius", options.radius);
   }

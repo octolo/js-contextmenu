@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="../../core/src/themes/default.css">
   <link rel="stylesheet" href="../../core/src/themes/glass.css">
   <link rel="stylesheet" href="../src/style.css">
+  <link rel="stylesheet" href="./demo-shell.css">
+  <link rel="stylesheet" href="../browser/js-contextmenu-demo.css">
 </head>
 <body>
   <main class="demo-preset-page">
@@ -29,9 +31,14 @@
       </section>
     </section>
   </main>
+  <!-- Static / file:// entry: classic IIFE scripts only (no ES modules). -->
   <script src="../../core/browser/js-contextmenu.js"></script>
   <script src="../browser/js-contextmenu-builder.js"></script>
+  <script src="../browser/js-contextmenu-demo.js"></script>
   <script src="presets-data.js"></script>
-  <script src="page.js"></script>
+  <script src="preset-renderers.js"></script>
+  <script src="component-capabilities.js"></script>
+  <script src="component-tree.js"></script>
+  <script src="../browser/js-contextmenu-demo-boot.js"></script>
 </body>
 </html>

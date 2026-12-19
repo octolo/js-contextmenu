@@ -296,6 +296,7 @@ body.jscm-demo :where(
 
 .demo-control,
 .demo-scheme-toggle,
+.demo-storage-clear,
 .demo-segmented-switch button,
 .demo-icon-button {
   display: inline-flex;
@@ -320,6 +321,7 @@ body.jscm-demo :where(
 
 .demo-control:hover,
 .demo-scheme-toggle:hover,
+.demo-storage-clear:hover,
 .demo-segmented-switch button:hover,
 .demo-icon-button:hover {
   border-color: var(--demo-border);
@@ -328,6 +330,7 @@ body.jscm-demo :where(
 
 .demo-control:focus-visible,
 .demo-scheme-toggle:focus-visible,
+.demo-storage-clear:focus-visible,
 .demo-segmented-switch button:focus-visible,
 .demo-icon-button:focus-visible,
 .demo-primary-link:focus-visible {
@@ -337,6 +340,7 @@ body.jscm-demo :where(
 
 .demo-control .demo-symbol,
 .demo-scheme-toggle .demo-symbol,
+.demo-storage-clear .demo-symbol,
 .demo-icon-button .demo-symbol {
   display: inline-grid;
   width: 1.1rem;
@@ -389,6 +393,10 @@ body.jscm-demo :where(
   color: var(--demo-text);
 }
 
+.demo-segmented-switch button[hidden] {
+  display: none;
+}
+
 .demo-workspace-switch button .demo-symbol {
   display: inline-grid;
   width: 1.15rem;
@@ -398,7 +406,8 @@ body.jscm-demo :where(
   line-height: 1;
 }
 
-.demo-header-controls .demo-scheme-toggle {
+.demo-header-controls .demo-scheme-toggle,
+.demo-header-controls .demo-storage-clear {
   width: 2.25rem;
   min-width: 2.25rem;
   flex: 0 0 2.25rem;
@@ -423,9 +432,9 @@ body.jscm-demo :where(
   position: fixed;
   z-index: 30;
   inset: var(--demo-header-height) auto 0 0;
-  width: min(25rem, calc(100vw - 1rem));
+  width: min(23.5rem, calc(100vw - 1rem));
   overflow: auto;
-  padding: 0.9rem 1rem 1.25rem;
+  padding: 0.65rem 0.75rem 1rem;
   border-right: 1px solid var(--demo-border);
   background: var(--demo-surface);
   box-shadow: var(--demo-shadow);
@@ -440,12 +449,12 @@ body.jscm-demo :where(
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.65rem;
 }
 
 .demo-drawer-heading h2 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: 1rem;
   letter-spacing: -0.035em;
 }
 
@@ -460,34 +469,36 @@ body.jscm-demo :where(
 }
 
 .demo-icon-button {
-  width: 2.2rem;
-  min-height: 2.2rem;
+  width: 1.9rem;
+  min-height: 1.9rem;
   padding: 0;
   color: var(--demo-muted);
-  font-size: 1.3rem;
+  font-size: 1.15rem;
 }
 
 .demo-drawer-intro {
-  margin: 0.35rem 0 0.75rem;
+  margin: 0.2rem 0 0.45rem;
   color: var(--demo-muted);
-  font-size: 0.78rem;
+  font-size: 0.72rem;
+  line-height: 1.3;
 }
 
 body.jscm-demo .demo-settings-form-content.jdf-form {
-  --jdf-control-height: 2rem;
-  --jdf-padding-block: 0.25rem;
-  --jdf-padding-inline: 0.5rem;
-  --jdf-custom-radius: 0.45rem;
-  gap: 0.65rem;
-  font-size: 0.8rem;
-  line-height: 1.35;
+  --jdf-control-height: 1.85rem;
+  --jdf-padding-block: 0.2rem;
+  --jdf-padding-inline: 0.4rem;
+  --jdf-custom-radius: 0.35rem;
+  gap: 0.35rem;
+  font-size: 0.76rem;
+  line-height: 1.25;
 }
 
 body.jscm-demo .demo-settings-form-content > fieldset {
+  display: grid;
   min-width: 0;
-  gap: 0.4rem;
+  gap: 0.3rem;
   margin: 0;
-  padding: 0.5rem 0 0;
+  padding: 0.35rem 0 0;
   border: 0;
   border-top: 1px solid var(--demo-border);
   border-radius: 0;
@@ -495,38 +506,76 @@ body.jscm-demo .demo-settings-form-content > fieldset {
 }
 
 body.jscm-demo .demo-settings-form-content > fieldset > legend {
-  padding: 0 0.4rem 0 0;
+  float: none;
+  width: auto;
+  margin: 0 0 0.05rem;
+  padding: 0;
   color: var(--demo-muted);
-  font-size: 0.72rem;
+  font-size: 0.66rem;
   font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+body.jscm-demo .demo-settings-color-preset {
+  margin-bottom: 0.15rem;
 }
 
 body.jscm-demo .demo-settings-form-content .jdf-row-fields {
-  gap: 0.4rem;
+  gap: 0.3rem 0.35rem;
 }
 
-body.jscm-demo .demo-settings-dimensions > .jdf-row-fields {
+body.jscm-demo .demo-settings-form-content [data-field] {
+  gap: 0.15rem;
+}
+
+body.jscm-demo .demo-settings-form-content .jdf-field-label,
+body.jscm-demo .demo-settings-form-content .jdf-combined-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+body.jscm-demo .demo-settings-dimensions > .jdf-row-fields,
+body.jscm-demo .demo-settings-colors > .jdf-row-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-body.jscm-demo .demo-settings-flags > .jdf-row-fields > * {
-  flex: 0 1 auto;
+body.jscm-demo .demo-settings-color > label {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.2rem;
 }
 
-body.jscm-demo .demo-settings-color > .jdf-combined {
-  display: flex;
-  flex-direction: row;
+body.jscm-demo .demo-settings-color-preset .jdf-combined-services {
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
+}
+
+/* Unset primary/secondary: swatch is a preview only until the user picks a color. */
+body.jscm-demo .demo-settings-color-unset input[type="color"] {
+  opacity: 0.45;
+  filter: saturate(0.35);
+}
+
+body.jscm-demo .demo-settings-color-override {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.25rem 0;
+  border-top: 1px solid color-mix(in srgb, var(--demo-border) 70%, transparent);
+}
+
+body.jscm-demo .demo-settings-color-override:first-child {
+  border-top: 0;
+  padding-top: 0;
 }
 
 body.jscm-demo .demo-settings-color-override .jdf-combined {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.3rem;
 }
 
 body.jscm-demo .demo-settings-color-override .jdf-combined-label {
@@ -535,8 +584,8 @@ body.jscm-demo .demo-settings-color-override .jdf-combined-label {
 }
 
 body.jscm-demo .demo-settings-color-override .jdf-combined-row {
-  flex: 0 1 7rem;
-  width: 7rem;
+  flex: 0 1 6.5rem;
+  width: 6.5rem;
   min-width: 0;
 }
 
@@ -545,11 +594,20 @@ body.jscm-demo .demo-settings-color .jdf-combined-row {
   width: auto;
 }
 
-body.jscm-demo .demo-settings-color input[type="color"],
-body.jscm-demo .demo-settings-color-picker input[type="color"] {
-  width: 2.5rem;
+body.jscm-demo .demo-settings-color input[type="color"] {
+  width: 100%;
+  height: 3rem;
+  min-height: 3rem;
   min-width: 0;
-  padding: 0.15rem;
+  padding: 0.2rem;
+  box-sizing: border-box;
+}
+
+body.jscm-demo .demo-settings-color-picker input[type="color"] {
+  width: 2rem;
+  min-height: 1.85rem;
+  min-width: 0;
+  padding: 0.1rem;
 }
 
 body.jscm-demo .demo-settings-color-override > .jdf-row-fields {
@@ -558,11 +616,25 @@ body.jscm-demo .demo-settings-color-override > .jdf-row-fields {
 }
 
 body.jscm-demo .demo-settings-color-picker {
-  flex: 0 0 2.5rem;
+  flex: 0 0 2rem;
+}
+
+/* Empty optional colors: swatch is a neutral preview, not an applied override. */
+body.jscm-demo .demo-settings-color-override[data-automatic="true"]
+  .demo-settings-color-picker input[type="color"] {
+  opacity: 0.45;
+  filter: saturate(0.35);
+}
+
+body.jscm-demo .demo-settings-color-override[data-automatic="false"]
+  .demo-settings-color-picker input[type="color"] {
+  opacity: 1;
+  filter: none;
 }
 
 body.jscm-demo .demo-settings-form-content .jdf-checkbox-option {
-  min-height: 1.5rem;
+  min-height: 1.35rem;
+  gap: 0.35rem;
 }
 
 body.jscm-demo .demo-settings-form-content .jdf-checkbox-group {
@@ -581,17 +653,32 @@ body.jscm-demo .demo-settings-form-content .jdf-checkbox-group > legend {
 body.jscm-demo .demo-settings-form-content :is(
   .demo-settings-interaction, .demo-settings-overrides
 ) {
-  gap: 0.25rem;
-  padding-top: 0.4rem;
+  gap: 0.2rem;
+  margin: 0;
+  padding-top: 0.25rem;
   border-top: 1px solid var(--demo-border);
 }
 
+body.jscm-demo .demo-settings-overrides {
+  gap: 0;
+}
+
+body.jscm-demo .demo-settings-form-content [name="clearAdvancedColors"] {
+  margin-top: 0.2rem;
+  min-height: 1.75rem;
+  padding-block: 0.2rem;
+  font-size: 0.72rem;
+}
+
 .demo-settings-form-content .jdf-help {
+  margin: 0;
   color: var(--demo-muted);
+  font-size: 0.68rem;
 }
 
 .demo-settings-drawer .demo-preset-settings {
-  padding: 0.75rem 0 0;
+  margin-top: 0.25rem;
+  padding: 0.4rem 0 0;
   border: 0;
   border-top: 1px solid var(--demo-border);
   border-radius: 0;
@@ -600,18 +687,22 @@ body.jscm-demo .demo-settings-form-content :is(
 }
 
 .demo-settings-drawer .demo-preset-settings h2 {
-  margin-bottom: 0.4rem;
-  font-size: 0.9rem;
+  margin: 0 0 0.25rem;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--demo-muted);
 }
 
 .demo-settings-drawer .demo-preset-settings > p {
-  margin-block: 0.35rem;
-  font-size: 0.78rem;
+  margin-block: 0.2rem;
+  font-size: 0.72rem;
 }
 
 .demo-settings-drawer .demo-overlay-settings textarea {
-  min-height: 6rem;
-  height: 9rem;
+  min-height: 4.5rem;
+  height: 6.5rem;
 }
 
 .demo-settings-drawer [role="alert"]:empty {
@@ -635,15 +726,29 @@ body.jscm-demo .jscm-context-menu[data-jscm-theme="default"] {
 }
 
 body.jscm-demo .jscm-context-menu[data-jscm-theme="glass"] {
+  --jscm-item-pad-block: 0.5em;
+  --jscm-item-pad-inline: 1em;
   --jscm-color: var(--demo-text);
-  --jscm-bg: color-mix(in srgb, var(--demo-surface) 72%, transparent);
-  --jscm-border: color-mix(in srgb, var(--demo-border) 72%, transparent);
-  --jscm-separator: color-mix(in srgb, var(--demo-border) 72%, transparent);
-  --jscm-active-bg: color-mix(in srgb, var(--demo-accent) 15%, transparent);
+  /* Light lab surfaces need a thinner frost than 72% or menus look solid. */
+  --jscm-glass-bg-alpha: 48%;
+  --jscm-bg: color-mix(in srgb, var(--demo-surface) 48%, transparent);
+  --jscm-border: color-mix(in srgb, var(--demo-border) 55%, transparent);
+  --jscm-separator: color-mix(in srgb, var(--demo-border) 45%, transparent);
+  --jscm-active-bg: color-mix(in srgb, var(--demo-text) 8%, transparent);
+  --jscm-hover-bg: color-mix(in srgb, var(--demo-text) 8%, transparent);
   --jscm-active-color: var(--demo-text);
-  --jscm-hover-bg: color-mix(in srgb, var(--demo-accent) 15%, transparent);
   --jscm-hover-color: var(--demo-text);
   --jscm-scrollbar: var(--demo-muted);
+}
+
+body.jscm-demo .jscm-context-menu[data-jscm-theme="glass"].small {
+  --jscm-item-pad-block: 0.35em;
+  --jscm-item-pad-inline: 0.75em;
+}
+
+body.jscm-demo .jscm-context-menu[data-jscm-theme="glass"].large {
+  --jscm-item-pad-block: 0.65em;
+  --jscm-item-pad-inline: 1.15em;
 }
 
 body.jscm-demo .jscm-context-menu[style*="--jscm-custom-bg"]
@@ -967,6 +1072,169 @@ html[data-demo-view="none"] body[data-demo-preset-kind] #demo-code-panel {
   overflow-wrap: anywhere;
 }
 
+.demo-component-settings-dialog {
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: min(90vh, 52rem);
+  padding: 0;
+  border: 1px solid var(--demo-border);
+  border-radius: 1rem;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: 0 24px 64px rgb(15 23 42 / 28%);
+  z-index: 40;
+}
+
+.demo-component-settings-dialog::backdrop {
+  background: rgb(15 23 42 / 45%);
+}
+
+.demo-component-settings-dialog-body {
+  overflow: auto;
+  max-height: inherit;
+}
+
+.demo-component-settings-dialog .demo-preset-settings {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.demo-component-settings-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.demo-component-settings-header h2 {
+  margin: 0.15rem 0 0;
+}
+
+.demo-component-settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  justify-content: flex-end;
+}
+
+.demo-component-settings-actions button {
+  min-height: 2.4rem;
+  padding: 0.45rem 0.7rem;
+  border-radius: 0.6rem;
+  font: inherit;
+  cursor: pointer;
+}
+
+.demo-component-settings-actions [data-close-component-settings] {
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+}
+
+.demo-component-settings-actions [data-apply-component-settings] {
+  border: 1px solid var(--demo-accent);
+  background: var(--demo-accent);
+  color: var(--demo-on-accent);
+}
+
+.demo-component-global-overrides,
+.demo-component-settings {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0 0 0.85rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 0.6rem;
+  background: var(--demo-surface-soft);
+}
+
+.demo-component-global-overrides legend,
+.demo-component-settings legend {
+  padding-inline: 0.2rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--demo-muted);
+}
+
+.demo-component-settings-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--demo-muted);
+}
+
+.demo-component-override-row,
+.demo-component-override-colors {
+  display: grid;
+  gap: 0.55rem;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+}
+
+.demo-component-override-flags,
+.demo-component-flag {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 0.85rem;
+  align-items: center;
+  font-size: 0.82rem;
+}
+
+.demo-component-global-overrides label,
+.demo-component-settings label,
+.demo-notification-options label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+}
+
+.demo-component-global-overrides :is(select, input),
+.demo-component-settings :is(select, input:not([type="checkbox"]):not([type="color"])),
+.demo-notification-options :is(select, input[type="text"]) {
+  min-width: 0;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--demo-border);
+  border-radius: 0.45rem;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font: inherit;
+}
+
+.demo-notification-options {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.demo-notification-options label:has([type="checkbox"]),
+.demo-component-flag:has([type="checkbox"]),
+.demo-component-override-flags label {
+  display: inline-flex;
+  grid-template-columns: none;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.demo-notification-options label:has([type="color"]) {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+}
+
+.demo-notification-options input[type="color"] {
+  width: 2.2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid var(--demo-border);
+  border-radius: 0.4rem;
+  background: transparent;
+}
+
 .demo-overlay-settings textarea {
   box-sizing: border-box;
   width: 100%;
@@ -1122,8 +1390,6 @@ body[data-demo-preset-kind]
 }
 
 body[data-demo-preset-kind]
-  .demo-workspace-component .jscmb-actions > [data-component-options],
-body[data-demo-preset-kind]
   .demo-workspace-component .jscmb-actions > [data-delete-component] {
   display: inline-flex;
 }
@@ -1213,6 +1479,12 @@ body.jscm-demo .demo-component-picker .jscm-dialog-content {
 .demo-component-catalog-heading .jscm-label {
   font-size: 1.05rem;
   font-weight: 650;
+}
+
+.demo-component-catalog-pane {
+  flex: 0 0 auto;
+  width: auto;
+  margin-inline: 1rem;
 }
 
 .demo-component-catalog label {

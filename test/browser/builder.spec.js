@@ -3,13 +3,13 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, test } from "@playwright/test";
 import { build, transform } from "esbuild";
 
-const preset = "/packages/builder/presets/index.html#dropdown";
-const dialogPreset = "/packages/builder/presets/index.html#dialog";
+const preset = "/packages/builder/presets/dev.html#dropdown";
+const dialogPreset = "/packages/builder/presets/dev.html#dialog";
 const primitiveComponents = [
   "toast", "snackbar", "popover", "hover-card",
   "dialog", "alert-dialog", "drawer", "lightbox"
 ];
-const presetIndex = "/packages/builder/presets/index.html";
+const presetIndex = "/packages/builder/presets/dev.html";
 
 async function chooseComponent(page, id) {
   const host = page.locator(".demo-component-select-host");
@@ -41,6 +41,72 @@ async function choosePreset(page, id, query) {
   if (restoreBuilder) await builder.click();
 }
 
+async function openComponentAppearance(page, component, itemText) {
+  const builder = page.locator('.demo-workspace-switch [data-demo-view="builder"]');
+  if (await builder.getAttribute("aria-pressed") !== "true") await builder.click();
+  const host = component ?? page.locator(".demo-workspace-component").first();
+  const named = itemText
+    ? host.locator(".jscmb-item").filter({ hasText: itemText }).first()
+    : null;
+  const header = host.locator(".jscmb-root > .jscmb-nested-header");
+  const row = host.locator(".jscmb-root > .jscmb-list > [data-node-id]").first();
+  if (named) await openItemEditor(page, named);
+  else if (await header.isVisible()) await openItemEditor(page, header);
+  else await openItemEditor(page, row);
+  const editor = host.locator("dialog[open]");
+  await editor.getByRole("radio", { name: "Options" }).check();
+  return editor.locator("[data-appearance-overrides]");
+}
+
+async function setComponentAppearanceOverrides(page, overrides, component, itemText) {
+  const root = await openComponentAppearance(page, component, itemText);
+  if (overrides.theme !== undefined) {
+    await root.getByLabel("Override theme").selectOption(overrides.theme);
+  }
+  if (overrides.size !== undefined) {
+    await root.getByLabel("Override size").selectOption(overrides.size);
+  }
+  if (overrides.wrapLabels !== undefined) {
+    await root.getByRole("checkbox", {
+      name: "Truncate titles and subtitles", exact: true
+    }).setChecked(overrides.wrapLabels !== true);
+  }
+  if (overrides.closeOnMouseLeave !== undefined) {
+    await root.getByRole("checkbox", {
+      name: "Close when pointer leaves menu", exact: true
+    }).setChecked(overrides.closeOnMouseLeave !== false);
+  }
+  if (overrides.radius !== undefined) {
+    await root.getByLabel("Override radius").fill(String(overrides.radius));
+  }
+  const style = overrides.itemStyle ?? {};
+  for (const [key, label] of [
+    ["background", "Override background"],
+    ["borderColor", "Override border"],
+    ["color", "Override text"],
+    ["hoverBackground", "Override hover background"],
+    ["hoverColor", "Override hover text"]
+  ]) {
+    if (style[key] !== undefined) {
+      await root.getByLabel(label, { exact: true }).fill(style[key]);
+    }
+  }
+  if (style.borderWidth !== undefined) {
+    await root.getByLabel("Override border width").fill(String(style.borderWidth));
+  }
+  for (const flag of ["bold", "italic", "underline"]) {
+    if (style[flag] !== undefined) {
+      await root.getByRole("checkbox", {
+        name: flag[0].toUpperCase() + flag.slice(1), exact: true
+      }).setChecked(style[flag] === true);
+    }
+  }
+  const editor = page.locator(".demo-workspace-component dialog[open]");
+  if (await editor.count()) {
+    await editor.getByRole("button", { name: "Cancel", exact: true }).click();
+  }
+}
+
 async function chooseFramework(page, id) {
   const host = page.locator(".demo-framework-select-host");
   await host.locator(".jdf-select-api-button").click();
@@ -50,6 +116,35 @@ async function chooseFramework(page, id) {
   const name = id.split("-")[0];
   await expect(host.locator(".jdf-select-api-button"))
     .toContainText(name[0].toUpperCase() + name.slice(1));
+  if (id === "react" || id === "vue") {
+    // Wait until the compiled preview API is ready and any menu trigger has
+    // been swapped from the vanilla button to the framework host.
+    await expect.poll(async () => {
+      const apiReady = await page.evaluate((framework) => {
+        const api = framework === "react"
+          ? globalThis.JSContextMenuReactPreview
+          : globalThis.JSContextMenuVuePreview;
+        return typeof api?.mountPreview === "function";
+      }, id);
+      if (!apiReady) return false;
+      return await page.locator(
+        '.demo-workspace-triggers > button[data-workspace-kind="menu"]'
+      ).count() === 0;
+    }).toBe(true);
+  } else {
+    await expect(page.locator(".demo-framework-preview")).toHaveCount(0);
+  }
+}
+
+async function chooseCatalogPane(page, pane) {
+  const picker = page.getByRole("dialog", {
+    name: "Add component or layout", exact: true
+  });
+  const switcher = picker.locator(".demo-component-catalog-pane");
+  if (await switcher.isHidden()) return;
+  const button = switcher.locator(`[data-catalog-pane="${pane}"]`);
+  if (await button.isHidden()) return;
+  if (await button.getAttribute("aria-pressed") !== "true") await button.click();
 }
 
 async function addWorkspaceComponent(page, id) {
@@ -59,6 +154,10 @@ async function addWorkspaceComponent(page, id) {
   const picker = page.getByRole("dialog", {
     name: "Add component or layout", exact: true
   });
+  await chooseCatalogPane(
+    page,
+    id.startsWith("layout-") || id === "row" || id === "block" ? "layouts" : "components"
+  );
   await picker.getByRole("searchbox").fill("");
   await picker.locator(`[data-add-preset="${id}"]`).click();
 }
@@ -115,7 +214,7 @@ async function setGlobalSetting(page, name, value) {
     await page.getByRole("button", { name: "Global options" }).click();
   }
   await drawer.locator(".demo-settings-form")
-    .getByRole("combobox", { name }).selectOption(value);
+    .getByLabel(name, { exact: true }).selectOption(value);
   await drawer.getByRole("button", { name: "Close global options" }).click();
   if (restoreBuilder) await builder.click();
 }
@@ -140,14 +239,7 @@ async function editContentLabel(page, text) {
 }
 
 async function openItemEditor(page, item) {
-  const edit = item.getByRole("button", { name: "Edit", exact: true });
-  if (await edit.isVisible()) {
-    await edit.click();
-  } else {
-    await item.getByRole("button", { name: "More actions" }).click();
-    await page.getByRole("menu", { name: "Builder actions" })
-      .getByRole("menuitem", { name: "Edit", exact: true }).click();
-  }
+  await item.getByRole("button", { name: "Edit", exact: true }).click();
 }
 
 test.beforeEach(async ({ page }) => {
@@ -287,6 +379,10 @@ test("the Builder keeps one root header and adds editable layouts through its mo
     name: "Add component or layout", exact: true
   });
   await expect(picker).toHaveAttribute("aria-modal", "true");
+  await expect(picker.locator('[data-catalog-pane="layouts"]')).toBeVisible();
+  await expect(picker.locator('[data-catalog-pane="components"]')).toBeVisible();
+  await expect(picker.locator('[data-catalog-pane="triggers"]')).toBeHidden();
+  await chooseCatalogPane(page, "layouts");
   await expect(picker.locator('[data-add-preset="layout-row"]')).toBeVisible();
   await expect(picker.locator('[data-add-preset="layout-block"]')).toBeVisible();
   await picker.getByRole("button", { name: "Close component catalogue" }).click();
@@ -316,14 +412,11 @@ test("the Builder keeps one root header and adds editable layouts through its mo
 
   const block = page.locator('[data-workspace-node-kind="block"]');
   const blockHeader = block.locator(".jscmb-root > .jscmb-nested-header");
-  const addRow = blockHeader.locator("[data-add-root]");
-  if (await addRow.isVisible()) {
-    await addRow.click();
-  } else {
-    await blockHeader.getByRole("button", { name: "More actions" }).click();
-    await page.locator(".jscmb-action-menu")
-      .getByText("Add row", { exact: true }).click();
-  }
+  await blockHeader.getByRole("button", { name: "Add", exact: true }).click();
+  const catalog = page.getByRole("dialog", {
+    name: "Add component or layout", exact: true
+  });
+  await catalog.locator('[data-add-item-type="action"]').click();
   await block.locator("dialog[open]").getByLabel("Label", { exact: true })
     .fill("Block child");
   await block.locator("dialog[open]").getByRole("button", {
@@ -335,6 +428,52 @@ test("the Builder keeps one root header and adds editable layouts through its mo
   await expect(page.locator(".demo-workspace-layouts"))
     .toContainText("Root row content");
   await expect(page.locator(".demo-workspace-layouts")).toContainText("Block child");
+});
+
+test("root options stay independent from the first child", async ({ page }) => {
+  await gotoEmptyBuilder(page);
+  await addWorkspaceComponent(page, "menu");
+  const menu = page.locator('[data-workspace-node-kind="menu"]');
+  await expect(menu.locator('.jscmb-root > .jscmb-nested-header [data-edit="root"]'))
+    .toBeVisible();
+  await menu.locator(".jscmb-root > .jscmb-nested-header")
+    .getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("dialog", { name: "Add component or layout", exact: true })
+    .locator('[data-add-item-type="action"]').click();
+  await menu.locator("dialog[open]").getByLabel("Label", { exact: true }).fill("Root action");
+  await menu.locator("dialog[open]").getByRole("button", { name: "Save", exact: true }).click();
+
+  await openItemEditor(page, menu.locator(".jscmb-root > .jscmb-nested-header"));
+  const rootEditor = menu.locator("dialog[open]");
+  await expect(rootEditor.getByRole("radio", { name: "General" })).toBeHidden();
+  await expect(rootEditor.getByRole("radio", { name: "Options" })).toBeChecked();
+  await rootEditor.getByLabel("Override background", { exact: true }).fill("#112233");
+  await rootEditor.getByLabel("Override background", { exact: true }).dispatchEvent("change");
+  await rootEditor.getByRole("button", { name: "Cancel", exact: true }).click();
+
+  await openItemEditor(page, menu.locator(".jscmb-item").first());
+  const childEditor = menu.locator("dialog[open]");
+  await expect(childEditor.getByLabel("Label", { exact: true })).toHaveValue("Root action");
+  await childEditor.getByRole("radio", { name: "Options" }).check();
+  await expect(childEditor.getByLabel("Override background", { exact: true })).toHaveValue("");
+  await childEditor.getByRole("button", { name: "Cancel", exact: true }).click();
+
+  await page.locator('[data-workspace-kind="menu"]').click();
+  const overlay = page.locator(".jscm-context-menu.jscm-is-active").first();
+  expect(await overlay.evaluate((element) =>
+    element.style.getPropertyValue("--jscm-custom-bg")
+  )).toBe("#112233");
+  expect(await overlay.getByRole("menuitem", { name: "Root action" }).evaluate((element) =>
+    element.style.getPropertyValue("--jscm-custom-bg")
+  )).toBe("");
+
+  await addWorkspaceComponent(page, "dialog");
+  const dialog = page.locator('[data-workspace-node-kind="dialog"]');
+  await openItemEditor(page, dialog.locator(".jscmb-root > .jscmb-nested-header"));
+  await expect(dialog.locator("dialog[open]").getByRole("radio", { name: "General" }))
+    .toBeHidden();
+  await dialog.locator("dialog[open]")
+    .getByRole("button", { name: "Cancel", exact: true }).click();
 });
 
 test("single-row components show one editable root with component actions", async ({ page }) => {
@@ -349,9 +488,11 @@ test("single-row components show one editable root with component actions", asyn
     await expect(root.locator(":scope > .jscmb-nested-header")).toBeHidden();
     await expect(row).toHaveCount(1);
     await expect(row).toBeVisible();
-    await expect(row.getByRole("button", { name: "Component options" })).toBeVisible();
+    await expect(row.getByRole("button", { name: "Component settings" })).toHaveCount(0);
     await expect(row.getByRole("button", { name: "Delete component" })).toBeVisible();
   }
+  await expect(page.locator(".demo-workspace-toolbar")
+    .getByRole("button", { name: "Global options" })).toBeVisible();
 
   const component = page.locator('[data-workspace-node-kind="row"]');
   await openItemEditor(page, component.locator(".jscmb-item, .jscmb-nested-header").last());
@@ -359,10 +500,6 @@ test("single-row components show one editable root with component actions", asyn
   await editor.getByLabel("Label", { exact: true }).fill("Edited root");
   await editor.getByRole("button", { name: "Save", exact: true }).click();
   await expect(component.locator(".jscmb-root")).toContainText("Edited root");
-  await component.getByRole("button", { name: "Component options" }).click();
-  await expect(page.getByLabel("Component options JSON")).toBeVisible();
-  await page.getByRole("complementary", { name: "Global demo options" })
-    .getByRole("button", { name: "Close global options" }).click();
   await page.reload();
   await expect(page.locator('[data-workspace-node-kind="row"] .jscmb-root'))
     .toContainText("Edited root");
@@ -434,10 +571,51 @@ for (const width of [320, 1280]) {
     expect(bounds.width).toBeLessThanOrEqual(width - 8);
     if (width === 1280) expect(bounds.width).toBeGreaterThan(800);
     await expect(editor.getByRole("heading", { name: "Content" })).toBeVisible();
-    await expect(editor.getByRole("heading", { name: "Appearance" })).toBeVisible();
+    await expect(editor.getByRole("heading", { name: "Badge and shortcut" })).toBeVisible();
     await expect(editor.getByRole("heading", { name: "Behavior" })).toBeVisible();
     await expect(editor.getByRole("radio", { name: "General" })).toBeChecked();
     await expect(editor.getByRole("radio", { name: "Icons" })).toBeVisible();
+    await expect(editor.getByRole("radio", { name: "Options" })).toBeVisible();
+    await editor.getByRole("radio", { name: "Options" }).check();
+    const optionsPanel = editor.locator("[data-editor-panel='appearance']");
+    await expect(optionsPanel.locator("> fieldset")).toHaveCount(0);
+    await expect(optionsPanel.locator("> section")).toHaveCount(3);
+    const sectionTops = await optionsPanel.locator("h3").evaluateAll((headings) =>
+      headings.map((heading) => ({
+        name: heading.textContent?.trim() ?? "",
+        top: heading.getBoundingClientRect().top
+      }))
+    );
+    expect(sectionTops.map((section) => section.name)).toEqual([
+      "Colors", "Appearance", "Text"
+    ]);
+    expect(sectionTops[1].top).toBeGreaterThan(sectionTops[0].top);
+    expect(sectionTops[2].top).toBeGreaterThan(sectionTops[1].top);
+    const appearanceSection = optionsPanel.locator("section").nth(1);
+    await expect(appearanceSection.getByLabel("Padding", { exact: true })).toBeVisible();
+    await expect(appearanceSection.getByLabel("Margin", { exact: true })).toBeVisible();
+    expect((await editor.boundingBox()).width).toBeLessThanOrEqual(width - 8);
+    const flagInputs = editor.locator("[data-appearance-flags] input[type='checkbox']");
+    await expect(flagInputs).toHaveCount(5);
+    const alignment = await flagInputs.evaluateAll((inputs) => {
+      const tops = inputs.map((input) => input.getBoundingClientRect().top);
+      const inline = inputs.map((input) => {
+        const text = input.closest("label")?.querySelector(".jdf-checkbox-copy")
+          ?.getBoundingClientRect();
+        const box = input.getBoundingClientRect();
+        if (!text) return false;
+        const textMid = (text.top + text.bottom) / 2;
+        const boxMid = (box.top + box.bottom) / 2;
+        return text.left >= box.right - 1 && Math.abs(textMid - boxMid) < 8;
+      });
+      return {
+        sameRow: Math.max(...tops) - Math.min(...tops) < 2,
+        inline: inline.every(Boolean)
+      };
+    });
+    expect(alignment.inline).toBe(true);
+    expect(alignment.sameRow).toBe(true);
+    await editor.getByRole("radio", { name: "General" }).check();
 
     await editor.getByLabel("Notification badge").check();
     await editor.getByLabel("Text or number (empty for a dot)").fill("3");
@@ -478,6 +656,48 @@ for (const width of [320, 1280]) {
     await editor.getByRole("button", { name: "Cancel", exact: true }).click();
   });
 }
+
+test("heading options apply bold, italic, underline and text color", async ({ page }) => {
+  await gotoDemoPage(page, `${presetIndex}#complete`);
+  await setComponentAppearanceOverrides(page, {
+    itemStyle: { bold: true, italic: true, underline: true, color: "#b42318" }
+  }, undefined, "Clipboard");
+  await page.locator('[data-workspace-kind="menu"]').click();
+  const heading = page.locator(".jscm-context-menu.jscm-is-active .jscm-heading")
+    .filter({ hasText: "Clipboard" });
+  await expect(heading).toHaveCSS("font-weight", "700");
+  await expect(heading).toHaveCSS("font-style", "italic");
+  await expect(heading).toHaveCSS("text-decoration-line", "underline");
+  await expect(heading).toHaveCSS("color", "rgb(180, 35, 24)");
+  const copy = page.locator(".jscm-context-menu.jscm-is-active .jscm-item .jscm-label")
+    .filter({ hasText: "Copy" }).first();
+  await expect(copy).toHaveCSS("font-style", "normal");
+  await expect(copy).toHaveCSS("font-weight", "400");
+});
+
+test("options padding and margin apply to the edited element", async ({ page }) => {
+  await page.locator('[data-demo-view="builder"]').click();
+  await openItemEditor(page, page.locator("#builder .jscmb-item").first());
+  const editor = page.getByRole("dialog", { name: "Edit item" });
+  await editor.getByRole("radio", { name: "Options" }).check();
+  const options = editor.locator("[data-appearance-overrides]");
+  await options.getByLabel("Padding", { exact: true }).fill("12px 20px");
+  await options.getByLabel("Padding", { exact: true }).dispatchEvent("change");
+  await options.getByLabel("Margin", { exact: true }).fill("8px 4px");
+  await options.getByLabel("Margin", { exact: true }).dispatchEvent("change");
+  await editor.getByRole("button", { name: "Cancel", exact: true }).click();
+
+  await page.locator('[data-workspace-kind="menu"]').click();
+  const items = page.locator(".jscm-context-menu.jscm-is-active .jscm-item");
+  await expect(items.first()).toHaveCSS("padding", "12px 20px");
+  await expect(items.first()).toHaveCSS("margin", "8px 4px");
+  const untouched = await items.nth(1).evaluate((element) => ({
+    padding: getComputedStyle(element).padding,
+    margin: getComputedStyle(element).margin
+  }));
+  expect(untouched.padding).not.toBe("12px 20px");
+  expect(untouched.margin).not.toBe("8px 4px");
+});
 
 test("icons share one list while shortcut and link use switches", async ({ page }) => {
   await page.locator('[data-demo-view="builder"]').click();
@@ -559,9 +779,9 @@ test("editor section selector preserves edits and reveals invalid fields", async
   await general.check();
   await expect(label).toHaveValue("Updated label");
   await editor.locator('select[name="itemType"]').selectOption("heading");
-  await expect(icons).toBeDisabled();
+  await expect(icons).toBeHidden();
   await editor.locator('select[name="itemType"]').selectOption("action");
-  await expect(icons).toBeEnabled();
+  await expect(icons).toBeVisible();
   await editor.getByRole("button", { name: "Save", exact: true }).click();
   await openItemEditor(page, page.locator("#builder .jscmb-item").first());
   await expect(label).toHaveValue("Updated label");
@@ -621,6 +841,40 @@ test("the compact color toggle stays in the centered-component top menu", async 
   await expect(toggle.locator(".demo-symbol")).toHaveText("◐");
 });
 
+test("the header broom clears demo local storage and reloads", async ({ page }) => {
+  await page.evaluate(() => {
+    localStorage.setItem("jscm-demo-preferences", JSON.stringify({
+      preferencesRevision: 2,
+      menuTheme: "none",
+      primaryColor: "#ff0080",
+      itemStyle: { background: "#000000" }
+    }));
+    localStorage.setItem("jscm-demo-preset:file", "[]");
+  });
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-demo-ready", "true");
+  const broom = page.getByRole("button", { name: "Clear demo local storage" });
+  await expect(broom).toBeVisible();
+  await expect(broom.locator(".demo-symbol")).toHaveText("🧹");
+  await broom.click();
+  await expect(page.locator("html")).toHaveAttribute("data-demo-ready", "true");
+  // Reload rewrites fresh defaults; stale colors / preset drafts must stay gone.
+  await expect.poll(() => page.evaluate(() => {
+    const prefs = JSON.parse(localStorage.getItem("jscm-demo-preferences") || "{}");
+    return {
+      primaryColor: prefs.primaryColor,
+      itemStyle: prefs.itemStyle,
+      menuTheme: prefs.menuTheme,
+      filePreset: localStorage.getItem("jscm-demo-preset:file")
+    };
+  })).toEqual({
+    primaryColor: undefined,
+    itemStyle: undefined,
+    menuTheme: undefined,
+    filePreset: null
+  });
+});
+
 test("preset and actions stay inside the Builder panel", async ({ page }) => {
   const builderToggle = page.locator('.demo-workspace-switch [data-demo-view="builder"]');
   await builderToggle.click();
@@ -677,6 +931,7 @@ test("preset and actions stay inside the Builder panel", async ({ page }) => {
   await builderToggle.click();
   await add.click();
   const picker = page.getByRole("dialog", { name: "Add component or layout" });
+  await chooseCatalogPane(page, "layouts");
   await picker.locator('[data-add-preset="layout-row"]').click();
   await expect(page.locator('[data-workspace-node-kind="row"]')).toBeVisible();
 });
@@ -708,7 +963,7 @@ test("global menu theme stays separate from workspace interface mode", async ({ 
   await expect(defaultMenu).toHaveAttribute("data-jscm-theme", "default");
   await expect(defaultMenu).toHaveCSS("color", "rgb(238, 241, 247)");
   await expect.poll(() => defaultMenu.evaluate((element) =>
-    getComputedStyle(element, "::before").backdropFilter
+    getComputedStyle(element).backdropFilter
   )).not.toContain("blur");
 });
 
@@ -743,35 +998,18 @@ test("no theme is available globally and persists for components", async ({ page
   await expect(page.locator("html")).toHaveAttribute("data-demo-ready", "true");
   await page.locator('.demo-workspace-switch [data-demo-view="builder"]').click();
   await page.getByRole("button", { name: "Global options" }).click();
-  await expect(page.getByRole("combobox", { name: "Theme" })).toHaveValue("none");
+  await expect(page.locator(".demo-settings-form").getByLabel("Theme", { exact: true })).toHaveValue("none");
 });
 
-test("menu preset options stay in Options and override the preset configuration", async ({ page }) => {
-  await gotoDemoPage(page, `${presetIndex}#shortcuts`);
-  await expect(page.locator(".demo-preset-content #preset-controls")).toHaveCount(0);
-  await expect(page.locator(".demo-settings-drawer #preset-controls")).toBeAttached();
-  await page.locator('[data-demo-view="builder"]').click();
-  await page.getByRole("button", { name: "Component options" }).click();
-  await expect(page.locator("#preset-controls")).toBeVisible();
-  const options = page.getByLabel("Component options JSON");
-  await options.fill(JSON.stringify({ showShortcuts: false }));
-  await page.getByRole("button", { name: "Apply component settings" }).click();
-  const drawer = page.getByRole("complementary", {
-    name: "Global demo options"
-  });
-  await drawer.getByRole("button", { name: "Close global options" }).click();
-  await page.locator('[data-workspace-kind="menu"]').click();
-  let menu = page.locator("ul.jscm-context-menu:visible").first();
-  await expect(menu.getByText("Ctrl+C")).toHaveCount(0);
-
-  await page.keyboard.press("Escape");
+test("global options omit the component settings panel", async ({ page }) => {
+  await gotoDemoPage(page, `${presetIndex}#complete`);
+  await page.locator('.demo-workspace-switch [data-demo-view="builder"]').click();
   await page.getByRole("button", { name: "Global options" }).click();
-  await options.fill(JSON.stringify({ showShortcuts: true }));
-  await page.getByRole("button", { name: "Apply component settings" }).click();
-  await drawer.getByRole("button", { name: "Close global options" }).click();
-  await page.locator('[data-workspace-kind="menu"]').click();
-  menu = page.locator("ul.jscm-context-menu:visible").first();
-  await expect(menu.getByText("Ctrl+C")).toBeVisible();
+  const drawer = page.getByRole("complementary", { name: "Global demo options" });
+  await expect(drawer.getByRole("heading", { name: "Complete menu options" })).toHaveCount(0);
+  await expect(drawer.getByLabel("Show keyboard shortcuts")).toHaveCount(0);
+  await expect(drawer.getByLabel("Component options JSON")).toHaveCount(0);
+  await expect(drawer.getByRole("button", { name: "Apply component settings" })).toHaveCount(0);
 });
 
 test("global options apply via the dynamic form and playground persists", async ({ page }) => {
@@ -811,7 +1049,7 @@ for (const width of [320, 1280]) {
     await page.locator('.demo-workspace-switch [data-demo-view="builder"]').click();
     await page.getByRole("button", { name: "Global options" }).click();
     const form = page.locator(".demo-settings-form-content").first();
-    const swatch = form.getByLabel("Primary color", { exact: true });
+    const swatch = form.getByLabel("Primary", { exact: true });
     await expect(swatch).toBeVisible();
     await expect(form.getByRole("checkbox", {
       name: /^(Use |Customize )/
@@ -837,27 +1075,57 @@ for (const width of [320, 1280]) {
           overflow: drawer.scrollWidth - drawer.clientWidth,
           dimensions: tops(["theme", "size"]),
           borders: tops(["radius", "borderWidth"]),
-          flags: tops(["bold", "italic", "underline"]),
+          palette: tops(["primaryColor", "secondaryColor"]),
           colors: [...element.querySelectorAll(".demo-settings-color")]
             .map((row) => {
-              const label = row.querySelector(".jdf-combined-label")
-                .getBoundingClientRect();
+              const label = row.querySelector("label");
+              const text = [...label.childNodes].find((node) =>
+                node.nodeType === Node.TEXT_NODE && node.textContent.trim()
+              );
+              const range = document.createRange();
+              range.selectNodeContents(text);
+              const textBox = range.getBoundingClientRect();
               const color = row.querySelector('input[type="color"]')
                 .getBoundingClientRect();
-              return Math.abs(
-                label.top + label.height / 2 - color.top - color.height / 2
-              );
-            })
+              return {
+                labelAbove: textBox.bottom <= color.top + 1,
+                wide: color.width > 80,
+                tall: color.height > 40
+              };
+            }),
+          presetReset: (() => {
+            const button = element.querySelector(
+              '[data-field-service-action="resetPreset"]'
+            ).getBoundingClientRect();
+            const select = element.querySelector('[name="colorPreset"]')
+              .getBoundingClientRect();
+            return {
+              before: button.right <= select.left + 1,
+              aligned: Math.abs(
+                button.top + button.height / 2 - select.top - select.height / 2
+              )
+            };
+          })()
         };
       });
       expect(layout.height).toBeLessThan(600);
       expect(layout.overflow).toBeLessThanOrEqual(1);
-      for (const tops of [layout.dimensions, layout.borders, layout.flags]) {
+      for (const tops of [layout.dimensions, layout.borders, layout.palette]) {
         expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(1);
       }
-      for (const delta of layout.colors) expect(delta).toBeLessThan(1);
+      for (const color of layout.colors) {
+        expect(color.labelAbove).toBe(true);
+        expect(color.wide).toBe(true);
+        expect(color.tall).toBe(true);
+      }
+      expect(layout.presetReset.before).toBe(true);
+      expect(layout.presetReset.aligned).toBeLessThan(1);
+      await expect(form.getByRole("button", { name: "Reset primary", exact: true }))
+        .toHaveCount(0);
+      await expect(form.getByRole("button", { name: "Reset secondary", exact: true }))
+        .toHaveCount(0);
     }
-    await form.getByRole("button", { name: "Reset primary color", exact: true }).click();
+    await form.getByRole("button", { name: "Reset preset", exact: true }).click();
     await expect(swatch).toBeVisible();
     await expect.poll(() => page.evaluate(() => JSON.parse(
       localStorage.getItem("jscm-demo-preferences")
@@ -865,33 +1133,23 @@ for (const width of [320, 1280]) {
   });
 }
 
-test("global color pickers apply their displayed defaults without freezing overrides", async ({ page }) => {
+test("global options keep theme and palette drivers without surface overrides", async ({ page }) => {
   await page.locator('.demo-workspace-switch [data-demo-view="builder"]').click();
   await page.getByRole("button", { name: "Global options" }).click();
   const drawer = page.getByRole("complementary", { name: "Global demo options" });
-  const theme = drawer.getByRole("combobox", { name: "Theme" });
-  const background = drawer.getByLabel("Menu background", { exact: true });
-  const text = drawer.getByLabel("Text color", { exact: true });
-  await expect(background).toHaveValue("");
-  await expect(background).toHaveAttribute("placeholder", "#edebfa");
-  await expect(text).toHaveValue("");
-  await expect(text).toHaveAttribute("placeholder", "#1d2433");
-  await expect(drawer.getByLabel("Primary color", { exact: true }))
+  const theme = drawer.locator(".demo-settings-form").getByLabel("Theme", { exact: true });
+  await expect(drawer.getByLabel("Primary", { exact: true }))
     .toHaveValue("#6959d9");
-  await theme.selectOption("none");
-  await expect(background).toHaveAttribute("placeholder", "#edebfa");
-  await expect(text).toHaveAttribute("placeholder", "#1d2433");
-  await page.emulateMedia({ colorScheme: "dark" });
-  await expect(background).toHaveAttribute("placeholder", "#1f1c2e");
-  await expect(text).toHaveAttribute("placeholder", "#eef1f7");
-  await theme.selectOption("default");
-  await expect(background).toHaveAttribute("placeholder", "#1f1c2e");
-  await expect(text).toHaveAttribute("placeholder", "#eef1f7");
-  await page.emulateMedia({ colorScheme: "light" });
-  await expect(background).toHaveAttribute("placeholder", "#edebfa");
-  await expect(text).toHaveAttribute("placeholder", "#1d2433");
+  for (const label of [
+    "Background", "Border and separator", "Text color",
+    "Hover background", "Hover text color"
+  ]) {
+    await expect(drawer.getByLabel(label, { exact: true })).toHaveCount(0);
+  }
+  await expect(drawer.getByLabel("Opacity", { exact: true })).toHaveCount(0);
+  await expect(drawer.getByRole("spinbutton", { name: "Blur (px)" })).toHaveCount(0);
   await theme.selectOption("glass");
-  await drawer.getByRole("spinbutton", { name: "Radius (rem)" }).fill("0.5");
+  await drawer.getByRole("spinbutton", { name: "Radius (px)" }).fill("8");
   await expect.poll(() => page.evaluate(() => JSON.parse(
     localStorage.getItem("jscm-demo-preferences")
   ).itemStyle)).toBeUndefined();
@@ -899,7 +1157,7 @@ test("global color pickers apply their displayed defaults without freezing overr
   await page.locator('[data-workspace-kind="menu"]').click();
   const menu = page.locator(".jscm-context-menu.jscm-is-active").first();
   const alpha = await menu.evaluate((element) => {
-    const color = getComputedStyle(element, "::before").backgroundColor;
+    const color = getComputedStyle(element).backgroundColor;
     const canvas = document.createElement("canvas");
     const context = canvas.getContext("2d");
     context.fillStyle = color;
@@ -910,174 +1168,247 @@ test("global color pickers apply their displayed defaults without freezing overr
   expect(alpha).toBeLessThan(255);
 });
 
-test("editing and resetting global colors preserves automatic palette values", async ({ page }) => {
+test("glass theme owns surface opacity and blur", async ({ page }) => {
+  await page.locator('.demo-workspace-switch [data-demo-view="builder"]').click();
+  await setGlobalSetting(page, "Theme", "glass");
+  await page.locator('[data-workspace-kind="menu"]').click();
+  const menu = page.locator(".jscm-context-menu.jscm-is-active").first();
+  await expect(menu).toBeVisible();
+  expect(await menu.evaluate((element) => ({
+    opacity: element.style.getPropertyValue("--jscm-custom-bg-opacity"),
+    blur: element.style.getPropertyValue("--jscm-custom-bg-blur"),
+    filter: getComputedStyle(element, "::before").backdropFilter
+      || getComputedStyle(element, "::before").webkitBackdropFilter
+  }))).toMatchObject({
+    opacity: "",
+    blur: ""
+  });
+  expect(await menu.evaluate((element) => {
+    const filter = getComputedStyle(element, "::before").backdropFilter
+      || getComputedStyle(element, "::before").webkitBackdropFilter;
+    return filter.includes("18px");
+  })).toBe(true);
+});
+
+test("component item style owns explicit surface colors under glass", async ({ page }) => {
+  await setGlobalSetting(page, "Theme", "glass");
+
+  const trigger = page.locator('[data-workspace-kind="menu"]').first();
+  await trigger.click();
+  const menu = page.locator(".jscm-context-menu.jscm-is-active").first();
+  await expect(menu).toBeVisible();
+  expect(await menu.evaluate((element) =>
+    element.style.getPropertyValue("--jscm-custom-bg")
+  )).toBe("");
+  await page.keyboard.press("Escape");
+
+  await setComponentAppearanceOverrides(page, {
+    itemStyle: { background: "#ff0080" }
+  }, undefined, "Open");
+  await trigger.click();
+  const item = menu.getByRole("menuitem").first();
+  expect(await item.evaluate((element) =>
+    element.style.getPropertyValue("--jscm-custom-bg")
+  )).toBe("#ff0080");
+  expect(await menu.evaluate((element) =>
+    element.style.getPropertyValue("--jscm-custom-bg")
+  )).toBe("");
+  await page.keyboard.press("Escape");
+  await setComponentAppearanceOverrides(page, {
+    itemStyle: { background: "" }
+  }, undefined, "Open");
+  await trigger.click();
+  expect(await menu.getByRole("menuitem").first().evaluate((element) =>
+    element.style.getPropertyValue("--jscm-custom-bg")
+  )).toBe("");
+});
+
+test("glass palette keeps empty hover colors and frosted fill", async ({ page }) => {
+  await page.locator('.demo-workspace-switch [data-demo-view="builder"]').click();
+  await page.getByRole("button", { name: "Global options" }).click();
+  const drawer = page.getByRole("complementary", {
+    name: "Global demo options"
+  });
+  await drawer.getByLabel("Primary", { exact: true }).fill("#ff0080");
+  await drawer.getByLabel("Secondary", { exact: true }).fill("#ffffff");
+  await drawer.locator(".demo-settings-form").getByLabel("Theme", { exact: true }).selectOption("glass");
+  await expect(drawer.getByLabel("Background", { exact: true })).toHaveCount(0);
+  await drawer.getByRole("button", { name: "Close global options" }).click();
+  await page.locator('[data-workspace-kind="menu"]').click();
+  const menu = page.locator(".jscm-context-menu.jscm-is-active").first();
+  await expect(menu).toBeVisible();
+  const surfaces = await menu.evaluate((element) => {
+    const fill = getComputedStyle(element).backgroundColor;
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d");
+    context.fillStyle = fill;
+    context.fillRect(0, 0, 1, 1);
+    return {
+      hoverBackground: element.style.getPropertyValue("--jscm-item-hover-bg"),
+      hoverColor: element.style.getPropertyValue("--jscm-item-hover-color"),
+      alpha: context.getImageData(0, 0, 1, 1).data[3]
+    };
+  });
+  expect(surfaces.hoverBackground).toBe("");
+  expect(surfaces.hoverColor).toBe("");
+  expect(surfaces.alpha).toBeGreaterThan(0);
+  expect(surfaces.alpha).toBeLessThan(255);
+});
+
+test("glass color presets keep the same frosted fill as the glass theme", async ({ page }) => {
+  await page.locator('.demo-workspace-switch [data-demo-view="builder"]').click();
+  await page.getByRole("button", { name: "Global options" }).click();
+  const drawer = page.getByRole("complementary", {
+    name: "Global demo options"
+  });
+  const readFillAlpha = async () => {
+    await page.locator('[data-workspace-kind="menu"]').click();
+    const menu = page.locator(".jscm-context-menu.jscm-is-active").first();
+    await expect(menu).toBeVisible();
+    const alpha = await menu.evaluate((element) => {
+      const fill = getComputedStyle(element).backgroundColor;
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d");
+      context.fillStyle = fill;
+      context.fillRect(0, 0, 1, 1);
+      return context.getImageData(0, 0, 1, 1).data[3];
+    });
+    await page.keyboard.press("Escape");
+    return alpha;
+  };
+
+  await drawer.locator(".demo-settings-form").getByLabel("Theme", { exact: true }).selectOption("glass");
+  await drawer.getByRole("button", { name: "Close global options" }).click();
+  const glassAlpha = await readFillAlpha();
+
+  await page.getByRole("button", { name: "Global options" }).click();
+  await drawer.getByLabel("Preset", { exact: true }).selectOption("ocean");
+  await expect(drawer.locator(".demo-settings-form").getByLabel("Theme", { exact: true })).toHaveValue("glass");
+  await drawer.getByRole("button", { name: "Close global options" }).click();
+  const oceanAlpha = await readFillAlpha();
+
+  expect(glassAlpha).toBeGreaterThan(0);
+  expect(glassAlpha).toBeLessThan(160);
+  expect(oceanAlpha).toBeGreaterThan(0);
+  expect(Math.abs(oceanAlpha - glassAlpha)).toBeLessThanOrEqual(2);
+});
+
+test("editing and resetting global palette colors persists primary and secondary", async ({ page }) => {
   await page.locator('.demo-workspace-switch [data-demo-view="builder"]').click();
   await page.getByRole("button", { name: "Global options" }).click();
   const form = page.locator(".demo-settings-form-content").first();
-  const primary = form.getByLabel("Primary color", { exact: true });
-  const background = form.getByLabel("Menu background", { exact: true });
-  const text = form.getByLabel("Text color", { exact: true });
+  const primary = form.getByLabel("Primary", { exact: true });
+  const secondary = form.getByLabel("Secondary", { exact: true });
   await primary.fill("#123456");
-  await expect(background).toHaveValue("");
-  await expect(background).toHaveAttribute("placeholder", "#e3e7eb");
-  await expect(form.getByLabel("Choose menu background", { exact: true }))
-    .toHaveValue("#e3e7eb");
-  await form.getByLabel("Secondary color", { exact: true }).fill("#ffffff");
-  await expect(text).toHaveValue("");
-  await expect(text).not.toHaveAttribute("placeholder", "#ffffff");
-  await form.getByRole("button", { name: "Reset secondary color", exact: true }).click();
-  await text.fill("#abcdef");
-  await text.dispatchEvent("change");
-  await primary.fill("#654321");
-  await expect(background).toHaveAttribute("placeholder", "#ede8e4");
-  await expect(text).toHaveValue("#abcdef");
+  await secondary.fill("#ffffff");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-demo-ready", "true");
   await page.getByRole("button", { name: "Global options" }).click();
-  await expect(primary).toHaveValue("#654321");
-  await expect(text).toHaveValue("#abcdef");
-  await text.fill("");
-  await text.dispatchEvent("change");
-  await expect(text).toHaveValue("");
-  await expect.poll(() => page.evaluate(() => JSON.parse(
-    localStorage.getItem("jscm-demo-preferences")
-  ).itemStyle)).toBeUndefined();
-  await form.getByLabel("Choose menu background", { exact: true }).fill("#102030");
-  await expect(background).toHaveValue("#102030");
-  await form.getByRole("button", { name: "Reset menu background", exact: true }).click();
-  await expect(background).toHaveValue("");
-  await expect(background).toHaveAttribute("placeholder", "#ede8e4");
-  await form.getByRole("button", { name: "Reset primary color", exact: true }).click();
-  await expect(background).toHaveValue("");
-  await expect(background).toHaveAttribute("placeholder", "#edebfa");
-  await expect(text).toHaveValue("");
-  await expect(text).toHaveAttribute("placeholder", "#1d2433");
+  await expect(primary).toHaveValue("#123456");
+  await expect(secondary).toHaveValue("#ffffff");
+  await form.getByRole("button", { name: "Reset preset", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => {
+    const prefs = JSON.parse(localStorage.getItem("jscm-demo-preferences"));
+    return { primary: prefs.primaryColor, secondary: prefs.secondaryColor };
+  })).toEqual({ primary: undefined, secondary: undefined });
   await expect.poll(() => page.evaluate(() => JSON.parse(
     localStorage.getItem("jscm-demo-preferences")
   ).itemStyle)).toBeUndefined();
 });
 
-test("clearing advanced colors preserves the palette and other settings", async ({ page }) => {
+test("custom color preset clears when returning to custom none", async ({ page }) => {
   await page.locator('.demo-workspace-switch [data-demo-view="builder"]').click();
   await page.getByRole("button", { name: "Global options" }).click();
   const form = page.locator(".demo-settings-form-content").first();
-  await form.getByLabel("Primary color", { exact: true }).fill("#123456");
-  await form.getByLabel("Secondary color", { exact: true }).fill("#fedcba");
-  await form.getByRole("checkbox", { name: "Bold", exact: true }).check();
   const border = form.getByRole("spinbutton", { name: "Border (px)" });
   await border.fill("3");
   await border.dispatchEvent("change");
-  const labels = [
-    "Menu background", "Border and separator", "Text color",
-    "Hover background", "Hover text color"
-  ];
-  for (const label of labels) {
-    await form.getByLabel(`Choose ${label.toLowerCase()}`, { exact: true })
-      .fill("#abcdef");
-    await expect(form.getByLabel(label, { exact: true })).toHaveValue("#abcdef");
-  }
-  const before = await page.evaluate(() => JSON.parse(
-    localStorage.getItem("jscm-demo-preferences")
-  ));
-  await page.evaluate(() => {
-    document.addEventListener("jscm-demo:defaultschange", (event) => {
-      window.lastGlobalValues = event.detail.formValues;
-    });
-  });
-  await form.getByRole("button", { name: "Clear advanced colors", exact: true }).click();
-  for (const label of labels) {
-    await expect(form.getByLabel(label, { exact: true })).toHaveValue("");
-  }
-  await expect(form.getByLabel("Menu background", { exact: true }))
-    .toHaveAttribute("placeholder", "#e3e7eb");
-  await expect(form.getByLabel("Choose menu background", { exact: true }))
-    .toHaveValue("#e3e7eb");
-  expect(await page.evaluate(() => window.lastGlobalValues)).toMatchObject({
-    background: "", borderColor: "", color: "",
-    hoverBackground: "", hoverColor: ""
-  });
+  await form.getByLabel("Preset", { exact: true }).selectOption("ink");
+  await expect(form.getByLabel("Primary", { exact: true })).toHaveValue("#0f172a");
+  await expect(form.getByLabel("Secondary", { exact: true })).toHaveValue("#f8fafc");
+  await expect(form.getByLabel("Preset", { exact: true })).toHaveValue("ink");
   await expect.poll(() => page.evaluate(() => JSON.parse(
     localStorage.getItem("jscm-demo-preferences")
-  ))).toEqual({ ...before, itemStyle: { bold: true, borderWidth: 3 } });
+  ).primaryColor)).toBe("#0f172a");
+  await expect.poll(() => page.evaluate(() => JSON.parse(
+    localStorage.getItem("jscm-demo-preferences")
+  ).secondaryColor)).toBe("#f8fafc");
+  await form.getByLabel("Preset", { exact: true }).selectOption("");
+  await expect.poll(() => page.evaluate(() => {
+    const prefs = JSON.parse(localStorage.getItem("jscm-demo-preferences"));
+    return {
+      background: prefs.itemStyle?.background,
+      bold: prefs.itemStyle?.bold,
+      borderWidth: prefs.itemStyle?.borderWidth,
+      primaryColor: prefs.primaryColor,
+      secondaryColor: prefs.secondaryColor
+    };
+  })).toEqual({
+    background: undefined,
+    bold: true,
+    borderWidth: 3,
+    primaryColor: undefined,
+    secondaryColor: undefined
+  });
+  await form.getByLabel("Primary", { exact: true }).fill("#123456");
+  await form.getByLabel("Secondary", { exact: true }).fill("#fedcba");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-demo-ready", "true");
   await page.getByRole("button", { name: "Global options" }).click();
-  for (const label of labels) {
-    await expect(form.getByLabel(label, { exact: true })).toHaveValue("");
-  }
-  await expect(form.getByLabel("Primary color", { exact: true })).toHaveValue("#123456");
-  await expect(form.getByLabel("Secondary color", { exact: true })).toHaveValue("#fedcba");
+  await expect(form.getByLabel("Primary", { exact: true })).toHaveValue("#123456");
+  await expect(form.getByLabel("Secondary", { exact: true })).toHaveValue("#fedcba");
   await expect(border).toHaveValue("3");
-  await expect(form.getByRole("checkbox", { name: "Bold", exact: true })).toBeChecked();
-  await form.getByLabel("Primary color", { exact: true }).fill("#102030");
-  await form.getByLabel("Secondary color", { exact: true }).fill("#ffffff");
-  for (const label of labels) {
-    await expect(form.getByLabel(label, { exact: true })).toHaveValue("");
-  }
+  await expect(form.getByRole("checkbox", { name: "Bold", exact: true })).toHaveCount(0);
   await page.getByRole("complementary", { name: "Global demo options" })
     .getByRole("button", { name: "Close global options" }).click();
   await page.locator('[data-workspace-kind="menu"]').click();
   const menu = page.locator(".jscm-context-menu.jscm-is-active").first();
-  await expect(menu).toHaveCSS("background-color", "rgb(226, 228, 230)");
-  await expect(menu).not.toHaveCSS("color", "rgb(255, 255, 255)");
+  const customBg = await menu.evaluate((element) =>
+    element.style.getPropertyValue("--jscm-custom-bg")
+  );
+  expect(customBg).toMatch(/^#[0-9a-f]{6}$/i);
   await expect.poll(() => page.evaluate(() => JSON.parse(
     localStorage.getItem("jscm-demo-preferences")
   ).itemStyle)).toEqual({ bold: true, borderWidth: 3 });
 });
 
-test("pink and white generate readable light and dark palettes from a local file", async ({ page }) => {
-  const file = pathToFileURL(
-    resolve("packages/builder/presets/index.html")
-  );
-  file.search = "?theme=none&size=normal&radius=0&truncateLabels=on&closeOnMouseLeave=on";
-  file.hash = "file";
-  await gotoDemoPage(page, file.href);
+test("pink and white apply a runtime palette without locking advanced fields", async ({ page }) => {
+  await gotoDemoPage(page, `${presetIndex}#file`);
   await page.locator('.demo-workspace-switch [data-demo-view="builder"]').click();
   const drawer = page.getByRole("complementary", { name: "Global demo options" });
   await page.getByRole("button", { name: "Global options" }).click();
-  await drawer.getByLabel("Primary color", { exact: true }).fill("#ff0080");
-  await drawer.getByLabel("Secondary color", { exact: true }).fill("#ffffff");
-  await drawer.getByRole("button", { name: "Clear advanced colors" }).click();
+  await drawer.locator(".demo-settings-form").getByLabel("Theme", { exact: true }).selectOption("none");
+  await drawer.getByLabel("Primary", { exact: true }).fill("#ff0080");
+  await drawer.getByLabel("Secondary", { exact: true }).fill("#ffffff");
+  await expect(drawer.getByLabel("Background", { exact: true })).toHaveCount(0);
   await drawer.getByRole("button", { name: "Close global options" }).click();
-  const results = [];
   for (const theme of ["none", "default", "glass"]) {
     await page.getByRole("button", { name: "Global options" }).click();
-    await drawer.getByRole("combobox", { name: "Theme" }).selectOption(theme);
-    await expect(drawer.getByLabel("Menu background", { exact: true })).toHaveValue("");
+    await drawer.locator(".demo-settings-form").getByLabel("Theme", { exact: true }).selectOption(theme);
+    await expect(drawer.getByLabel("Background", { exact: true })).toHaveCount(0);
     await drawer.getByRole("button", { name: "Close global options" }).click();
-    const colors = [];
-    for (const scheme of ["light", "dark", "light"]) {
+    for (const scheme of ["light", "dark"]) {
       await page.emulateMedia({ colorScheme: scheme });
       await page.locator('[data-workspace-kind="menu"]').click();
       const menu = page.locator(".jscm-context-menu.jscm-is-active").first();
       await expect(menu).toBeVisible();
-      const palette = await menu.evaluate((element) => {
-        const style = getComputedStyle(element);
-        const rgb = (color) => color.match(/\d+/g).slice(0, 3).map(Number);
-        const background = rgb(element.dataset.jscmTheme === "glass"
-          ? getComputedStyle(element, "::before").backgroundColor
-          : style.backgroundColor);
-        return {
-          background,
-          contrast: JSContextMenuBuilder.contrastRatio(rgb(style.color), background)
-        };
+      const surface = await menu.evaluate((element) => {
+        const customBg = element.style.getPropertyValue("--jscm-custom-bg");
+        const background = customBg
+          ? [
+            Number.parseInt(customBg.slice(1, 3), 16),
+            Number.parseInt(customBg.slice(3, 5), 16),
+            Number.parseInt(customBg.slice(5, 7), 16)
+          ]
+          : null;
+        return { customBg, background };
       });
-      expect(palette.background[0]).toBeGreaterThan(palette.background[2]);
-      expect(palette.background[2]).toBeGreaterThan(palette.background[1]);
-      if (scheme === "light") {
-        expect(Math.min(...palette.background)).toBeGreaterThan(220);
-      } else {
-        expect(Math.max(...palette.background)).toBeLessThan(60);
-      }
-      expect(palette.contrast).toBeGreaterThanOrEqual(4.5);
-      colors.push(palette.background);
+      expect(surface.customBg).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(surface.background[0]).toBeGreaterThan(surface.background[2]);
+      expect(Math.min(...surface.background)).toBeGreaterThan(180);
       await page.keyboard.press("Escape");
     }
-    expect(colors[2]).toEqual(colors[0]);
-    results.push(colors);
   }
-  expect(results[1]).toEqual(results[0]);
-  expect(results[2]).toEqual(results[0]);
   await expect.poll(() => page.evaluate(() => JSON.parse(
     localStorage.getItem("jscm-demo-preferences")
   ).itemStyle)).toBeUndefined();
@@ -1091,7 +1422,7 @@ test("global border width supports zero, theme defaults and persistence", async 
   const close = drawer.getByRole("button", { name: "Close global options" });
   for (const theme of ["none", "default", "glass"]) {
     await open.click();
-    await drawer.getByRole("combobox", { name: "Theme" }).selectOption(theme);
+    await drawer.locator(".demo-settings-form").getByLabel("Theme", { exact: true }).selectOption(theme);
     for (const value of ["3", "0", ""]) {
       await border.fill(value);
       await border.dispatchEvent("change");
@@ -1129,25 +1460,25 @@ test("global border width supports zero, theme defaults and persistence", async 
   }
 });
 
-test("radius uses a rem number input and empty value restores the theme default", async ({ page }) => {
+test("radius uses a px number input and empty value restores the theme default", async ({ page }) => {
   await page.locator('.demo-workspace-switch [data-demo-view="builder"]').click();
   await page.getByRole("button", { name: "Global options" }).click();
   const radius = page.locator(".demo-settings-form")
-    .getByRole("spinbutton", { name: "Radius (rem)" });
+    .getByRole("spinbutton", { name: "Radius (px)" });
   await expect(radius).toHaveAttribute("type", "number");
   await expect(radius).toHaveValue("");
 
-  await radius.fill("0.65");
+  await radius.fill("10");
   await radius.dispatchEvent("change");
   await expect.poll(() => page.evaluate(() => JSON.parse(
     localStorage.getItem("jscm-demo-preferences")
-  ).menuRadius)).toBe(0.65);
+  ).menuRadius)).toBe(10);
 
   await page.getByRole("complementary", { name: "Global demo options" })
     .getByRole("button", { name: "Close global options" }).click();
   await page.locator('[data-workspace-kind="menu"]').click();
   const menu = page.locator("ul.jscm-context-menu:visible").first();
-  await expect(menu).toHaveCSS("border-radius", "10.4px");
+  await expect(menu).toHaveCSS("border-radius", "10px");
 
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Global options" }).click();
@@ -1158,7 +1489,7 @@ test("radius uses a rem number input and empty value restores the theme default"
   ).menuRadius)).toBeUndefined();
 });
 
-test("legacy radius preferences load as numeric rem values", async ({ page }) => {
+test("legacy radius preferences load as numeric px values", async ({ page }) => {
   await page.evaluate(() => {
     localStorage.setItem("jscm-demo-preferences", JSON.stringify({
       menuRadius: "rounded"
@@ -1169,7 +1500,7 @@ test("legacy radius preferences load as numeric rem values", async ({ page }) =>
   await page.locator('.demo-workspace-switch [data-demo-view="builder"]').click();
   await page.getByRole("button", { name: "Global options" }).click();
   await expect(page.locator(".demo-settings-form")
-    .getByRole("spinbutton", { name: "Radius (rem)" })).toHaveValue("0.75");
+    .getByRole("spinbutton", { name: "Radius (px)" })).toHaveValue("12");
   await page.getByRole("complementary", { name: "Global demo options" })
     .getByRole("button", { name: "Close global options" }).click();
   await page.locator('[data-workspace-kind="menu"]').click();
@@ -1666,7 +1997,7 @@ test("builder rows truncate labels and keep movement and overflow actions usable
   const id = await row.getAttribute("data-node-id");
   const action = page.locator(`#builder [data-node-id="${id}"]`);
   await expect(action.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
-  await expect(action.getByRole("button", { name: "More actions" })).toBeHidden();
+  await expect(action.getByRole("button", { name: "Add", exact: true })).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 800 });
   const title = action.locator(".jscmb-title");
@@ -1682,26 +2013,35 @@ test("builder rows truncate labels and keep movement and overflow actions usable
   const visible = action.locator(".jscmb-actions button:visible");
   expect(await visible.evaluateAll((buttons) =>
     buttons.map((button) => button.getAttribute("aria-label"))
-  )).toEqual(["More actions", "Move up", "Move down", "Delete"]);
-  const group = await action.locator(".jscmb-move").boundingBox();
+  )).toEqual(["Edit", "Add", "Move up", "Move down", "Delete"]);
+  const stacks = action.locator(".jscmb-stack");
+  await expect(stacks).toHaveCount(2);
+  const editAdd = await stacks.nth(0).boundingBox();
+  const move = await stacks.nth(1).boundingBox();
   await expect(action.getByRole("button", { name: "Move up" })).toHaveText("▴");
   await expect(action.getByRole("button", { name: "Move down" })).toHaveText("▾");
+  const edit = await action.getByRole("button", { name: "Edit", exact: true }).boundingBox();
+  const add = await action.getByRole("button", { name: "Add", exact: true }).boundingBox();
   const up = await action.getByRole("button", { name: "Move up" }).boundingBox();
   const down = await action.getByRole("button", { name: "Move down" }).boundingBox();
-  expect(group.width).toBeCloseTo(group.height, 0);
+  for (const group of [editAdd, move]) {
+    expect(group.width).toBeCloseTo(group.height / 2, 0);
+  }
+  for (const button of [edit, add, up, down]) {
+    expect(Math.abs(button.width - button.height)).toBeLessThanOrEqual(2);
+  }
+  expect(edit.x).toBe(add.x);
+  expect(edit.y + edit.height).toBeCloseTo(add.y, 0);
   expect(up.x).toBe(down.x);
   expect(up.height).toBeCloseTo(down.height, 0);
   expect(up.y + up.height).toBeCloseTo(down.y, 0);
-  expect(down.y + down.height).toBeCloseTo(group.y + group.height, 0);
+  expect(down.y + down.height).toBeCloseTo(move.y + move.height, 0);
   await action.getByRole("button", { name: "Move down" }).click();
   const siblings = page.locator('#builder [data-list="root"] > [data-node-id]');
   await expect(siblings.nth(1)).toHaveAttribute("data-node-id", id);
   await action.getByRole("button", { name: "Move up" }).click();
   await expect(siblings.first()).toHaveAttribute("data-node-id", id);
-  await action.getByRole("button", { name: "More actions" }).press("Enter");
-  const menu = page.getByRole("menu", { name: "Builder actions" });
-  await expect(menu.getByRole("menuitem", { name: "Add sub-item" })).toBeVisible();
-  await menu.getByRole("menuitem", { name: "Edit", exact: true }).click();
+  await action.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.getByRole("dialog").getByLabel("Label", { exact: true }))
     .toHaveValue(label);
 });
@@ -1726,7 +2066,7 @@ test("all content builders follow interface colors and retain constrained action
         element.append(probe);
         const expected = getComputedStyle(probe);
         const result = {
-          text: getComputedStyle(element.querySelector(".jscmb-icon[data-more]")).color,
+          text: getComputedStyle(element.querySelector(".jscmb-icon[data-edit]")).color,
           surface: getComputedStyle(element.querySelector(".jscmb-item")).backgroundColor,
           expectedText: expected.color,
           expectedSurface: expected.backgroundColor
@@ -1740,12 +2080,9 @@ test("all content builders follow interface colors and retain constrained action
     }
     expect(colors[0]).not.toBe(colors[1]);
     if (presetId === "tooltip" || presetId === "tooltip-discovery") {
-      await root.locator(".jscmb-item").getByRole("button", { name: "More actions" }).click();
-      const menu = page.getByRole("menu", { name: "Builder actions" });
-      await expect(menu.getByRole("menuitem")).toHaveText([
-        "Add row", "Add heading", "Add separator", "Add block", "Edit"
-      ]);
-      await page.keyboard.press("Escape");
+      const item = root.locator(".jscmb-item");
+      await expect(item.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+      await expect(item.getByRole("button", { name: "Add", exact: true })).toBeVisible();
       await expect(root.locator(".jscmb-move")).toBeHidden();
     }
   }
@@ -1753,40 +2090,37 @@ test("all content builders follow interface colors and retain constrained action
 
 test("custom backgrounds keep menu text readable without a text override", async ({ page }) => {
   await gotoDemoPage(page, `${presetIndex}#complete`);
-  await page.locator('.demo-workspace-switch [data-demo-view="builder"]').click();
-  const drawer = page.getByRole("complementary", {
-    name: "Global demo options"
-  });
-  await page.getByRole("button", { name: "Global options" }).click();
-  const global = drawer.locator(".demo-settings-form").first();
-  await global.getByLabel("Menu background", { exact: true }).fill("#000000");
-  await global.getByLabel("Menu background", { exact: true }).dispatchEvent("change");
-  const textColor = await global.getByLabel("Text color", { exact: true })
-    .getAttribute("placeholder");
-  await drawer.getByRole("button", { name: "Close global options" }).click();
+  await setComponentAppearanceOverrides(page, {
+    itemStyle: { background: "#000000", color: "#ffffff" }
+  }, undefined, "Copy");
 
   for (const framework of ["vanilla", "react", "vue"]) {
     if (framework !== "vanilla") await chooseFramework(page, framework);
     const trigger = page.locator('[data-workspace-kind="menu"]');
     await trigger.click();
     const menu = page.locator(".jscm-context-menu.jscm-is-active").first();
-    await expectReadableText(menu.getByText("Copy", { exact: true }));
-    await expectReadableText(menu.locator(".jscm-heading").first());
-    await expectReadableText(menu.locator(".jscm-is-danger"));
-    await expect(page.locator("#demo-code"))
-      .toContainText(`"color": "${textColor}"`);
+    await expectReadableText(menu.getByRole("menuitem", { name: /Copy/ }));
+    await expect(page.locator("#demo-code")).toContainText('"color": "#ffffff"');
     await page.keyboard.press("Escape");
   }
 
-  await page.getByRole("button", { name: "Global options" }).click();
-  await global.getByRole("combobox", { name: "Theme" }).selectOption("glass");
-  await drawer.getByRole("button", { name: "Close global options" }).click();
+  await setGlobalSetting(page, "Theme", "glass");
+  const appearance = await openComponentAppearance(page, undefined, "Copy");
+  await expect(appearance.getByLabel("Override background", { exact: true }))
+    .toHaveValue("#000000");
+  await expect(appearance.getByLabel("Override text", { exact: true }))
+    .toHaveValue("#ffffff");
+  await page.locator(".demo-workspace-component dialog[open]")
+    .getByRole("button", { name: "Cancel", exact: true }).click();
   await page.locator('[data-workspace-kind="menu"]').click();
   const glassMenu = page.locator(".jscm-context-menu.jscm-is-active").first();
-  await expectReadableText(glassMenu.getByText("Copy", { exact: true }));
+  await expectReadableText(glassMenu.getByRole("menuitem", { name: /Copy/ }));
+  expect(await glassMenu.getByRole("menuitem", { name: /Copy/ }).first().evaluate((item) =>
+    item.style.getPropertyValue("--jscm-custom-bg")
+  )).toBe("#000000");
   expect(await glassMenu.evaluate((menu) =>
-    getComputedStyle(menu, "::before").backgroundColor
-  )).toBe("rgb(0, 0, 0)");
+    menu.style.getPropertyValue("--jscm-custom-bg")
+  )).toBe("");
   await page.keyboard.press("Escape");
 
   await page.reload();
@@ -1799,50 +2133,32 @@ test("custom backgrounds keep menu text readable without a text override", async
 test("custom background colors respect explicit text overrides", async ({ page }) => {
   await gotoDemoPage(page, `${presetIndex}#simple`);
   await page.getByRole("button", { name: "Switch to dark interface" }).click();
-  await page.locator('.demo-workspace-switch [data-demo-view="builder"]').click();
-  await page.getByRole("button", { name: "Global options" }).click();
-  const local = page.locator(".demo-settings-form");
-  await local.getByLabel("Menu background", { exact: true }).fill("#ffffff");
-  await local.getByLabel("Menu background", { exact: true }).dispatchEvent("change");
-  const automaticColor = await local.getByLabel("Text color", { exact: true })
-    .getAttribute("placeholder");
-  await expect(page.locator("#demo-code"))
-    .toContainText(`"color": "${automaticColor}"`);
-  await local.getByLabel("Text color", { exact: true }).fill("#123456");
-  await local.getByLabel("Text color", { exact: true }).dispatchEvent("change");
+  await setComponentAppearanceOverrides(page, {
+    itemStyle: { background: "#ffffff", color: "#123456" }
+  }, undefined, "Primary action");
   await expect(page.locator("#demo-code")).toContainText('"color": "#123456"');
-  await page.getByRole("complementary", { name: "Global demo options" })
-    .getByRole("button", { name: "Close global options" }).click();
   await page.locator('[data-workspace-kind="menu"]').click();
   await expect(page.getByRole("menuitem", { name: /Primary action/ }))
     .toHaveCSS("color", "rgb(18, 52, 86)");
 });
 
 test("saved custom backgrounds remain readable on reload", async ({ page }) => {
-  await page.evaluate(() => {
-    localStorage.setItem("jscm-demo-preferences", JSON.stringify({
-      demoScheme: "light",
-      view: "all",
-      menuTheme: "default",
-      menuSize: "small",
-      wrapLabels: true,
-      closeOnMouseLeave: true,
-      itemStyle: {
-        background: "#000000",
-        borderColor: "#000000",
-        hoverBackground: "#000000"
-      }
-    }));
-  });
   await gotoDemoPage(page, `${presetIndex}#complete`);
-  await page.reload();
-  await expect(page.locator("html")).toHaveAttribute("data-demo-ready", "true");
+  await setComponentAppearanceOverrides(page, {
+    itemStyle: {
+      background: "#000000",
+      borderColor: "#000000",
+      hoverBackground: "#000000",
+      color: "#ffffff",
+      hoverColor: "#ffffff"
+    }
+  }, undefined, "Copy");
   const trigger = page.locator('[data-workspace-kind="menu"]');
   for (let attempt = 0; attempt < 2; attempt += 1) {
     await trigger.click();
     const menu = page.locator(".jscm-context-menu.jscm-is-active").first();
-    await expect(menu).toHaveCSS("background-color", "rgb(0, 0, 0)");
     const item = menu.getByRole("menuitem", { name: /Copy/ }).first();
+    await expect(item).toHaveCSS("background-color", "rgb(0, 0, 0)");
     await expectReadableText(item);
     await item.hover();
     await expectReadableText(item);
@@ -1861,13 +2177,18 @@ test("custom hover backgrounds generate readable hover text", async ({ page }) =
   }).locator(".demo-settings-form").first();
   await global.getByLabel("Hover background", { exact: true }).fill("#000000");
   await global.getByLabel("Hover background", { exact: true }).dispatchEvent("change");
-  await global.getByRole("combobox", { name: "Theme" }).selectOption("glass");
+  await global.locator(".demo-settings-form").getByLabel("Theme", { exact: true }).selectOption("glass");
+  await expect(global.getByLabel("Hover background", { exact: true }))
+    .toHaveValue("#000000");
   await page.getByRole("complementary", { name: "Global demo options" })
     .getByRole("button", { name: "Close global options" }).click();
   await page.locator('[data-workspace-kind="menu"]').click();
+  const menu = page.locator(".jscm-context-menu.jscm-is-active").first();
+  expect(await menu.evaluate((element) =>
+    element.style.getPropertyValue("--jscm-item-hover-bg")
+  )).toBe("#000000");
   const item = page.getByRole("menuitem", { name: /Primary action/ });
   await item.hover();
-  await expect(item).toHaveCSS("background-color", "rgb(0, 0, 0)");
   await expectReadableText(item);
 });
 
@@ -1987,19 +2308,16 @@ test("dynamic forms use the demo colors and control shape", async ({ page }) => 
 });
 
 test("menu settings locally override global defaults", async ({ page }) => {
-  await page.locator('[data-demo-view="builder"]').click();
-  await page.getByRole("button", { name: "Component options" }).click();
-  const localSettings = page.getByLabel("Component options JSON");
-  await localSettings.fill(JSON.stringify({ theme: "glass" }));
-  await page.getByRole("button", { name: "Apply component settings" }).click();
+  await setComponentAppearanceOverrides(page, { theme: "glass" });
   await expect(page.locator("#demo-code")).toContainText('"theme": "glass"');
   await setGlobalSetting(page, "Theme", "default");
-  await page.getByRole("button", { name: "Global options" }).click();
-  await expect(localSettings).toHaveValue('{"theme":"glass"}');
+  const appearance = await openComponentAppearance(page);
+  await expect(appearance.getByLabel("Override theme")).toHaveValue("glass");
+  await page.locator(".demo-workspace-component dialog[open]")
+    .getByRole("button", { name: "Cancel", exact: true }).click();
   await expect.poll(() => page.evaluate(() => JSON.parse(
     localStorage.getItem("jscm-demo-preferences")
   ))).toMatchObject({ menuTheme: "default" });
-
 });
 
 test("the preset select API stacks selected titles and subtitles", async ({ page }) => {
@@ -2232,8 +2550,9 @@ test("tooltip content uses the shared row editor and supports composition withou
   await editContentLabel(page, "A shared content row");
   const toggle = page.locator('.demo-workspace-switch [data-demo-view="builder"]');
   await toggle.click();
-  await expect(page.locator("#builder [data-add-child]")).toHaveAttribute("title", "Add row");
-  await expect(page.locator("#builder [data-add-root]:visible")).toHaveCount(0);
+  await expect(page.locator("#builder .jscmb-item [data-add]")).toHaveAttribute("title", "Add");
+  await expect(page.locator("#builder .jscmb-root > .jscmb-nested-header [data-add]:visible"))
+    .toHaveCount(0);
   await openItemEditor(page, page.locator("#builder .jscmb-item"));
   const editor = page.locator("#builder dialog[open]");
   await editor.getByLabel("Detail", { exact: true }).fill("A shared subtitle");
@@ -2263,15 +2582,18 @@ test("a tooltip root accepts nested blocks while only its root stays protected",
   await chooseComponent(page, "tooltip");
   const toggle = page.locator('[data-demo-view="builder"]');
   if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click();
-  await page.locator("#builder .jscmb-item").getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("menu", { name: "Builder actions" })
-    .getByRole("menuitem", { name: "Add block", exact: true }).click();
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.locator("#builder .jscmb-item")
+    .getByRole("button", { name: "Add", exact: true }).click();
+  await chooseCatalogPane(page, "layouts");
+  await page.getByRole("dialog", { name: "Add component or layout", exact: true })
+    .locator('[data-add-item-type="block"]').click();
   const editor = page.locator("#builder dialog[open]");
   await editor.getByRole("combobox", { name: "External content", exact: true }).selectOption("text");
   await editor.getByLabel("Content", { exact: true }).fill("Nested tooltip block");
   await editor.getByRole("button", { name: "Save", exact: true }).click();
   const parent = page.locator("#builder .jscmb-root > .jscmb-list > .jscmb-nested");
-  await expect(parent.getByRole("button", { name: "Component options" })).toBeVisible();
+  await expect(parent.getByRole("button", { name: "Component options" })).toHaveCount(0);
   await expect(parent.getByRole("button", { name: "Delete component" })).toBeVisible();
   await expect(parent.locator(":scope > .jscmb-nested-header [data-remove]")).toBeHidden();
   await expect(parent.locator(":scope > .jscmb-list > .jscmb-nested > .jscmb-nested-header [data-remove]")).toBeVisible();
@@ -2280,6 +2602,80 @@ test("a tooltip root accepts nested blocks while only its root stays protected",
   await expect(page.getByRole("tooltip")).toContainText("Nested tooltip block");
   await expect(page.locator("#demo-code")).toContainText("Nested tooltip block");
   await expect(page.locator("#demo-code")).not.toContainText('"subMenu"');
+});
+
+test("a bare menu starts empty and can add a submenu from the catalogue", async ({ page }) => {
+  await gotoEmptyBuilder(page);
+  await addWorkspaceComponent(page, "menu");
+  const menu = page.locator('[data-workspace-node-kind="menu"]');
+  await expect(menu.locator(".jscmb-root > .jscmb-list > [data-node-id]")).toHaveCount(0);
+  const emptyAdd = menu.locator(".jscmb-root > .jscmb-list > .jscmb-empty-add");
+  await expect(emptyAdd).toBeVisible();
+  await emptyAdd.click();
+  const catalog = page.getByRole("dialog", {
+    name: "Add component or layout", exact: true
+  });
+  await expect(catalog.locator('[data-add-item-type="submenu"]')).toBeVisible();
+  await expect(catalog.locator('[data-add-item-type="action"]')).toBeVisible();
+  await catalog.locator('[data-add-item-type="submenu"]').click();
+  const editor = menu.locator("dialog[open]");
+  await editor.getByLabel("Label", { exact: true }).fill("Share");
+  await editor.getByRole("button", { name: "Save", exact: true }).click();
+  const nested = menu.locator(".jscmb-root > .jscmb-list > .jscmb-nested");
+  await expect(nested).toHaveCount(1);
+  await expect(nested.locator(":scope > .jscmb-nested-header")).toContainText("Share");
+  await expect(nested.locator(":scope > .jscmb-nested-header small")).toHaveText("submenu");
+  await nested.locator(":scope > .jscmb-nested-header")
+    .getByRole("button", { name: "Add", exact: true }).click();
+  await catalog.locator('[data-add-item-type="action"]').click();
+  await menu.locator("dialog[open]").getByLabel("Label", { exact: true }).fill("Link");
+  await menu.locator("dialog[open]").getByRole("button", {
+    name: "Save", exact: true
+  }).click();
+  await expect(nested.locator(":scope > .jscmb-list > [data-node-id]")).toHaveCount(1);
+  await expect(page.locator("#demo-code")).toContainText('"subMenu"');
+  await expect(page.locator("#demo-code")).toContainText("Link");
+});
+
+test("menu item + offers contains and triggers and embeds a snackbar child", async ({ page }) => {
+  await gotoDemoPage(page, `${presetIndex}#dropdown`);
+  const toggle = page.locator('[data-demo-view="builder"]');
+  if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click();
+  const action = page.locator("#builder .jscmb-item").first();
+  await action.getByRole("button", { name: "Add", exact: true }).click();
+  const catalog = page.getByRole("dialog", {
+    name: "Add component or layout", exact: true
+  });
+  await expect(catalog.locator('[data-catalog-pane="layouts"]')).toBeVisible();
+  await expect(catalog.locator('[data-catalog-pane="components"]')).toBeVisible();
+  await expect(catalog.locator('[data-catalog-pane="triggers"]')).toBeVisible();
+  await expect(catalog.locator('[data-add-item-type="heading"]')).toBeVisible();
+  await expect(catalog.locator('[data-add-item-type="submenu"]')).toBeVisible();
+  await expect(catalog.locator('[data-add-trigger-type="snackbar"]')).toHaveCount(0);
+  await chooseCatalogPane(page, "triggers");
+  await expect(catalog.locator('[data-add-trigger-type="snackbar"]')).toBeVisible();
+  await expect(catalog.locator('[data-add-item-type="submenu"]')).toHaveCount(0);
+  await expect(catalog.locator('[data-add-preset="layout-row"]')).toHaveCount(0);
+  await catalog.locator('[data-add-trigger-type="snackbar"]').click();
+  const triggerNode = page.locator("#builder .jscmb-trigger-node");
+  await expect(triggerNode).toBeVisible();
+  await expect(triggerNode).toContainText("Trigger · Snackbar");
+  const editor = page.locator("#builder dialog[open]");
+  await editor.getByLabel("Label", { exact: true }).fill("Saved locally");
+  await editor.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator("#demo-code")).toContainText('"trigger"');
+  await expect(page.locator("#demo-code")).toContainText('"kind": "snackbar"');
+  await toggle.click();
+  await page.locator('[data-workspace-kind="menu"]').click();
+  await page.getByRole("menuitem").first().click();
+  const snackbar = page.locator(".jscm-toast").last();
+  await expect(snackbar).toBeVisible();
+  await expect(snackbar).toContainText("Saved locally");
+  await toggle.click();
+  await expect(page.locator("#builder .jscmb-trigger-node .jscmb-item")).toHaveCount(0);
+  await page.locator("#builder .jscmb-trigger-node [data-remove]").click();
+  await expect(page.locator("#builder .jscmb-trigger-node")).toHaveCount(0);
+  await expect(page.locator("#demo-code")).not.toContainText('"trigger"');
 });
 
 test("nested composition and external HTML stay editable in the real dialog tree", async ({ page }) => {
@@ -2361,15 +2757,17 @@ test("a dialog composes editable shared rows and blocks with an optional footer"
   await expect(dialog.locator(".jscm-block .jscm-content-row").first())
     .toContainText("A composed dialog header");
   await expect(dialog).toContainText("The page is inert while open.");
-  await dialog.getByRole("button", { name: "Close dialog", exact: true }).click();
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator("#demo-code")).toContainText("createContentBlock");
   await page.locator('[data-demo-view="builder"]').click();
   await page.locator('#builder .jscmb-item [data-remove]').last().click();
   await page.locator('[data-demo-view="builder"]').click();
   await page.locator('[data-workspace-kind="dialog"]').click();
-  await expect(dialog.getByRole("button", { name: "Close dialog", exact: true }))
+  await expect(dialog.getByRole("button", { name: "Cancel", exact: true }))
     .toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Close dialog", exact: true }))
+    .toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 });
@@ -2465,48 +2863,45 @@ test("drawer presets stay scoped and remembered, and old gallery links resolve t
   )).toEqual(["drawer", "bottom-drawer"]);
 });
 
-test("global truncation applies to menu and tooltip previews and persists", async ({ page }) => {
-  const options = page.getByRole("complementary", { name: "Global demo options" });
+test("component truncation and close-on-leave stay off the global options", async ({ page }) => {
   await page.locator('.demo-workspace-switch [data-demo-view="builder"]').click();
   await page.getByRole("button", { name: "Global options" }).click();
-  const truncate = options.getByLabel("Truncate titles and subtitles");
-  await expect(truncate).toBeVisible();
+  const options = page.getByRole("complementary", { name: "Global demo options" });
+  await expect(options.getByLabel("Truncate titles and subtitles")).toHaveCount(0);
+  await expect(options.getByLabel("Close when pointer leaves menu")).toHaveCount(0);
+  await options.getByRole("button", { name: "Close global options" }).click();
+
+  await choosePreset(page, "file");
+  const appearance = await openComponentAppearance(page);
+  const truncate = appearance.getByRole("checkbox", {
+    name: "Truncate titles and subtitles", exact: true
+  });
+  const close = appearance.getByRole("checkbox", {
+    name: "Close when pointer leaves menu", exact: true
+  });
   await expect(truncate).toBeChecked();
-  for (const enabled of [true, false]) {
-    if (enabled) await truncate.check();
-    else await truncate.uncheck();
-    await options.getByRole("button", { name: "Close global options" }).click();
-    for (const [presetId, kind] of [
-      ["dropdown", "menu"], ["tooltip-actions", "tooltip"],
-      ["tooltip-independent", "tooltip-discovery"]
-    ]) {
-      await choosePreset(page, presetId);
-      const trigger = page.locator(`[data-workspace-kind="${kind}"]`);
-      if (kind === "menu") await trigger.click();
-      else await trigger.hover();
-      const overlay = kind === "menu"
-        ? page.locator(".jscm-context-menu:not(.jscm-tooltip):visible").first()
-        : page.locator(".jscm-tooltip:visible");
-      if (enabled) {
-        await expect(overlay).not.toHaveAttribute("data-jscm-wrap-labels", "true");
-      } else {
-        await expect(overlay).toHaveAttribute("data-jscm-wrap-labels", "true");
-      }
-      await page.keyboard.press("Escape");
-    }
-    await page.getByRole("button", { name: "Global options" }).click();
-  }
-  await expect.poll(() => page.evaluate(() => JSON.parse(
-    localStorage.getItem("jscm-demo-preferences")
-  ).wrapLabels)).toBe(true);
+  await expect(close).toBeChecked();
+  await truncate.uncheck();
+  await close.uncheck();
+  await page.locator(".demo-workspace-component dialog[open]")
+    .getByRole("button", { name: "Cancel", exact: true }).click();
+
+  const trigger = page.locator('[data-workspace-kind="menu"]');
+  await trigger.click();
+  const menu = page.locator(".jscm-context-menu:not(.jscm-tooltip):visible").first();
+  const item = menu.getByRole("menuitem", { name: "Open", exact: true });
+  await expect(menu).toHaveAttribute("data-jscm-wrap-labels", "true");
+  await expect(item).not.toHaveAttribute("data-jscm-wrap-labels");
+  await page.keyboard.press("Escape");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-demo-ready", "true");
-  await page.getByRole("button", { name: "Global options" }).click();
-  await expect(truncate).not.toBeChecked();
-  await truncate.check();
+  await trigger.click();
+  await expect(menu).toHaveAttribute("data-jscm-wrap-labels", "true");
+  await expect(menu.getByRole("menuitem", { name: "Open", exact: true }))
+    .not.toHaveAttribute("data-jscm-wrap-labels");
   await expect.poll(() => page.evaluate(() => JSON.parse(
     localStorage.getItem("jscm-demo-preferences")
-  ).wrapLabels)).toBe(false);
+  ).wrapLabels)).toBeUndefined();
 });
 
 test("rich tooltip presets expose actions and independent discovery behavior", async ({ page }) => {
@@ -2553,12 +2948,24 @@ test("menu presets retain lazy submenus and custom preview content", async ({ pa
   await expect(page.locator(".jscm-context-menu:visible")).toHaveCount(0);
 });
 
-test("the preset browser works from a static file without fetching JSON", async ({ page }) => {
+test("the preset browser boots from embedded catalog data without fetching JSON", async ({ page }) => {
   let catalogRequests = 0;
   page.on("request", (request) => {
     if (request.url().endsWith("/presets.json")) catalogRequests += 1;
   });
+  await gotoDemoPage(page, presetIndex);
+  await expect(page.locator("body")).toHaveAttribute(
+    "data-demo-preset",
+    "complete"
+  );
+  expect(catalogRequests).toBe(0);
+});
 
+test("the static index.html boots from file:// after build", async ({ page }) => {
+  let catalogRequests = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/presets.json")) catalogRequests += 1;
+  });
   const file = pathToFileURL(
     resolve("packages/builder/presets/index.html")
   ).href;
@@ -2569,6 +2976,17 @@ test("the preset browser works from a static file without fetching JSON", async 
     "complete"
   );
   expect(catalogRequests).toBe(0);
+
+  for (const framework of ["react", "vue"]) {
+    await chooseFramework(page, framework);
+    const trigger = page.locator(
+      '.demo-framework-preview [data-workspace-kind="menu"]'
+    );
+    await trigger.click();
+    await expect(page.locator("ul.jscm-context-menu:visible").first())
+      .toBeVisible();
+    await page.keyboard.press("Escape");
+  }
 });
 
 test("the icon preset renders its native icons", async ({ page }) => {
@@ -2576,24 +2994,6 @@ test("the icon preset renders its native icons", async ({ page }) => {
   await page.locator('[data-demo-view="builder"]').click();
   const icon = page.locator("#builder .jscmb-item-icon").first();
   await expect(icon).toHaveText("★");
-});
-
-test("notification options are applied in the shared Builder", async ({ page }) => {
-  await choosePreset(page, "toast");
-  await page.locator('[data-demo-view="builder"]').click();
-  await page.getByRole("button", { name: "Component options" }).click();
-  await page.getByLabel("Component options JSON").fill(JSON.stringify({
-    duration: 0, position: "top-left", role: "alert"
-  }));
-  await page.getByRole("button", { name: "Apply component settings" }).click();
-  await page.getByRole("complementary", { name: "Global demo options" })
-    .getByRole("button", { name: "Close global options" }).click();
-  await page.locator('[data-workspace-kind="toast"]').click();
-  const toast = page.locator(".jscm-toast-region-top-left .jscm-toast");
-  await expect(toast).toBeVisible();
-  await expect(toast.locator('[role="alert"]')).toHaveCount(1);
-  await toast.locator(".jscm-toast-dismiss").click();
-  await expect(toast).toHaveCount(0);
 });
 
 test("the builder dropdown opens below its button with the configured gap", async ({ page }) => {
@@ -2709,20 +3109,15 @@ test("rebuilding the preview does not retain previous dropdown listeners", async
   await expect(page.getByRole("menuitem", { name: "Updated again" })).toBeVisible();
 });
 
-test("the tooltip preview changes position, size, and wraps long text", async ({ page }) => {
+test("the tooltip preview uses preset placement and component wrapping", async ({ page }) => {
   await choosePreset(page, "tooltip");
-  await page.locator('[data-demo-view="builder"]').click();
-  await page.getByRole("button", { name: "Component options" }).click();
-  await page.getByLabel("Component options JSON").fill(JSON.stringify({
-    position: "bottom", delay: 0, size: "large", wrapLabels: true
-  }));
-  await page.getByRole("button", { name: "Apply component settings" }).click();
-  await page.getByRole("complementary", { name: "Global demo options" })
-    .getByRole("button", { name: "Close global options" }).click();
+  await setGlobalSetting(page, "Size", "large");
+  await setComponentAppearanceOverrides(page, { wrapLabels: true });
   await page.locator('[data-workspace-kind="tooltip"]').hover();
   const tooltip = page.locator(".jscm-tooltip:visible");
-  await expect(tooltip).toHaveAttribute("data-jscm-position", "bottom");
-  await expect(tooltip).toHaveAttribute("data-jscm-wrap-labels", "true");
+  await expect(tooltip).toHaveAttribute("data-jscm-position", "top");
+  await expect(tooltip.locator(".jscm-content-row"))
+    .toHaveAttribute("data-jscm-wrap-labels", "true");
   await expect(tooltip).toHaveCSS("font-size", "15px");
 });
 

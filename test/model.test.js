@@ -28,6 +28,21 @@ describe("builder model", async () => {
     );
   });
 
+  it("exports appearance color presets for glass and opaque looks", () => {
+    assert.ok(Array.isArray(builder.appearanceColorPresets));
+    assert.ok(builder.appearanceColorPresets.length >= 4);
+    const frosted = builder.appearanceColorPreset("frosted");
+    assert.equal(frosted?.theme, "glass");
+    assert.equal(frosted?.primaryColor, "#ffffff");
+    assert.equal(frosted?.secondaryColor, "#1c1917");
+    assert.equal(frosted?.itemStyle.background, "#ffffff");
+    assert.equal(frosted?.itemStyle.backgroundBlur, undefined);
+    assert.equal(frosted?.itemStyle.backgroundOpacity, undefined);
+    const ink = builder.appearanceColorPreset("ink");
+    assert.equal(ink?.theme, "default");
+    assert.equal(ink?.itemStyle.backgroundBlur, undefined);
+  });
+
   it("round-trips and isolates badges on all item types and submenus", async () => {
     const result = await build({
       entryPoints: [resolve(root, "packages/builder/src/model.ts")],
@@ -99,14 +114,14 @@ describe("builder model", async () => {
     ]);
 
     const submenuHeader = [
-      '<div class="jscmb-nested" data-node-id="parent">',
+      '<div class="jscmb-nested" data-node-id="parent" data-capability-kind="action">',
       '<div class="jscmb-nested-header">',
       '<b class="jscmb-handle" title="folder">☰</b>',
       '<strong class="jscmb-name" title="Parent">',
       '<span class="jscmb-title">Parent</span><small>submenu</small></strong>'
     ].join("");
     const blockHeader = [
-      '<div class="jscmb-nested" data-node-id="block">',
+      '<div class="jscmb-nested" data-node-id="block" data-capability-kind="block">',
       '<div class="jscmb-nested-header">',
       '<b class="jscmb-handle" title="Block">☰</b>',
       '<strong class="jscmb-name" title="Block">',
@@ -160,7 +175,7 @@ describe("builder model", async () => {
     });
     const {
       parseHexColor, contrastingColor, contrastRatio, mixColor,
-      createPaletteItemStyle
+      createPaletteItemStyle, finalizePaletteItemStyle
     } = await import(
       `data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString("base64")}`
     );
@@ -185,13 +200,18 @@ describe("builder model", async () => {
       const background = parseHexColor(palette.background);
       assert.ok(background[0] > background[2]);
       assert.ok(background[2] > background[1]);
-      assert.ok(scheme === "light"
-        ? Math.min(...background) > 220 : Math.max(...background) < 60);
+      // Light secondary keeps a brand-tinted surface in both schemes (not crushed
+      // to near-black when the surrounding chrome is dark).
+      assert.ok(Math.min(...background) > 180);
       assert.ok(contrastRatio(parseHexColor(palette.color), background) >= 4.5);
       assert.ok(contrastRatio(parseHexColor(palette.borderColor), background) >= 3);
       const hover = parseHexColor(palette.hoverBackground);
       assert.ok(contrastRatio(hover, background) >= 1.5);
       assert.ok(contrastRatio(parseHexColor(palette.hoverColor), hover) >= 4.5);
+      const darkOnly = createPaletteItemStyle(
+        {}, "#ff0080", "", resolveBackground, "dark"
+      );
+      assert.ok(Math.max(...parseHexColor(darkOnly.background)) < 60);
       const explicit = {
         background: "#123456", color: "#ffffff", hoverBackground: "#000000"
       };
@@ -201,6 +221,26 @@ describe("builder model", async () => {
       for (const [key, value] of Object.entries(explicit)) {
         assert.equal(overridden[key], value);
       }
+      const glass = finalizePaletteItemStyle(palette, {}, { theme: "glass" });
+      assert.equal(glass.background, palette.background);
+      assert.equal(glass.backgroundOpacity, undefined);
+      assert.equal(glass.hoverBackground, undefined);
+      assert.equal(glass.hoverColor, undefined);
+      assert.equal(glass.color, palette.color);
+      const withHover = { ...palette, hoverBackground: "#112233" };
+      const glassHover = finalizePaletteItemStyle(withHover, {
+        hoverBackground: "#112233"
+      }, { theme: "glass" });
+      assert.equal(glassHover.hoverBackground, "#112233");
+      assert.equal(glassHover.hoverBackgroundOpacity, undefined);
+      assert.equal(glassHover.hoverColor, palette.hoverColor);
+      const solidBg = finalizePaletteItemStyle(
+        { background: "#abcdef" },
+        { background: "#abcdef" },
+        { theme: "glass" }
+      );
+      assert.equal(solidBg.background, "#abcdef");
+      assert.equal(solidBg.backgroundOpacity, undefined);
     }
   });
 });

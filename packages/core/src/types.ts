@@ -23,6 +23,10 @@ export interface OverlayAppearanceOptions {
   colorScheme?: OverlayColorScheme;
   /** CSS border radius. Defaults to the size's radius. */
   radius?: string;
+  /** CSS inner spacing of the overlay surface. */
+  padding?: string;
+  /** CSS outer spacing of the overlay surface. */
+  margin?: string;
 }
 
 export interface LayoutOptions {
@@ -34,6 +38,8 @@ export interface LayoutOptions {
   border?: "top" | "right" | "bottom" | "left" | "all";
   /** Additional class names for host styling. */
   className?: string;
+  /** Visual settings for this element. They do not change the menu or the workspace. */
+  appearance?: ElementAppearance;
   /** Fill remaining space along the parent's flex axis. */
   grow?: boolean;
   /** Scroll overflowing content within the available height. */
@@ -181,11 +187,13 @@ export interface MenuRadioItem extends MenuItemBase {
 
 export interface MenuSeparator {
   type: "separator";
+  appearance?: ElementAppearance;
 }
 
 /** Wraps any menu items. `lines` limits how many rows stay visible. */
 export interface MenuBlock {
   type: "block";
+  appearance?: ElementAppearance;
   items?: MenuItem[];
   /**
    * Maximum number of visible rows. Further rows scroll inside the block.
@@ -198,6 +206,7 @@ export interface MenuHeading {
   type: "heading";
   /** Visible, non-interactive section title. */
   label: string;
+  appearance?: ElementAppearance;
 }
 
 export interface MenuCustomItem {
@@ -233,27 +242,69 @@ export interface ContextMenuClassNames {
   custom?: string;
 }
 
-/** Visual overrides shared by menus, items and submenus. */
+/** Visual overrides shared by menus, items, submenus and overlay surfaces. */
 export interface MenuItemStyle {
   bold?: boolean;
   italic?: boolean;
   underline?: boolean;
-  /** CSS background color for menus and submenus. */
+  /** CSS background color for the surface. Empty keeps the theme default. */
   background?: string;
-  /** CSS border and separator color for menus and submenus. */
+  /** Opacity for `background` (0–1). Applies even when color is unset. */
+  backgroundOpacity?: number;
+  /** Surface backdrop blur length (for example `18px`). */
+  backgroundBlur?: string;
+  /** CSS border and separator color. */
   borderColor?: string;
+  /** Opacity for `borderColor` (0–1). */
+  borderColorOpacity?: number;
+  /** Optional blur length associated with the border color config. */
+  borderColorBlur?: string;
   /** Surface border width in pixels. Zero removes the border. */
   borderWidth?: number;
   /** Default CSS background color for notification badges. */
   badgeBackground?: string;
+  /** Opacity for `badgeBackground` (0–1). */
+  badgeBackgroundOpacity?: number;
+  /** Optional blur length associated with the badge background config. */
+  badgeBackgroundBlur?: string;
   /** Default CSS text color for notification badges. */
   badgeColor?: string;
+  /** Opacity for `badgeColor` (0–1). */
+  badgeColorOpacity?: number;
+  /** Optional blur length associated with the badge color config. */
+  badgeColorBlur?: string;
   /** CSS color for items in their normal state. */
   color?: string;
+  /** Opacity for `color` (0–1). */
+  colorOpacity?: number;
+  /** Optional blur length associated with the text color config. */
+  colorBlur?: string;
   /** CSS background color for hovered or active items. */
   hoverBackground?: string;
+  /** Opacity for `hoverBackground` (0–1). */
+  hoverBackgroundOpacity?: number;
+  /** Surface blur length for hovered or active item fills. */
+  hoverBackgroundBlur?: string;
   /** CSS text color for hovered or active items. */
   hoverColor?: string;
+  /** Opacity for `hoverColor` (0–1). */
+  hoverColorOpacity?: number;
+  /** Optional blur length associated with the hover text color config. */
+  hoverColorBlur?: string;
+}
+
+/** Appearance stored on one element: a row, heading, block or separator. */
+export interface ElementAppearance {
+  theme?: OverlayTheme;
+  size?: OverlaySize;
+  radius?: string;
+  /** CSS inner spacing, for example "0.75rem 1rem". */
+  padding?: string;
+  /** CSS outer spacing, for example "0.5rem 0". */
+  margin?: string;
+  wrapLabels?: boolean;
+  closeOnMouseLeave?: boolean;
+  style?: MenuItemStyle;
 }
 
 export interface ContextMenuOptions extends OverlayAppearanceOptions {
@@ -353,7 +404,7 @@ export interface TooltipOptions extends OverlayAppearanceOptions {
   /** Wrap titles and subtitles instead of truncating them; default: false. */
   wrapLabels?: boolean;
   /** Visual overrides shared with menu item styling. */
-  itemStyle?: Pick<MenuItemStyle, "background" | "borderColor" | "borderWidth" | "color" | "bold" | "italic" | "underline">;
+  itemStyle?: MenuItemStyle;
 }
 
 export interface PopoverOptions extends OverlayAppearanceOptions {
@@ -364,7 +415,7 @@ export interface PopoverOptions extends OverlayAppearanceOptions {
   /** Ordered placements. Default: bottom-left, top-left, bottom-right, top-right. */
   position?: TooltipPosition | readonly TooltipPosition[];
   /** Visual overrides for the popover surface. */
-  itemStyle?: Pick<MenuItemStyle, "background" | "borderColor" | "borderWidth" | "color">;
+  itemStyle?: MenuItemStyle;
 }
 
 export interface HoverCardOptions extends PopoverOptions {
@@ -384,7 +435,7 @@ export interface DialogOptions extends OverlayAppearanceOptions {
   /** Called after the open state changes. */
   onOpenChange?: (open: boolean) => void;
   /** Visual overrides for the dialog surface. */
-  itemStyle?: Pick<MenuItemStyle, "background" | "borderColor" | "borderWidth" | "color">;
+  itemStyle?: MenuItemStyle;
 }
 
 export interface AlertDialogOptions extends Omit<
@@ -444,8 +495,13 @@ export interface ToastOptions extends OverlayAppearanceOptions {
   level?: ToastLevel;
   /** Show the remaining auto-dismiss time. Persistent messages have no bar. */
   progress?: boolean;
+  /**
+   * Progress-bar color, independent from `level` accent (border/icon).
+   * Omit to reuse the level accent, or `currentColor` when no level is set.
+   */
+  progressColor?: string;
   /** Visual overrides for the toast surface. */
-  itemStyle?: Pick<MenuItemStyle, "background" | "borderColor" | "borderWidth" | "color">;
+  itemStyle?: MenuItemStyle;
 }
 
 export interface SnackbarAction {
@@ -606,6 +662,13 @@ export interface DropdownMenu {
   destroy(): void;
 }
 
+/** Overlay opened when a menu or content item is activated. */
+export interface PublicItemTrigger {
+  kind: string;
+  options?: Record<string, unknown>;
+  items?: PublicMenuItem[];
+}
+
 interface PublicMenuItemBase extends LayoutOptions {
   label: string;
   icon?: string | MenuIcon;
@@ -620,6 +683,8 @@ interface PublicMenuItemBase extends LayoutOptions {
   danger?: boolean;
   /** Serializable external content for content-mode builders. */
   content?: SerializableContent;
+  /** Embedded overlay opened when this item is activated. */
+  trigger?: PublicItemTrigger;
 }
 
 export interface PublicMenuActionItem extends PublicMenuItemBase {
@@ -653,6 +718,7 @@ export interface PublicMenuSeparator {
   type: "separator";
   /** Stable id used by the builder; stripped from runtime configs if unused. */
   id?: string;
+  appearance?: ElementAppearance;
 }
 
 /** Wraps any menu items. `lines` limits how many rows stay visible. */
@@ -671,6 +737,7 @@ export interface PublicMenuHeading {
   label: string;
   /** Stable id used by the builder; stripped from runtime configs if unused. */
   id?: string;
+  appearance?: ElementAppearance;
 }
 
 export type PublicMenuItem =

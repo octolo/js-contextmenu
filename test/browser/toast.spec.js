@@ -78,6 +78,28 @@ test("the progress bar stays inside strongly rounded toast corners", async ({ pa
   expect(cornerAfter.equals(cornerBefore)).toBe(true);
 });
 
+test("progressColor styles the bar independently from the level accent", async ({ page }) => {
+  await page.evaluate(() => {
+    JSContextMenu.createToast("Custom bar", {
+      duration: 60000,
+      progress: true,
+      level: "success",
+      progressColor: "rgb(14, 165, 233)"
+    });
+  });
+  const toast = page.locator(".jscm-toast");
+  await expect(toast).toHaveAttribute("data-jscm-level", "success");
+  await expect(toast).toHaveCSS("--jscm-toast-progress", "rgb(14, 165, 233)");
+  await expect(toast.locator(".jscm-toast-progress")).toHaveCSS(
+    "background-color", "rgb(14, 165, 233)"
+  );
+  const accent = await toast.evaluate((element) =>
+    getComputedStyle(element).getPropertyValue("--jscm-toast-accent").trim()
+  );
+  expect(accent).toBe("#22c55e");
+  await toast.locator(".jscm-toast-dismiss").click();
+});
+
 test("persistent rich errors omit progress and support dismissing row actions", async ({ page }) => {
   await page.evaluate(() => {
     JSContextMenu.createToast({
@@ -94,7 +116,8 @@ test("persistent rich errors omit progress and support dismissing row actions", 
   await expect(page.locator(".jscm-toast-region")).toHaveCount(0);
   for (const [options, message] of [
     [{ level: "unknown" }, "Toast level must be"],
-    [{ progress: "yes" }, "Toast progress must be a boolean"]
+    [{ progress: "yes" }, "Toast progress must be a boolean"],
+    [{ progressColor: "not-a-color" }, "Invalid CSS color for progressColor"]
   ]) {
     await expect(page.evaluate((settings) =>
       JSContextMenu.createToast("Invalid", settings), options

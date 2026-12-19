@@ -1,5 +1,6 @@
 import { escapeText, iconPreview } from "@octolo/js-contextmenu";
 import type {
+  ElementAppearance,
   MenuIcon,
   LayoutOptions,
   SerializableContent,
@@ -15,10 +16,23 @@ import type {
 import type {
   EditableActionItem,
   EditableBlock,
+  EditableCheckboxItem,
   EditableHeading,
   EditableItem,
-  EditableSeparator
+  EditableItemTrigger,
+  EditableRadioItem,
+  EditableSeparator,
+  TriggerKind
 } from "./types.ts";
+
+export type FindResult = {
+  item: EditableItem;
+  list: EditableItem[];
+  index: number;
+  triggerParent?: TriggerHost;
+};
+
+type TriggerHost = EditableActionItem | EditableCheckboxItem | EditableRadioItem;
 
 let idCounter = 0;
 
@@ -31,9 +45,13 @@ export function cloneItems(items: PublicMenuItem[]): EditableItem[] {
   return items.map((item) => {
     const id = item.id || nextId();
     if (item.type === "heading") {
-      return { type: "heading", id, label: item.label };
+      return {
+        type: "heading", id, label: item.label, ...clonedAppearance(item.appearance)
+      };
     }
-    if (item.type === "separator") return { type: "separator", id };
+    if (item.type === "separator") {
+      return { type: "separator", id, ...clonedAppearance(item.appearance) };
+    }
     if (item.type === "block") {
       return cloneBlock(item, id);
     }
@@ -41,16 +59,18 @@ export function cloneItems(items: PublicMenuItem[]): EditableItem[] {
     if (item.type === "checkbox") {
       return {
         ...base,
-        type: "checkbox",
-        checked: item.checked
+        type: "checkbox" as const,
+        checked: item.checked,
+        ...cloneTriggerField(item)
       };
     }
     if (item.type === "radio") {
       return {
         ...base,
-        type: "radio",
+        type: "radio" as const,
         checked: item.checked,
-        radioGroup: item.radioGroup
+        radioGroup: item.radioGroup,
+        ...cloneTriggerField(item)
       };
     }
     return { ...base, ...cloneActionChildren(item) };
@@ -62,7 +82,21 @@ function cloneActionChildren(item: PublicMenuActionItem) {
     ...(item.input !== undefined ? { input: item.input } : {}),
     ...linkFields(item),
     ...(item.subMenu ? { subMenu: cloneItems(item.subMenu) } : {}),
-    ...(item.items ? { items: cloneItems(item.items) } : {})
+    ...(item.items ? { items: cloneItems(item.items) } : {}),
+    ...cloneTriggerField(item)
+  };
+}
+
+function cloneTriggerField(item: { trigger?: PublicMenuActionItem["trigger"] }) {
+  return item.trigger ? { trigger: cloneTrigger(item.trigger) } : {};
+}
+
+function cloneTrigger(trigger: NonNullable<PublicMenuActionItem["trigger"]>): EditableItemTrigger {
+  return {
+    id: nextId("jscmb-trigger"),
+    kind: trigger.kind as TriggerKind,
+    ...(trigger.options ? { options: { ...trigger.options } } : {}),
+    items: cloneItems(trigger.items ?? [])
   };
 }
 
@@ -94,6 +128,18 @@ function cloneItemFields(
   };
 }
 
+function clonedAppearance(appearance: ElementAppearance | undefined): {
+  appearance?: ElementAppearance;
+} {
+  if (!appearance) return {};
+  return {
+    appearance: {
+      ...appearance,
+      ...(appearance.style ? { style: { ...appearance.style } } : {})
+    }
+  };
+}
+
 function compositionFields(
   item: LayoutOptions & { content?: SerializableContent }
 ) {
@@ -104,6 +150,7 @@ function compositionFields(
     ...(item.grow !== undefined ? { grow: item.grow } : {}),
     ...(item.scroll !== undefined ? { scroll: item.scroll } : {}),
     ...(item.className !== undefined ? { className: item.className } : {}),
+    ...clonedAppearance(item.appearance),
     ...(item.content !== undefined ? {
       content: typeof item.content === "string" ? item.content : { ...item.content }
     } : {})
@@ -143,10 +190,14 @@ function cloneIcon(icon: string | MenuIcon): string | MenuIcon {
 export function toPublic(items: EditableItem[]): PublicMenuItem[] {
   return items.map((item) => {
     if (item.type === "heading") {
-      const out: PublicMenuHeading = { type: "heading", label: item.label };
+      const out: PublicMenuHeading = {
+        type: "heading", label: item.label, ...clonedAppearance(item.appearance)
+      };
       return out;
     }
-    if (item.type === "separator") return { type: "separator" };
+    if (item.type === "separator") {
+      return { type: "separator", ...clonedAppearance(item.appearance) };
+    }
     if (item.type === "block") {
       return publicBlock(item);
     }
@@ -154,7 +205,8 @@ export function toPublic(items: EditableItem[]): PublicMenuItem[] {
       const out: PublicMenuCheckboxItem = {
         ...publicItemFields(item),
         type: "checkbox",
-        checked: item.checked
+        checked: item.checked,
+        ...publicTriggerField(item)
       };
       return out;
     }
@@ -163,12 +215,25 @@ export function toPublic(items: EditableItem[]): PublicMenuItem[] {
         ...publicItemFields(item),
         type: "radio",
         checked: item.checked,
-        radioGroup: item.radioGroup
+        radioGroup: item.radioGroup,
+        ...publicTriggerField(item)
       };
       return out;
     }
     return publicAction(item);
   });
+}
+
+function publicTriggerField(item: { trigger?: EditableItemTrigger }) {
+  return item.trigger ? { trigger: publicTrigger(item.trigger) } : {};
+}
+
+function publicTrigger(trigger: EditableItemTrigger) {
+  return {
+    kind: trigger.kind,
+    ...(trigger.options ? { options: { ...trigger.options } } : {}),
+    ...(trigger.items.length > 0 ? { items: toPublic(trigger.items) } : {})
+  };
 }
 
 function publicAction(item: EditableActionItem): PublicMenuActionItem {
@@ -177,8 +242,11 @@ function publicAction(item: EditableActionItem): PublicMenuActionItem {
     ...presentation(item),
     ...linkFields(item),
     ...(item.input ? { input: true } : {}),
-    ...(item.subMenu?.length ? { subMenu: toPublic(item.subMenu) } : {}),
-    ...(item.items ? { items: toPublic(item.items) } : {})
+    ...(item.subMenu
+      ? { subMenu: toPublic(item.subMenu) }
+      : {}),
+    ...(item.items ? { items: toPublic(item.items) } : {}),
+    ...publicTriggerField(item)
   };
 }
 
@@ -220,12 +288,19 @@ function publicIcon(icon: string | MenuIcon | undefined): string | MenuIcon | un
 export function findItem(
   items: EditableItem[],
   id: string | null | undefined
-): { item: EditableItem; list: EditableItem[]; index: number } | null {
+): FindResult | null {
   if (!id) return null;
   for (let index = 0; index < items.length; index += 1) {
     const item = items[index];
     if (!item) continue;
     if (item.id === id) return { item, list: items, index };
+    if (isTriggerHost(item) && item.trigger?.id === id) {
+      return { item, list: items, index, triggerParent: item };
+    }
+    if (isTriggerHost(item) && item.trigger?.items) {
+      const nestedTrigger = findItem(item.trigger.items, id);
+      if (nestedTrigger) return nestedTrigger;
+    }
     const children = itemChildren(item);
     if (children) {
       const nested = findItem(children, id);
@@ -233,6 +308,18 @@ export function findItem(
     }
   }
   return null;
+}
+
+export function findTriggerHost(
+  items: EditableItem[],
+  triggerId: string | null | undefined
+): TriggerHost | null {
+  const found = findItem(items, triggerId);
+  return found?.triggerParent ?? null;
+}
+
+function isTriggerHost(item: EditableItem): item is TriggerHost {
+  return item.type === undefined || item.type === "checkbox" || item.type === "radio";
 }
 
 function itemChildren(item: EditableItem): EditableItem[] | undefined {
@@ -243,8 +330,25 @@ function itemChildren(item: EditableItem): EditableItem[] | undefined {
 export function removeItem(items: EditableItem[], id: string): boolean {
   const found = findItem(items, id);
   if (!found) return false;
+  if (found.triggerParent?.trigger?.id === id) {
+    delete found.triggerParent.trigger;
+    return true;
+  }
   found.list.splice(found.index, 1);
   return true;
+}
+
+export function isNotificationTrigger(kind: string): boolean {
+  return kind === "toast" || kind === "snackbar";
+}
+
+export function emptyTrigger(kind: TriggerKind): EditableItemTrigger {
+  const label = isNotificationTrigger(kind) ? "Message" : "Content";
+  return {
+    id: nextId("jscmb-trigger"),
+    kind,
+    items: [{ id: nextId(), label, icon: "●" }]
+  };
 }
 
 export function moveItem(items: EditableItem[], id: string, direction: -1 | 1): boolean {
@@ -296,15 +400,21 @@ export function writeIcon(text: string, className: string): string | MenuIcon | 
 }
 
 function actionIcon(name: string, id: string, title: string, symbol: string): string {
-  return `<button type="button" class="jscmb-icon" data-${name}="${escapeText(id)}" title="${escapeText(title)}" aria-label="${escapeText(title)}"${name === "more" ? ' aria-haspopup="menu"' : ""}>${symbol}</button>`;
+  return `<button type="button" class="jscmb-icon" data-${name}="${escapeText(id)}" title="${escapeText(title)}" aria-label="${escapeText(title)}">${symbol}</button>`;
+}
+
+function stackedActions(label: string, buttons: string): string {
+  return `<span class="jscmb-stack" role="group" aria-label="${escapeText(label)}">${buttons}</span>`;
 }
 
 function moveActions(id: string): string {
-  return `<span class="jscmb-move" role="group" aria-label="Move item">${actionIcon("up", id, "Move up", "▴")}${actionIcon("down", id, "Move down", "▾")}</span>`;
+  return `<span class="jscmb-stack jscmb-move" role="group" aria-label="Move item">${actionIcon("up", id, "Move up", "▴")}${actionIcon("down", id, "Move down", "▾")}</span>`;
 }
 
-function moreActions(id: string): string {
-  return actionIcon("more", id, "More actions", "⋯");
+function editAddActions(id: string, add?: string): string {
+  const edit = actionIcon("edit", id, "Edit", "⚙");
+  if (!add) return edit;
+  return stackedActions("Edit and add", `${edit}${add}`);
 }
 
 function itemKind(item: EditableItem): string {
@@ -313,7 +423,7 @@ function itemKind(item: EditableItem): string {
   if (item.type === "checkbox") return `checkbox (${item.checked ? "checked" : "unchecked"})`;
   if (item.type === "radio") return `option (${item.checked ? "selected" : "not selected"})`;
   if (item.type === "block") return item.lines ? `block, ${item.lines} lines` : "block";
-  if (item.subMenu && item.subMenu.length > 0) return "submenu";
+  if (item.subMenu) return "submenu";
   if (item.input) return "file";
   if (item.disabled) return "disabled";
   return "action";
@@ -327,28 +437,65 @@ function compositionNotes(item: { grow?: boolean; scroll?: boolean; content?: Se
   ].filter(Boolean).join(", ");
 }
 
-function leafActions(id: string, canHaveChildren: boolean): string {
-  const addChild = canHaveChildren
-    ? actionIcon("add-child", id, "Add sub-item", "▣")
-    : "";
-  return `<span class="jscmb-actions">${moreActions(id)}${actionIcon("edit", id, "Edit", "⚙")}${addChild}${moveActions(id)}${actionIcon("remove", id, "Delete", "×")}</span>`;
+function nodeActions(id: string, { move = true, remove = true } = {}): string {
+  return `<span class="jscmb-actions">${editAddActions(id, actionIcon("add", id, "Add", "+"))}${
+    move ? moveActions(id) : ""
+  }${remove ? actionIcon("remove", id, "Delete", "×") : ""}</span>`;
 }
 
-function nestedActions(id: string, content = false): string {
-  return `<span class="jscmb-actions">${moreActions(id)}${actionIcon("add-child", id, content ? "Add row" : "Add sub-item", "▣")}${actionIcon("add-heading", id, "Add heading", "T")}${actionIcon("add-separator", id, "Add separator", "―")}${actionIcon("add-block", id, "Add block", "▢")}${actionIcon("edit", id, "Edit", "⚙")}${moveActions(id)}${actionIcon("remove", id, "Delete", "×")}</span>`;
+function leafActions(id: string): string {
+  return nodeActions(id);
+}
+
+function nestedActions(id: string): string {
+  return nodeActions(id);
 }
 
 function separatorActions(id: string): string {
-  return `<span class="jscmb-actions">${moveActions(id)}${actionIcon("remove", id, "Delete", "×")}</span>`;
+  return nodeActions(id);
 }
 
 function headingActions(id: string): string {
-  return `<span class="jscmb-actions">${moreActions(id)}${actionIcon("edit", id, "Edit", "⚙")}${moveActions(id)}${actionIcon("remove", id, "Delete", "×")}</span>`;
+  return nodeActions(id);
 }
 
 function renderHeading(item: EditableHeading): string {
   const label = escapeText(item.label);
-  return `<div class="jscmb-item jscmb-heading-node" data-node-id="${escapeText(item.id)}"><b class="jscmb-handle" title="Heading">☰</b><span class="jscmb-name" title="${label}"><span class="jscmb-title">${label}</span><small>(heading)</small></span>${headingActions(item.id)}</div>`;
+  return `<div class="jscmb-item jscmb-heading-node" data-node-id="${escapeText(item.id)}" data-capability-kind="heading"><b class="jscmb-handle" title="Heading">☰</b><span class="jscmb-name" title="${label}"><span class="jscmb-title">${label}</span><small>(heading)</small></span>${headingActions(item.id)}</div>`;
+}
+
+function triggerTitle(kind: string): string {
+  return kind.split("-").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
+}
+
+function triggerActions(id: string, { add = false } = {}): string {
+  return `<span class="jscmb-actions">${editAddActions(
+    id,
+    add ? actionIcon("add", id, "Add", "+") : undefined
+  )}${actionIcon("remove", id, "Delete", "×")}</span>`;
+}
+
+function renderTrigger(trigger: EditableItemTrigger, content: boolean): string {
+  const kind = escapeText(trigger.kind);
+  const kindLabel = triggerTitle(trigger.kind);
+  const title = escapeText(`Trigger · ${kindLabel}`);
+  // Toast/snackbar are a single message row — don't nest another copy of the kind.
+  if (isNotificationTrigger(trigger.kind)) {
+    const first = trigger.items[0];
+    const messageLabel = first && "label" in first ? first.label.trim() : "";
+    const message = escapeText(messageLabel || "Message");
+    return `<div class="jscmb-item jscmb-trigger-node" data-node-id="${escapeText(trigger.id)}" data-trigger-kind="${kind}" data-capability-kind="${kind}"><b class="jscmb-handle" title="Trigger">↗</b><span class="jscmb-name" title="${title}: ${message}"><span class="jscmb-title">${title}</span><small>${message}</small></span>${triggerActions(trigger.id)}</div>`;
+  }
+  return `<div class="jscmb-nested jscmb-trigger-node" data-node-id="${escapeText(trigger.id)}" data-trigger-kind="${kind}" data-capability-kind="${kind}"><div class="jscmb-nested-header"><b class="jscmb-handle" title="Trigger">↗</b><strong class="jscmb-name" title="${title}"><span class="jscmb-title">${title}</span><small>trigger</small></strong>${triggerActions(trigger.id, { add: true })}</div>${renderList(trigger.items, trigger.id, true)}</div>`;
+}
+
+function withTrigger(
+  hostHtml: string,
+  item: TriggerHost,
+  content: boolean
+): string {
+  if (!item.trigger) return hostHtml;
+  return `<div class="jscmb-trigger-host" data-trigger-host="${escapeText(item.id)}">${hostHtml}${renderTrigger(item.trigger, content)}</div>`;
 }
 
 function renderLeaf(
@@ -371,24 +518,35 @@ function renderLeaf(
   const shortcut = item.shortcut
     ? `<kbd class="jscmb-shortcut">${escapeText(item.shortcut)}</kbd>`
     : "";
-  return `<div class="jscmb-item" data-node-id="${escapeText(item.id)}"><b class="jscmb-handle" title="${preview || fields.className}">☰</b><span class="jscmb-name" title="${label} (${notes})"><span class="${escapeText(iconClass)}" aria-hidden="true">${preview}</span><span class="jscmb-title">${label}</span><small>(${notes})</small></span>${shortcut}${content ? nestedActions(item.id, true) : leafActions(item.id, item.type === undefined)}</div>`;
+  const capability = escapeText(content ? "row" : item.type ?? "action");
+  const row = `<div class="jscmb-item" data-node-id="${escapeText(item.id)}" data-capability-kind="${capability}"><b class="jscmb-handle" title="${preview || fields.className}">☰</b><span class="jscmb-name" title="${label} (${notes})"><span class="${escapeText(iconClass)}" aria-hidden="true">${preview}</span><span class="jscmb-title">${label}</span><small>(${notes})</small></span>${shortcut}${content ? nestedActions(item.id) : leafActions(item.id)}</div>`;
+  return withTrigger(row, item, content);
 }
 
 function renderSeparator(item: { id: string }): string {
-  return `<div class="jscmb-item jscmb-separator-node" data-node-id="${escapeText(item.id)}"><b class="jscmb-handle" title="Separator">☰</b><span class="jscmb-separator-preview" role="separator" aria-label="Separator"></span>${separatorActions(item.id)}</div>`;
+  return `<div class="jscmb-item jscmb-separator-node" data-node-id="${escapeText(item.id)}" data-capability-kind="separator"><b class="jscmb-handle" title="Separator">☰</b><span class="jscmb-separator-preview" role="separator" aria-label="Separator"></span>${separatorActions(item.id)}</div>`;
+}
+
+function emptyAddSlot(owner: string): string {
+  const id = escapeText(owner);
+  return `<button type="button" class="jscmb-empty-add" data-add="${id}" aria-label="Add">+</button>`;
 }
 
 function renderList(items: EditableItem[], owner: string, content = false): string {
   const body = items.length
     ? items.map((item) => renderNode(item, content)).join("")
-    : content ? "" : "<em>Add an item…</em>";
+    : emptyAddSlot(owner);
   return `<div class="jscmb-list" data-list="${escapeText(owner)}">${body}</div>`;
 }
 
 function renderNested(item: EditableActionItem, content: boolean): string {
   const preview = iconPreview(item.icon) || "▸";
   const children = item.items ?? item.subMenu ?? [];
-  return renderNestedNode(item.id, preview, item.label || "Row", content ? "row" : "submenu", children, content);
+  return withTrigger(
+    renderNestedNode(item.id, preview, item.label || "Row", content ? "row" : "submenu", children, content),
+    item,
+    content
+  );
 }
 
 function renderBlock(item: EditableBlock, content: boolean): string {
@@ -408,14 +566,16 @@ function renderNestedNode(
   const safeId = escapeText(id);
   const safeHandleTitle = escapeText(handleTitle);
   const safeTitle = escapeText(title);
-  return `<div class="jscmb-nested" data-node-id="${safeId}"><div class="jscmb-nested-header"><b class="jscmb-handle" title="${safeHandleTitle}">☰</b><strong class="jscmb-name" title="${safeTitle}"><span class="jscmb-title">${safeTitle}</span><small>${escapeText(kind)}</small></strong>${nestedActions(id, content)}</div>${renderList(children, id, content)}</div>`;
+  const capability = escapeText(kind === "submenu" ? "action" : kind.startsWith("block") ? "block" : kind);
+  return `<div class="jscmb-nested" data-node-id="${safeId}" data-capability-kind="${capability}"><div class="jscmb-nested-header"><b class="jscmb-handle" title="${safeHandleTitle}">☰</b><strong class="jscmb-name" title="${safeTitle}"><span class="jscmb-title">${safeTitle}</span><small>${escapeText(kind)}</small></strong>${nestedActions(id)}</div>${renderList(children, id, content)}</div>`;
 }
 
 function renderNode(item: EditableItem, content: boolean): string {
   if (item.type === "heading") return renderHeading(item);
   if (item.type === "separator") return renderSeparator(item);
   if (item.type === "block") return renderBlock(item, content);
-  if (item.type === undefined && (item.items || item.subMenu?.length)) {
+  // Keep empty subMenu arrays as nested hosts so "+" can fill them.
+  if (item.type === undefined && (item.items || item.subMenu)) {
     return renderNested(item, content);
   }
   return renderLeaf(item, content);
@@ -428,5 +588,7 @@ export function renderTree(
 ): string {
   const heading = escapeText(title);
   const content = kind !== "menu";
-  return `<div class="jscmb-nested jscmb-root"><div class="jscmb-nested-header"><strong class="jscmb-name" title="${heading}"><span class="jscmb-title">${heading}</span><small>${escapeText(kind)}</small></strong><span class="jscmb-actions">${moreActions("root")}${actionIcon("add-root", "root", content ? "Add row" : "Add action", "▣")}${actionIcon("add-heading", "root", "Add heading", "T")}${actionIcon("add-separator", "root", "Add separator", "―")}${actionIcon("add-block", "root", "Add block", "▢")}</span></div>${renderList(items, "root", content)}</div>`;
+  const rootKind = escapeText(kind === "menu" ? "menu" : kind);
+  const rootActions = editAddActions("root", actionIcon("add", "root", "Add", "+"));
+  return `<div class="jscmb-nested jscmb-root" data-capability-kind="${rootKind}"><div class="jscmb-nested-header"><strong class="jscmb-name" title="${heading}"><span class="jscmb-title">${heading}</span><small>${escapeText(kind)}</small></strong><span class="jscmb-actions">${rootActions}</span></div>${renderList(items, "root", content)}</div>`;
 }

@@ -177,6 +177,66 @@ test("native spacing and deliberate theme spacing remain configurable", async ({
   await expect(configured).toHaveCSS("padding", "4px");
 });
 
+test("glass backdrop remains visible behind rows while the menu scrolls", async ({ page }) => {
+  await page.addStyleTag({
+    path: resolve(process.cwd(), "packages/core/src/themes/glass.css")
+  });
+  await page.addStyleTag({ content: `
+    body { background: rgb(255 0 0); }
+    body .jscm-item { background-color: rgb(0 0 255 / 50%); }
+    .jscm-context-menu[data-jscm-theme="glass"] {
+      background-color: rgb(0 255 0 / 50%) !important;
+      -webkit-backdrop-filter: none !important;
+      backdrop-filter: none !important;
+    }
+    .jscm-context-menu[data-jscm-theme="glass"]::before {
+      -webkit-backdrop-filter: none !important;
+      backdrop-filter: none !important;
+    }
+    .jscm-context-menu[data-jscm-theme="glass"] .jscm-item {
+      height: 32px;
+      min-height: 32px;
+    }
+  ` });
+  await page.evaluate(() => {
+    window.menu = JSContextMenu.createContextMenu({ theme: "glass" });
+    window.menu.open(new MouseEvent("contextmenu", {
+      clientX: 100, clientY: 100
+    }), Array.from({ length: 30 }, (_, index) => ({ label: `Row ${index}` })));
+    window.menu.element.style.cssText +=
+      "top:0;left:0;width:220px;height:120px;max-height:120px";
+  });
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  const firstItem = menu.getByRole("menuitem").first();
+  await expect(firstItem).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await page.mouse.move(500, 500);
+  const readPixel = async () => {
+    const screenshot = await page.screenshot({
+      clip: { x: 12, y: 12, width: 1, height: 1 }
+    });
+    return page.evaluate(async (imageData) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${imageData}`;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 1;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Missing screenshot canvas");
+      context.drawImage(image, 0, 0);
+      return [...context.getImageData(0, 0, 1, 1).data];
+    }, screenshot.toString("base64"));
+  };
+  const before = await readPixel();
+  await menu.evaluate((element) => { element.scrollTop = 120; });
+  await expect.poll(() => menu.evaluate((element) => element.scrollTop))
+    .toBe(120);
+  await expect(menu.getByRole("menuitem").nth(3))
+    .toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  const after = await readPixel();
+  expect(after).toEqual(before);
+});
+
 test("base CSS provides a minimal light and dark surface without a theme", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.evaluate(() => {
@@ -282,6 +342,108 @@ for (const kind of [
     expect(cornerAfter.equals(cornerBefore)).toBe(true);
   });
 }
+
+test("open glass submenu stays beside the parent menu", async ({ page }) => {
+  await page.addStyleTag({
+    path: resolve(process.cwd(), "packages/core/src/themes/glass.css")
+  });
+  await openSampleSurface(page, "menu", {
+    theme: "glass",
+    label: "Surface",
+    itemStyle: {
+      background: "#dbeafe",
+      borderColor: "#93c5fd",
+      color: "#0c4a6e",
+      hoverBackground: "#0284c7",
+      hoverColor: "#0c4a6e"
+    }
+  });
+  const menu = page.locator(".jscm-context-menu.jscm-is-active:not(.jscm-sub-menu)");
+  await menu.getByRole("menuitem", { name: "Submenu" }).hover();
+  const submenu = page.locator(".jscm-sub-menu");
+  await expect(submenu).toBeVisible();
+  await expect(submenu.getByRole("menuitem", { name: "Child" })).toBeVisible();
+  const geometry = await menu.evaluate((element) => {
+    const sub = element.querySelector(".jscm-sub-menu");
+    const menuRect = element.getBoundingClientRect();
+    const subRect = sub.getBoundingClientRect();
+    const child = sub.querySelector(".jscm-item");
+    const hit = document.elementFromPoint(
+      subRect.left + subRect.width / 2,
+      subRect.top + Math.min(12, subRect.height / 2)
+    );
+    return {
+      scrollLeft: element.scrollLeft,
+      overflowY: getComputedStyle(element).overflowY,
+      beside: subRect.left >= menuRect.right - 1 ||
+        subRect.right <= menuRect.left + 1,
+      hitsChild: hit === child || child.contains(hit),
+      menuFill: getComputedStyle(element).backgroundColor,
+      subFill: getComputedStyle(sub).backgroundColor,
+      menuBorder: getComputedStyle(element).borderColor,
+      subBorder: getComputedStyle(sub).borderColor
+    };
+  });
+  expect(geometry.scrollLeft).toBe(0);
+  expect(geometry.overflowY).toBe("auto");
+  expect(geometry.beside).toBe(true);
+  expect(geometry.hitsChild).toBe(true);
+  expect(geometry.subFill).toBe(geometry.menuFill);
+  expect(geometry.subBorder).toBe(geometry.menuBorder);
+});
+
+test("glass submenu inside a clipped block stays hittable", async ({ page }) => {
+  await page.addStyleTag({
+    path: resolve(process.cwd(), "packages/core/src/themes/glass.css")
+  });
+  await page.evaluate(() => {
+    const trigger = document.createElement("button");
+    trigger.textContent = "Open surface";
+    trigger.style.cssText = "position:fixed;left:200px;top:200px";
+    document.querySelector("main").append(trigger);
+    window.sampleSurface = JSContextMenu.createDropdownMenu(trigger, [{
+      type: "block",
+      lines: 3,
+      items: [
+        { label: "One" },
+        { label: "Two" },
+        {
+          label: "Shared",
+          subMenu: [{ label: "Team" }, { label: "Public" }]
+        },
+        { label: "Four" },
+        { label: "Five" }
+      ]
+    }], { theme: "glass", label: "Surface" });
+    trigger.focus();
+    trigger.click();
+  });
+  const menu = page.locator(".jscm-context-menu.jscm-is-active:not(.jscm-sub-menu)");
+  await expect(menu).toBeVisible();
+  await menu.getByRole("menuitem", { name: "Shared" }).hover();
+  const submenu = page.locator(".jscm-sub-menu");
+  await expect(submenu.getByRole("menuitem", { name: "Team" })).toBeVisible();
+  const geometry = await menu.evaluate((element) => {
+    const block = element.querySelector(".jscm-block");
+    const sub = element.querySelector(".jscm-sub-menu");
+    const menuRect = element.getBoundingClientRect();
+    const subRect = sub.getBoundingClientRect();
+    const child = sub.querySelector(".jscm-item");
+    const hit = document.elementFromPoint(
+      subRect.left + subRect.width / 2,
+      subRect.top + Math.min(12, subRect.height / 2)
+    );
+    return {
+      blockOverflow: getComputedStyle(block).overflow,
+      beside: subRect.left >= menuRect.right - 1 ||
+        subRect.right <= menuRect.left + 1,
+      hitsChild: hit === child || child.contains(hit)
+    };
+  });
+  expect(geometry.blockOverflow).toBe("clip");
+  expect(geometry.beside).toBe(true);
+  expect(geometry.hitsChild).toBe(true);
+});
 
 test("submenu carets share icon cells and mirror in RTL", async ({ page }) => {
   for (const direction of ["ltr", "rtl"]) {
@@ -446,4 +608,62 @@ test("notifications and tooltips dispose mounted content and discovery handles n
   expect(await page.evaluate(() => window.action)).toBe("nested");
   await page.evaluate(() => window.discovery.destroy());
   expect(await page.evaluate(() => window.cleanups)).toBe(3);
+});
+
+test("rounded blocks, rows and content rows clip children to the radius", async ({ page }) => {
+  await page.evaluate(() => {
+    document.body.style.margin = "0";
+    document.body.style.background = "#888888";
+    const block = document.createElement("div");
+    block.className = "jscm-block";
+    block.style.cssText = "position:fixed;left:20px;top:20px;width:180px;height:48px;border-radius:16px;background:#fff";
+    const blockChild = document.createElement("div");
+    blockChild.style.cssText = "background:#ff0000;width:100%;height:48px";
+    block.append(blockChild);
+
+    const row = document.createElement("div");
+    row.className = "jscm-row";
+    row.style.cssText = "position:fixed;left:20px;top:90px;width:180px;height:48px;border-radius:16px;background:#fff";
+    const rowChild = document.createElement("div");
+    rowChild.style.cssText = "background:#ff0000;width:100%;height:48px";
+    row.append(rowChild);
+
+    const content = document.createElement("div");
+    content.className = "jscm-content-row";
+    content.style.cssText = "position:fixed;left:20px;top:160px;width:180px;height:48px;border-radius:16px;background:#fff";
+    const contentChild = document.createElement("div");
+    contentChild.style.cssText = "background:#ff0000;width:100%;height:48px";
+    content.append(contentChild);
+
+    const scrolling = document.createElement("div");
+    scrolling.className = "jscm-block jscm-scroll";
+    scrolling.style.cssText = "position:fixed;left:20px;top:230px;width:180px;height:40px;border-radius:16px";
+    const tall = document.createElement("div");
+    tall.style.height = "120px";
+    scrolling.append(tall);
+
+    document.body.append(block, row, content, scrolling);
+  });
+
+  for (const selector of [".jscm-block:not(.jscm-scroll)", ".jscm-row", ".jscm-content-row"]) {
+    const sample = await page.locator(selector).evaluate((element) => {
+      const child = element.firstElementChild;
+      const rect = element.getBoundingClientRect();
+      const corner = document.elementFromPoint(rect.left + 1, rect.top + 1);
+      const center = document.elementFromPoint(
+        rect.left + rect.width / 2,
+        rect.top + rect.height / 2
+      );
+      return {
+        overflow: getComputedStyle(element).overflow,
+        cornerHitsChild: corner === child || child.contains(corner),
+        centerHitsChild: center === child || child.contains(center)
+      };
+    });
+    expect(sample.overflow).toBe("clip");
+    expect(sample.cornerHitsChild).toBe(false);
+    expect(sample.centerHitsChild).toBe(true);
+  }
+
+  await expect(page.locator(".jscm-scroll")).toHaveCSS("overflow-y", "auto");
 });

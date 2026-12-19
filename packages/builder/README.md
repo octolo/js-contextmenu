@@ -20,6 +20,10 @@ Playground pattern.
 Component appearance and behavior remain in the Options drawer; the header
 keeps Vanilla ES modules, classic, React and Vue source generation available.
 The global Theme selector includes No theme, Default and Glass.
+Glass owns the frosted surface: blur, saturation, and the alphas for the
+background, border, separator and hover. Presets supply colors only. Use
+`appearanceColorPresets` (or the Appearance demo presets Frosted / Midnight /
+Ocean / Rose / Ink) for ready-made looks.
 Global palette pickers show and apply their colors directly, without activation
 checkboxes. Resetting a palette color restores its automatic interface color;
 it does not disable palette generation. Advanced color fields are optional:
@@ -28,16 +32,18 @@ Their placeholders and adjacent pickers show the calculated colors.
 Calculated colors are separate from field values: empty overrides stay empty
 in the form state and are omitted from saved preferences as the palette changes.
 Entering a color or using its picker creates an override; clearing or
-resetting the field restores inheritance, including Glass transparency.
-Generated backgrounds retain the theme's opacity.
+resetting the field restores inheritance. On Glass, the theme tints those
+colors and leaves generated hover fills empty so the frosted layer stays
+visible.
 Notification level indicators retain their semantic accent colors.
-**Clear advanced colors** clears all five overrides at once while preserving
-the primary/secondary palette and other appearance settings.
+**Clear advanced colors** clears all five color overrides at once while
+preserving the primary/secondary palette and other appearance settings.
 The global **Border (px)** number field controls overlay border thickness.
 Set it to zero to remove borders or clear it to restore the theme default.
-The global **Truncate titles and subtitles** option in the Options drawer
-applies to menus and tooltips. It is enabled by default; disabling it wraps
-text instead. Individual component options can override it using `wrapLabels`.
+**Truncate titles and subtitles** and **Close when pointer leaves menu**
+belong to the edited element, in its Options tab. Truncation is on unless that
+element sets `wrapLabels: true`. Closing on leave stays on unless that
+element sets `closeOnMouseLeave: false`.
 The JavaScript/HTML switch sits in a bottom-divided header, with unframed source
 code directly below it.
 Dedicated component/preset pages remain available from the Component selector
@@ -48,25 +54,29 @@ or showing its preview controls when an external Playground owns rendering.
 Visual builder for editing a JSON menu with a live preview, modeled after
 `js-dynamic-form-builder`: nested tree, radius control, light / dark mode and
 Small / Normal / Large sizes.
-Move up and down share one square with two keyboard-accessible Unicode caret
-buttons, without generated SVG.
+Edit (⚙) / Add (+) and Move up / down each share a half-width column of two
+stacked square Unicode buttons, without generated SVG.
 Long tree labels truncate, with the full label available on hover.
-Rows narrower than 30rem keep only More actions, movement and deletion controls;
-the More actions menu contains the remaining permitted actions. Content modes
-retain their restrictions. Demo builders follow the shared interface color
-scheme, independently of the preview's product theme.
+Rows narrower than 30rem hide secondary add controls (heading, separator,
+block) while keeping Edit, Add, movement and deletion. Content modes retain
+their restrictions. Demo builders follow the shared interface color scheme,
+independently of the preview's product theme.
 The toolbar below the preset selector opens the shared Options drawer and
 provides **Add root item** inside the Builder panel. Builder
 scrollports keep square clipping boundaries so the nested
 tree's own rounded borders remain intact.
-Options use two lightweight groups, Appearance and Colors, with inline
-dimensions and text styles. Color switches share a row with their swatch,
+Options use three lightweight groups: Preset, then Colors, then Appearance, with inline
+dimensions. A preset sets the theme, the radius, and Primary and Secondary. Bold, italic and underline are component overrides. Primary and Secondary sit side by side as large swatches with their labels above,
 which appears only when enabled. Component sections reuse this compact layout
 without nested cards, including on narrow screens.
-The "Add heading" button inserts a non-clickable `{ type: "heading", label }`
-section title at the root or in a submenu. The "Add separator" button inserts
-a `{ type: "separator" }` item. The form also supports checkboxes, radio
-groups, initial states, a second line, a destructive style, links and displayed shortcuts.
+**Add root item** opens the workspace catalogue of bare components and layouts
+(not named presets like File or Long menu — those stay in the preset selector).
+In-tree "+", opens the same modal filtered by each node's capabilities:
+**Contains** (action/row, checkbox, radio, heading, separator, block) and
+**Triggers** (toast, snackbar, dialog, …). A trigger is embedded on the item and
+rendered as an indented `Trigger · …` child. Every node exposes Edit, Add,
+Move, and Delete. The form also supports checkboxes, radio groups, initial
+states, a second line, a destructive style, links and displayed shortcuts.
 The item editor separates general settings from icons and inline icon actions
 with a selector in its header. Its header and actions remain visible while the
 form scrolls. Icon settings are unavailable for headings and blocks.
@@ -250,14 +260,16 @@ per-component JSON options editor. Drawer presets include side panels and
 bottom sheets.
 Toast presets cover success, information, warning and persistent error levels;
 timed notifications show a countdown that pauses on hover or focus.
+Toast and Snackbar component options expose level, progress and an independent
+`progressColor` for the countdown bar.
 Lightbox presets retain a fixed demo image with editable caption/action rows.
 Demo-only actions report their name in Playground rather than simulating
 downloads, sharing or application navigation.
 The former `#overlays` link redirects to the Dialog preset.
 Omitted appearance values inherit
 the shared defaults in Options; explicit component values override them.
-Tooltip and tooltip-discovery placement, timing and appearance can be configured
-in the component options JSON. Interface color mode remains in the header and
+Tooltip and tooltip-discovery placement and timing come from the preset.
+Interface color mode remains in the header and
 cannot be overridden in a component editor; menu preview callbacks stay in the
 menu behavior helper because they cannot be represented as JSON.
 

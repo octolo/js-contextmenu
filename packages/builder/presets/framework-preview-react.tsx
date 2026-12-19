@@ -1,3 +1,4 @@
+import { createElement } from "react";
 import { createRoot } from "react-dom/client";
 import {
   ContextMenuTrigger
@@ -8,15 +9,19 @@ import type {
 } from "./framework-preview-types.ts";
 
 function renderPreview(config: FrameworkMenuPreviewConfig) {
-  return (
-    <ContextMenuTrigger
-      className="demo-framework-trigger"
-      items={config.items}
-      options={config.options}
-      openEvents={config.openEvents}
-    >
-      <button type="button">{config.label}</button>
-    </ContextMenuTrigger>
+  return createElement(
+    ContextMenuTrigger,
+    {
+      className: "demo-framework-trigger",
+      items: config.items,
+      options: config.options,
+      openEvents: config.openEvents
+    },
+    createElement(
+      "button",
+      { type: "button", "data-workspace-kind": "menu" },
+      config.label
+    )
   );
 }
 

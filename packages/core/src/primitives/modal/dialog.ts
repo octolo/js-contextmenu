@@ -1,4 +1,4 @@
-import { applyItemStyle, validateRadius } from "../../core/appearance.ts";
+import { applyItemStyle, applyOverlaySpacing, validateRadius } from "../../core/appearance.ts";
 import { registerModal } from "./modal-manager.ts";
 import { registerOverlay } from "../../core/overlay-manager.ts";
 import type {
@@ -62,6 +62,7 @@ export function createDialog(
   element.setAttribute("aria-label", options.label);
   element.tabIndex = -1;
   if (options.itemStyle) applyItemStyle(element, options.itemStyle);
+  applyOverlaySpacing(element, options);
   if (options.radius !== undefined) {
     element.style.setProperty("border-radius", options.radius);
   }

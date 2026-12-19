@@ -18,6 +18,12 @@
   --jscm-separator: var(--jscm-border);
   --jscm-hover-bg: var(--jscm-active-bg);
   --jscm-hover-color: var(--jscm-active-color);
+  --jscm-bg-blur: 0px;
+  --jscm-bg-saturate: 1;
+  /* Keep none by default. Non-none backdrop-filter is a fixed containing block;
+     glass opts in via --jscm-surface-filter and submenu coords compensate. */
+  --jscm-surface-filter: none;
+  --jscm-item-hover-filter: none;
 
   position: fixed;
   z-index: var(--jscm-z);
@@ -29,12 +35,23 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  background-color: var(--jscm-custom-bg, var(--jscm-bg));
-  border: var(--jscm-custom-border-width, var(--jscm-border-width)) solid var(--jscm-custom-border, var(--jscm-border));
+  background-color: var(
+    --jscm-resolved-bg,
+    var(--jscm-custom-bg, var(--jscm-bg))
+  );
+  border: var(--jscm-custom-border-width, var(--jscm-border-width)) solid var(
+    --jscm-resolved-border,
+    var(--jscm-custom-border, var(--jscm-border))
+  );
   border-radius: var(--jscm-radius);
   box-shadow: var(--jscm-shadow);
-  color: var(--jscm-item-color, var(--jscm-color));
+  color: var(
+    --jscm-resolved-item-color,
+    var(--jscm-item-color, var(--jscm-color))
+  );
   font-size: var(--jscm-font-size);
+  -webkit-backdrop-filter: var(--jscm-surface-filter);
+  backdrop-filter: var(--jscm-surface-filter);
 }
 
 .jscm-context-menu:not(.jscm-sub-menu) {
@@ -346,7 +363,10 @@
   bottom: 0;
   height: 3px;
   border-radius: inherit;
-  background: var(--jscm-toast-accent, currentColor);
+  background: var(
+    --jscm-toast-progress,
+    var(--jscm-toast-accent, currentColor)
+  );
   transform-origin: left center;
   pointer-events: none;
 }
@@ -384,6 +404,8 @@
 }
 
 .jscm-dialog-content {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
@@ -502,12 +524,17 @@
   flex-direction: column;
   gap: 0;
   min-width: 0;
+  overflow: clip;
 }
 
 .jscm-row,
 .jscm-block {
   flex-shrink: 0;
   box-sizing: border-box;
+}
+
+.jscm-row {
+  overflow: clip;
 }
 
 .jscm-grow {
@@ -518,6 +545,7 @@
 
 .jscm-scroll {
   min-height: 0;
+  overflow-x: clip;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -651,8 +679,22 @@
 
 .jscm-context-menu .jscm-item.jscm-is-active,
 .jscm-context-menu .jscm-item:not(.jscm-has-sub-menu):not(.jscm-is-disabled):hover {
-  background-color: var(--jscm-item-hover-bg, var(--jscm-hover-bg));
-  color: var(--jscm-item-hover-color, var(--jscm-hover-color));
+  background-color: var(
+    --jscm-resolved-item-hover-bg,
+    var(--jscm-item-hover-bg, var(--jscm-hover-bg))
+  );
+  color: var(
+    --jscm-resolved-item-hover-color,
+    var(--jscm-item-hover-color, var(--jscm-hover-color))
+  );
+}
+
+/* Never apply backdrop-filter on submenu parents: it becomes a containing
+   block for position:fixed submenus and clips them. */
+.jscm-context-menu .jscm-item:not(.jscm-has-sub-menu).jscm-is-active,
+.jscm-context-menu .jscm-item:not(.jscm-has-sub-menu):not(.jscm-is-disabled):hover {
+  -webkit-backdrop-filter: var(--jscm-item-hover-filter);
+  backdrop-filter: var(--jscm-item-hover-filter);
 }
 
 .jscm-context-menu .jscm-item:focus-visible {
@@ -731,8 +773,14 @@
   min-width: 1.4em;
   padding: 0.15em 0.45em;
   border-radius: 999px;
-  background-color: var(--jscm-custom-badge-bg, #b42318);
-  color: var(--jscm-custom-badge-color, #ffffff);
+  background-color: var(
+    --jscm-resolved-badge-bg,
+    var(--jscm-custom-badge-bg, #b42318)
+  );
+  color: var(
+    --jscm-resolved-badge-color,
+    var(--jscm-custom-badge-color, #ffffff)
+  );
   font-size: 0.75em;
   line-height: 1.2;
   overflow: hidden;
@@ -821,6 +869,7 @@
 .jscm-context-menu[data-jscm-wrap-labels="true"] .jscm-item > .jscm-label,
 .jscm-context-menu[data-jscm-wrap-labels="true"] .jscm-item .jscm-label-text,
 .jscm-context-menu[data-jscm-wrap-labels="true"] .jscm-item .jscm-detail,
+.jscm-context-menu[data-jscm-wrap-labels="true"] .jscm-heading,
 .jscm-tooltip[data-jscm-wrap-labels="true"] .jscm-tooltip-content > .jscm-label,
 .jscm-tooltip[data-jscm-wrap-labels="true"] .jscm-tooltip-content .jscm-label-text,
 .jscm-tooltip[data-jscm-wrap-labels="true"] .jscm-tooltip-content .jscm-detail {
@@ -828,6 +877,10 @@
   overflow-wrap: anywhere;
   text-overflow: clip;
   white-space: normal;
+}
+
+.jscm-content-row {
+  overflow: clip;
 }
 
 .jscm-content-row > .jscm-label {
@@ -862,11 +915,29 @@
 }
 
 .jscm-context-menu[data-jscm-wrap-labels="true"] .jscm-label-text,
-.jscm-context-menu[data-jscm-wrap-labels="true"] .jscm-detail {
+.jscm-context-menu[data-jscm-wrap-labels="true"] .jscm-detail,
+.jscm-item[data-jscm-wrap-labels="true"],
+.jscm-item[data-jscm-wrap-labels="true"] > .jscm-label,
+.jscm-item[data-jscm-wrap-labels="true"] .jscm-label-text,
+.jscm-item[data-jscm-wrap-labels="true"] .jscm-detail,
+.jscm-heading[data-jscm-wrap-labels="true"],
+.jscm-content-row[data-jscm-wrap-labels="true"] > .jscm-label,
+.jscm-content-row[data-jscm-wrap-labels="true"] .jscm-label-text,
+.jscm-content-row[data-jscm-wrap-labels="true"] .jscm-detail {
   overflow: visible;
   overflow-wrap: anywhere;
   text-overflow: clip;
   white-space: normal;
+}
+
+:is(.jscm-item, .jscm-heading, .jscm-block, .jscm-content-row, .jscm-separator, hr)[style*="--jscm-custom-bg"] {
+  background-color: var(--jscm-resolved-bg, var(--jscm-custom-bg));
+}
+
+:is(.jscm-item, .jscm-heading, .jscm-block, .jscm-content-row)[style*="--jscm-custom-border-width"] {
+  border-style: solid;
+  border-color: var(--jscm-resolved-border, var(--jscm-custom-border, var(--jscm-border)));
+  border-width: var(--jscm-custom-border-width);
 }
 
 .jscm-context-menu .jscm-item.jscm-is-danger {
@@ -947,8 +1018,17 @@
 
 .jscm-context-menu .jscm-heading {
   display: block;
+  width: 100%;
+  min-width: 0;
   padding: var(--jscm-item-pad-block) var(--jscm-item-pad-inline);
-  font-weight: 600;
+  color: var(--jscm-resolved-item-color, var(--jscm-item-color, inherit));
+  font-weight: var(--jscm-label-weight, 600);
+  font-style: var(--jscm-label-style, inherit);
+  text-decoration: var(--jscm-label-decoration, none);
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   opacity: 0.75;
   pointer-events: none;
   user-select: none;

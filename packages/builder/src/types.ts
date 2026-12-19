@@ -1,12 +1,14 @@
 import type {
   ColorScheme,
   ContextMenu,
+  ElementAppearance,
   MenuActionItem,
   MenuCheckboxItem,
   MenuItem,
   MenuItemStyle,
   MenuSize,
   MenuTheme,
+  PublicItemTrigger,
   PublicMenuActionItem,
   PublicMenuBlock,
   PublicMenuCheckboxItem,
@@ -17,10 +19,28 @@ import type {
   PublicContentItem
 } from "@octolo/js-contextmenu";
 
-export interface EditableActionItem extends Omit<PublicMenuActionItem, "id" | "subMenu" | "items"> {
+export type TriggerKind =
+  | "toast"
+  | "snackbar"
+  | "dialog"
+  | "alert-dialog"
+  | "popover"
+  | "drawer";
+
+export interface EditableItemTrigger {
+  id: string;
+  kind: TriggerKind;
+  options?: Record<string, unknown>;
+  items: EditableItem[];
+}
+
+export interface EditableActionItem extends Omit<
+  PublicMenuActionItem, "id" | "subMenu" | "items" | "trigger"
+> {
   id: string;
   subMenu?: EditableItem[];
   items?: EditableItem[];
+  trigger?: EditableItemTrigger;
 }
 
 export interface EditableSeparator extends Omit<PublicMenuSeparator, "id"> {
@@ -36,12 +56,14 @@ export interface EditableHeading extends Omit<PublicMenuHeading, "id"> {
   id: string;
 }
 
-export interface EditableCheckboxItem extends Omit<PublicMenuCheckboxItem, "id"> {
+export interface EditableCheckboxItem extends Omit<PublicMenuCheckboxItem, "id" | "trigger"> {
   id: string;
+  trigger?: EditableItemTrigger;
 }
 
-export interface EditableRadioItem extends Omit<PublicMenuRadioItem, "id"> {
+export interface EditableRadioItem extends Omit<PublicMenuRadioItem, "id" | "trigger"> {
   id: string;
+  trigger?: EditableItemTrigger;
 }
 
 export type EditableItem =
@@ -56,11 +78,22 @@ export type EditableCommand =
   | EditableCheckboxItem
   | EditableRadioItem
   | EditableHeading
+  | EditableSeparator
   | EditableBlock;
 
 export interface ContextMenuBuilderTheme {
   value: string;
   label: string;
+}
+
+/** Appearance edited on one element from the Options tab. */
+export interface AppearanceOverrides {
+  theme?: string;
+  size?: string;
+  radius?: string;
+  wrapLabels?: boolean;
+  closeOnMouseLeave?: boolean;
+  itemStyle?: MenuItemStyle;
 }
 
 export interface ContextMenuBuilderOptions {
@@ -90,10 +123,25 @@ export interface ContextMenuBuilderOptions {
   onItemStyleChange?: (style: MenuItemStyle) => void;
   onWrapLabelsChange?: (wrap: boolean) => void;
   onCloseOnMouseLeaveChange?: (close: boolean) => void;
+  /** When set, "+" opens this instead of the built-in new-item editor. */
+  onAdd?: (ownerId: string) => void;
+  /** Appearance of the component surface. It is not copied onto the first child. */
+  rootAppearance?: ElementAppearance;
 }
+
+export type BuilderAddKind =
+  | "action"
+  | "submenu"
+  | "checkbox"
+  | "radio"
+  | "heading"
+  | "separator"
+  | "block";
 
 export interface ContextMenuBuilder {
   getItems(): PublicMenuItem[];
+  /** Appearance stored on the component, separate from every child. */
+  getRootAppearance(): ElementAppearance;
   getItemStyle(): MenuItemStyle;
   getRadius(): string | undefined;
   getWrapLabels(): boolean;
@@ -105,6 +153,10 @@ export interface ContextMenuBuilder {
   setColorScheme(scheme: ColorScheme): void;
   setWrapLabels(wrap: boolean): void;
   setCloseOnMouseLeave(close: boolean): void;
+  /** Insert a new item under an owner id (`"root"` or a node id). */
+  insertUnder(ownerId: string, kind: BuilderAddKind): void;
+  /** Attach an embedded trigger overlay to an actionable item. */
+  setTrigger(ownerId: string, kind: TriggerKind): void;
   destroy(): void;
 }
 
@@ -120,6 +172,7 @@ export type {
   MenuItemStyle,
   MenuSize,
   MenuTheme,
+  PublicItemTrigger,
   PublicMenuActionItem,
   PublicMenuCheckboxItem,
   PublicMenuHeading,

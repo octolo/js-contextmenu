@@ -3,81 +3,24 @@ import type {
   FormNode,
   FormValues
 } from "@octolo/js-dynamic-form";
-
-const styleFields = [
-  "background",
-  "borderColor",
-  "color",
-  "hoverBackground",
-  "hoverColor"
-];
-
-const colorLabels: Record<string, string> = {
-  background: "Menu background",
-  borderColor: "Border and separator",
-  color: "Text color",
-  hoverBackground: "Hover background",
-  hoverColor: "Hover text color"
-};
+import { appearanceColorPresets } from "../src/appearance-presets.ts";
 
 function colorFields(
   name: string,
   label: string,
   values: FormValues
 ): FormNode {
-  const value = values[name];
+  const enabled = values[`${name}Enabled`] === true;
+  const value = enabled ? values[name] : values[`${name}Default`];
   return {
     type: "field",
     inputType: "color",
-    class: "demo-settings-color",
+    class: enabled
+      ? "demo-settings-color"
+      : "demo-settings-color demo-settings-color-unset",
     name,
     label,
-    value: typeof value === "string" ? value : "#000000",
-    services: [{
-      type: "button",
-      name: "resetColor",
-      title: `Reset ${label.toLowerCase()}`,
-      position: "right",
-      icon: { text: "↻" }
-    }]
-  };
-}
-
-function optionalColorFields(name: string, values: FormValues): FormNode {
-  const label = colorLabels[name] ?? name;
-  const color = values[`${name}Default`];
-  if (typeof color !== "string") {
-    throw new TypeError(`Missing calculated ${name} color`);
-  }
-  return {
-    type: "row",
-    class: "demo-settings-color-override",
-    fields: [
-      {
-        type: "field",
-        inputType: "text",
-        name,
-        label,
-        value: typeof values[name] === "string" ? values[name] : "",
-        placeholder: color,
-        pattern: "#(?:[a-fA-F0-9]{3}|[a-fA-F0-9]{6})",
-        maxLength: 7,
-        services: [{
-          type: "button", name: "resetColor",
-          title: `Reset ${label.toLowerCase()}`,
-          position: "right", icon: { text: "↻" }
-        }]
-      },
-      {
-        type: "field",
-        inputType: "color",
-        class: "demo-settings-color-picker",
-        name: `${name}Picker`,
-        label: `Choose ${label.toLowerCase()}`,
-        hideLabel: true,
-        value: color
-      }
-    ]
+    value: typeof value === "string" ? value : "#cbd5e1"
   };
 }
 
@@ -119,9 +62,9 @@ export function createSettingsFormConfig(
           type: "field",
           inputType: "number",
           name: "radius",
-          label: "Radius (rem)",
+          label: "Radius (px)",
           min: 0,
-          step: 0.01,
+          step: 1,
           placeholder: "Theme default",
           value: typeof values.radius === "number" ? values.radius : ""
         },
@@ -136,58 +79,56 @@ export function createSettingsFormConfig(
           value: typeof values.borderWidth === "number" ? values.borderWidth : ""
         }
       ]
-    },
-    {
-      type: "row",
-      class: "demo-settings-flags",
-      fields: Object.entries({
-        bold: "Bold", italic: "Italic", underline: "Underline"
-      }).map(([name, label]): FormNode => ({
-        type: "field", inputType: "checkbox", name, label,
-        checked: values[name] === true
-      }))
-    },
-    {
-      type: "block",
-      class: "demo-settings-interaction",
-      fields: [
-        {
-          type: "field", inputType: "checkbox", name: "truncateLabels",
-          label: "Truncate titles and subtitles",
-          checked: values.truncateLabels === true
-        },
-        {
-          type: "field", inputType: "checkbox", name: "closeOnMouseLeave",
-          label: "Close when pointer leaves menu",
-          checked: values.closeOnMouseLeave !== false
-        }
-      ]
     }
   ];
   return {
     name: "Global appearance",
     fields: [
-      { type: "fieldset", legend: "Appearance", fields: appearance },
+      {
+        type: "fieldset",
+        legend: "Preset",
+        fields: [
+          {
+            type: "field",
+            inputType: "select",
+            class: "demo-settings-color-preset",
+            name: "colorPreset",
+            label: "Preset",
+            value: typeof values.colorPreset === "string"
+              ? values.colorPreset
+              : "",
+            services: [{
+              type: "button",
+              name: "resetPreset",
+              title: "Reset preset",
+              position: "left",
+              icon: { text: "↻" }
+            }],
+            options: [
+              { value: "", label: "Custom / none" },
+              ...appearanceColorPresets.map((preset) => ({
+                value: preset.id,
+                label: preset.title
+              }))
+            ]
+          }
+        ]
+      },
       {
         type: "fieldset",
         legend: "Colors",
         fields: [
-          colorFields("primaryColor", "Primary color", values),
-          colorFields("secondaryColor", "Secondary color", values),
           {
-            type: "block",
-            class: "demo-settings-overrides",
+            type: "row",
+            class: "demo-settings-colors",
             fields: [
-              ...styleFields.map((name) => optionalColorFields(name, values)),
-              {
-                type: "field", inputType: "button",
-                name: "clearAdvancedColors", label: "Clear advanced colors",
-                hideLabel: true, value: "Clear advanced colors"
-              }
+              colorFields("primaryColor", "Primary", values),
+              colorFields("secondaryColor", "Secondary", values)
             ]
           }
         ]
-      }
+      },
+      { type: "fieldset", legend: "Appearance", fields: appearance }
     ]
   };
 }

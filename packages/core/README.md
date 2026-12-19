@@ -14,7 +14,10 @@ The existing `MenuTheme`, `MenuSize`, and `ColorScheme` names remain available
 as compatible aliases.
 
 The bundled Default and Glass themes keep the same zero-spacing defaults as
-No theme. Explicit layout `padding` and `margin` options remain available.
+No theme. Glass is the frosted-layer architecture (`::before` blur so fixed
+submenus are not clipped); colors, opacity and blur are configured with
+`itemStyle` (or Appearance color presets in the builder). Explicit layout
+`padding` and `margin` options remain available.
 Custom themes can define spacing through CSS, including
 `--jscm-item-pad-block` and `--jscm-item-pad-inline` for menu rows and surfaces.
 Explicit layout spacing takes precedence over normal theme rules; a theme
@@ -380,10 +383,11 @@ pause the timeout. Each toast has a dismiss button. The message accepts plain
 text or a `ContentRow` with title, detail, icon, badge and inline actions.
 Row actions marked `closeOnActivate` dismiss the notification.
 Set `level` to `"info"`, `"success"`, `"warning"` or `"error"` for a semantic
-accent. The level does not change announcement priority; use `role: "alert"`
-for an assertive announcement. Set `progress: true` to show the remaining
-duration. Its countdown pauses with the timeout on hover or focus and is
-omitted for persistent (`duration: 0`) notifications.
+accent on the border and icon. The level does not change announcement priority;
+use `role: "alert"` for an assertive announcement. Set `progress: true` to show
+the remaining duration. Its countdown pauses with the timeout on hover or focus
+and is omitted for persistent (`duration: 0`) notifications. Use
+`progressColor` to style the countdown bar independently from the level accent.
 
 ```js
 import { createToast } from "@octolo/js-contextmenu";
@@ -391,7 +395,10 @@ import "@octolo/js-contextmenu/base.css";
 
 const toast = createToast("Record saved", {
   position: "bottom-right",
-  duration: 5000
+  duration: 5000,
+  level: "success",
+  progress: true,
+  progressColor: "#0ea5e9"
 });
 
 // The notification also has a dismiss button.
@@ -407,8 +414,9 @@ stacking order with `--jscm-z-toast` on `document.body`.
 
 ## Snackbar
 
-`createSnackbar` uses Toast's lifecycle, rich content rows, levels and countdown
-with a bottom-center default and an optional action button:
+`createSnackbar` uses Toast's lifecycle, rich content rows, levels, countdown
+and independent `progressColor` with a bottom-center default and an optional
+action button:
 
 ```js
 import { createSnackbar } from "@octolo/js-contextmenu";
@@ -549,10 +557,10 @@ set `--jscm-width` on `tooltip.element` to customize that limit.
 Keep tooltip text short: content taller than the available viewport space is
 clipped and cannot be scrolled with the pointer. Use visible content or an
 interactive disclosure for longer information.
-Like a context menu, a tooltip accepts `radius` and `itemStyle` for background,
-border and text colors, plus `bold`, `italic` and `underline`. Colors and radius
-must be valid CSS values. Surface overrides omit menu hover and badge styles;
-structured rows can provide individually styled badges.
+Like a context menu, a tooltip accepts `radius` and the full `itemStyle`
+surface API (colors, `*Opacity`, `*Blur`, `bold`, `italic`, `underline`).
+Colors and radius must be valid CSS values. Hover and badge colors mainly
+affect menus; structured rows can still provide individually styled badges.
 Text is inserted as text, not HTML. The target's existing `aria-describedby`
 is preserved, and `destroy()` removes only the tooltip's reference. Newlines in
 the text are displayed as line breaks.
@@ -895,20 +903,28 @@ const menu = createContextMenu({
     italic: false,
     underline: false,
     background: "#fff5eb",
+    backgroundOpacity: 0.92,
+    backgroundBlur: "12px",
     borderColor: "#8a3600",
     badgeBackground: "#8a3600",
     badgeColor: "#ffffff",
     color: "#8a3600",
     hoverBackground: "#ffe3c2",
+    hoverBackgroundOpacity: 0.85,
     hoverColor: "#8a3600"
   }
 });
 ```
 
 Colors accept CSS color values and invalid values throw a `TypeError`.
+Each color may be paired with `*Opacity` (0–1) and `*Blur` (a CSS length such
+as `18px`). Color may be omitted so opacity or blur alone adjust the theme
+surface — useful for glass. `backgroundBlur` drives the frosted surface filter;
+on the glass theme it applies to the blur layer behind items.
 `background` applies to menus and submenus; `borderColor` also colors separators.
 `badgeBackground` and `badgeColor` set badge defaults, overridden by per-item
 badge colors.
+The same `itemStyle` options apply to tooltips, popovers, dialogs and toasts.
 Choose text and background colors with sufficient contrast, including in
 hover and dark mode. `hoverColor` is independent of `color`; if omitted,
 the theme's hover text color is used. Formatting affects labels, not icon fonts.

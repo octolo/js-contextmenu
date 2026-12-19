@@ -1,28 +1,14 @@
-const pageScriptUrl = document.currentScript?.src;
-if (!pageScriptUrl) throw new TypeError("Missing demo page script URL");
+export function showInitializationError(error) {
+  const message = document.createElement("pre");
+  message.className = "demo-error";
+  message.textContent =
+    `Demo initialization failed: ${error instanceof Error ? error.message : String(error)}`;
+  document.body.prepend(message);
+  document.documentElement.dataset.demoError = "true";
+  console.error(error);
+}
 
 const demoScriptLoads = new Map();
-const demoStyleLoads = new Map();
-
-function loadStyleSheet(url) {
-  const existing = demoStyleLoads.get(url);
-  if (existing) return existing;
-  const pending = new Promise((resolve, reject) => {
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = url;
-    link.addEventListener("load", resolve, { once: true });
-    link.addEventListener(
-      "error",
-      () => reject(new Error(`Unable to load ${url}`)),
-      { once: true }
-    );
-    document.head.append(link);
-  });
-  demoStyleLoads.set(url, pending);
-  pending.catch(() => demoStyleLoads.delete(url));
-  return pending;
-}
 
 function loadDemoScript(url) {
   const existing = demoScriptLoads.get(url);
@@ -43,14 +29,27 @@ function loadDemoScript(url) {
   return pending;
 }
 
-function showInitializationError(error) {
-  const message = document.createElement("pre");
-  message.className = "demo-error";
-  message.textContent =
-    `Demo initialization failed: ${error instanceof Error ? error.message : String(error)}`;
-  document.body.prepend(message);
-  document.documentElement.dataset.demoError = "true";
-  console.error(error);
+function frameworkPreviewApi(framework) {
+  return framework === "react"
+    ? globalThis.JSContextMenuReactPreview
+    : globalThis.JSContextMenuVuePreview;
+}
+
+async function ensureFrameworkPreview(framework) {
+  if (framework !== "react" && framework !== "vue") return;
+  const existing = frameworkPreviewApi(framework);
+  if (existing && typeof existing.mountPreview === "function") return;
+  const bundleUrl = new URL(
+    `../browser/js-contextmenu-${framework}-preview.js`,
+    document.baseURI
+  ).href;
+  await loadDemoScript(bundleUrl);
+  const loaded = frameworkPreviewApi(framework);
+  if (!loaded || typeof loaded.mountPreview !== "function") {
+    throw new TypeError(
+      `${framework} preview bundle did not expose mountPreview`
+    );
+  }
 }
 
 function isRecord(value) {
@@ -71,7 +70,7 @@ const componentCatalog = [
   ["lightbox", "Lightbox", "Media previews with editable captions and actions."]
 ].map(([id, title, description]) => ({ id, title, description, category: "Component" }));
 
-function validatePresets(value) {
+export function validatePresets(value) {
   if (!Array.isArray(value)) throw new TypeError("Invalid preset catalog");
   const ids = new Set();
   for (const preset of value) {
@@ -293,7 +292,7 @@ function initializeSourceSwitch(panel) {
   });
 }
 
-function initializePresetPage(demoShell, presets) {
+export function initializePresetPage(demoShell, presets) {
   const componentSelectHost = document.querySelector(
     ".demo-component-select-host"
   );
@@ -303,7 +302,6 @@ function initializePresetPage(demoShell, presets) {
   const frameworkSelectHost = document.querySelector(
     ".demo-framework-select-host"
   );
-  const controls = document.querySelector("#preset-controls");
   const builderRoot = document.querySelector("#builder");
   const rendererRoot = document.querySelector("#preset-renderer");
   const codePanel = document.querySelector("#demo-code-panel");
@@ -311,7 +309,6 @@ function initializePresetPage(demoShell, presets) {
   if (
     !(componentSelectHost instanceof HTMLElement) ||
     !(frameworkSelectHost instanceof HTMLElement) ||
-    !(controls instanceof HTMLElement) ||
     !(builderRoot instanceof HTMLElement) ||
     !(rendererRoot instanceof HTMLElement) ||
     !(codePanel instanceof HTMLElement) ||
@@ -331,15 +328,15 @@ function initializePresetPage(demoShell, presets) {
   const selectedPresets = new Map();
   let presetSelector;
   let presetComponent;
-  let disposePreset = () => {};
+  let presetTree;
   let selectedId = "";
   let selectedFramework = "vanilla";
   let refreshFrameworkSelection = () => {};
 
   function clearPreset() {
     refreshFrameworkSelection = () => {};
-    disposePreset();
-    disposePreset = () => {};
+    presetTree?.destroy();
+    presetTree = undefined;
     presetSelectHost.remove();
     const previewWrapper = rendererRoot.closest(".demo-playground-panel");
     if (previewWrapper) previewWrapper.replaceWith(rendererRoot);
@@ -347,8 +344,6 @@ function initializePresetPage(demoShell, presets) {
     rendererRoot.replaceChildren();
     codePanel.hidden = true;
     code.textContent = "";
-    controls.replaceChildren();
-    controls.hidden = true;
     document.body.removeAttribute("data-demo-preset-kind");
     demoShell.setWorkspaceEnabled(false);
   }
@@ -397,11 +392,13 @@ function initializePresetPage(demoShell, presets) {
       code.textContent = createFrameworkComponentCode(
         selectedFramework, preset.title, "", example
       );
+      presetTree?.setFramework(selectedFramework);
     };
-    disposePreset = globalThis.JSContextMenuComponentTree.renderComponentTree({
-      editor, playground: rendererRoot, controls, demoShell,
+    presetTree = globalThis.JSContextMenuComponentTree.renderComponentTree({
+      editor, playground: rendererRoot, demoShell,
       presets, catalog: componentCatalog, expandConfig,
       initialPreset: preset, reset,
+      getFramework: () => selectedFramework,
       writeCode(next) {
         example = next;
         refreshFrameworkSelection();
@@ -443,7 +440,17 @@ function initializePresetPage(demoShell, presets) {
     selectedFramework,
     (framework) => {
       selectedFramework = framework;
-      refreshFrameworkSelection();
+      void ensureFrameworkPreview(framework)
+        .then(() => {
+          if (selectedFramework === framework) {
+            refreshFrameworkSelection();
+          }
+        })
+        .catch((error) => {
+          if (selectedFramework === framework) {
+            showInitializationError(error);
+          }
+        });
     }
   );
   window.addEventListener("hashchange", () => {
@@ -457,25 +464,3 @@ function initializePresetPage(demoShell, presets) {
     document.documentElement.dataset.demoReady = "true";
   }).catch(showInitializationError);
 }
-
-const demoStyles = [
-  new URL("./demo-shell.css", pageScriptUrl).href,
-  new URL("../browser/js-contextmenu-demo.css", pageScriptUrl).href
-];
-const demoScriptUrl = new URL("../browser/js-contextmenu-demo.js", pageScriptUrl).href;
-const rendererRegistryUrl = new URL("./preset-renderers.js", pageScriptUrl).href;
-const componentTreeScriptUrl = new URL("./component-tree.js", pageScriptUrl).href;
-
-void Promise.all([
-  ...demoStyles.map(loadStyleSheet),
-  loadDemoScript(demoScriptUrl),
-  loadDemoScript(rendererRegistryUrl),
-  loadDemoScript(componentTreeScriptUrl)
-]).then(async () => {
-  if (!globalThis.JSContextMenuDemo) {
-    throw new TypeError("Demo shell bundle did not expose its API");
-  }
-  const presets = validatePresets(globalThis.JSContextMenuPresetCatalog);
-  const demoShell = globalThis.JSContextMenuDemo.initializeDemoShell();
-  initializePresetPage(demoShell, presets);
-}).catch(showInitializationError);

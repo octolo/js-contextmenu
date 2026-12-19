@@ -37,9 +37,9 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: "npm exec -- vite --host 127.0.0.1 --port 4189 --strictPort",
-      url: "http://127.0.0.1:4189/packages/builder/presets/index.html",
-      reuseExistingServer: false,
+      command: "npm run dev",
+      url: "http://127.0.0.1:4189/packages/builder/presets/dev.html",
+      reuseExistingServer: !ci,
       timeout: 120_000
     }
   ]

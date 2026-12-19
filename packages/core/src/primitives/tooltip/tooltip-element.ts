@@ -1,4 +1,4 @@
-import { applyItemStyle } from "../../core/appearance.ts";
+import { applyItemStyle, applyOverlaySpacing } from "../../core/appearance.ts";
 import { createContentRow } from "../../core/content-row.ts";
 import { createLayoutElement } from "../../layout.ts";
 import type { ContentRow, TooltipOptions } from "../../types.ts";
@@ -34,6 +34,7 @@ export function createTooltipElement(
   if (options.wrapLabels) element.dataset.jscmWrapLabels = "true";
   element.hidden = true;
   if (options.itemStyle) applyItemStyle(element, options.itemStyle);
+  applyOverlaySpacing(element, options);
   if (options.radius !== undefined) {
     element.style.setProperty("border-radius", options.radius);
   }

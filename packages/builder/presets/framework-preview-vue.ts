@@ -25,7 +25,7 @@ export function mountPreview(
         {
           default: () => h(
             "button",
-            { type: "button" },
+            { type: "button", "data-workspace-kind": "menu" },
             state.config.label
           )
         }

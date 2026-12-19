@@ -1,4 +1,4 @@
-import { validateColor } from "./appearance.ts";
+import { applyElementAppearance, validateColor } from "./appearance.ts";
 import { resolveIcon } from "./dom.ts";
 import { createLayoutElement } from "../layout.ts";
 import { appendExternalContent } from "./external-content.ts";
@@ -156,6 +156,7 @@ export function createContentRow(
   );
   appendContentRowDetails(row, content, doc);
   appendContentRowActions(row, content, doc);
+  if (content.appearance) applyElementAppearance(row, content.appearance);
   return populateContent(row, content);
 }
 
@@ -248,6 +249,7 @@ function createStructuredBlock(item: ContentBlock, doc: Document): LayoutElement
     block.style.maxHeight = `calc(${item.lines} * var(--jscm-row-height, 2.5rem))`;
     block.style.overflowY = "auto";
   }
+  if (item.appearance) applyElementAppearance(block, item.appearance);
   return populateContent(block, item);
 }
 
@@ -260,8 +262,13 @@ function createContentItem(item: ContentItem, doc: Document): HTMLElement {
     const heading = doc.createElement("h3");
     heading.className = "jscm-heading";
     heading.textContent = item.label;
+    if (item.appearance) applyElementAppearance(heading, item.appearance);
     return heading;
   }
-  if (item.type === "separator") return doc.createElement("hr");
+  if (item.type === "separator") {
+    const separator = doc.createElement("hr");
+    if (item.appearance) applyElementAppearance(separator, item.appearance);
+    return separator;
+  }
   throw new TypeError("Unsupported content item");
 }

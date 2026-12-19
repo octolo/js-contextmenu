@@ -1,4 +1,9 @@
-import { applyItemStyle, validateRadius } from "../../core/appearance.ts";
+import {
+  applyItemStyle,
+  applyOverlaySpacing,
+  validateColor,
+  validateRadius
+} from "../../core/appearance.ts";
 import { createContentRow, createRowAction } from "../../core/content-row.ts";
 import { destroyContent } from "../../layout.ts";
 import type {
@@ -55,6 +60,9 @@ function validateToastPresentation(options: ToastOptions): void {
   if (options.progress !== undefined && typeof options.progress !== "boolean") {
     throw new TypeError("Toast progress must be a boolean");
   }
+  if (options.progressColor !== undefined && options.progressColor !== "") {
+    validateColor(options.progressColor, "progressColor");
+  }
   validateRadius(options.radius);
 }
 
@@ -104,8 +112,12 @@ export function createToast(message: string | ContentRow, options: ToastOptions 
   element.dataset.jscmColorScheme = options.colorScheme ?? "auto";
   if (options.level !== undefined) element.dataset.jscmLevel = options.level;
   if (options.itemStyle) applyItemStyle(element, options.itemStyle);
+  applyOverlaySpacing(element, options);
   if (options.radius !== undefined) {
     element.style.setProperty("border-radius", options.radius);
+  }
+  if (options.progressColor !== undefined && options.progressColor !== "") {
+    element.style.setProperty("--jscm-toast-progress", options.progressColor);
   }
 
   const announcement = doc.createElement(typeof message === "string" ? "span" : "div");

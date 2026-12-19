@@ -1333,7 +1333,7 @@
   {
     "id": "styled",
     "title": "Styled menu",
-    "description": "Custom colors and hover states.",
+    "description": "Opaque warm orange styling on the default theme.",
     "category": "Appearance",
     "config": {
       "kind": "menu",
@@ -1354,13 +1354,227 @@
         }
       ],
       "options": {
+        "theme": "default",
         "colorScheme": "light",
+        "radius": "2px",
         "itemStyle": {
           "bold": true,
           "background": "#fff0dd",
           "color": "#8a3600",
           "hoverBackground": "#ffe3c2",
-          "hoverColor": "#8a3600"
+          "hoverColor": "#8a3600",
+          "borderColor": "#f0c49a"
+        }
+      }
+    }
+  },
+  {
+    "id": "frosted",
+    "title": "Frosted glass",
+    "description": "Classic frosted panel on the glass theme.",
+    "category": "Appearance",
+    "config": {
+      "kind": "menu",
+      "items": [
+        {
+          "label": "Primary action",
+          "icon": "▶"
+        },
+        {
+          "label": "Settings",
+          "icon": "⚙",
+          "subMenu": [
+            {
+              "label": "Preferences",
+              "icon": "⚙"
+            }
+          ]
+        },
+        {
+          "label": "Delete",
+          "icon": "×",
+          "danger": true
+        }
+      ],
+      "options": {
+        "theme": "glass",
+        "colorScheme": "light",
+        "radius": "12px",
+        "itemStyle": {
+          "background": "#ffffff",
+          "borderColor": "#ffffff",
+          "color": "#1c1917",
+          "hoverBackground": "#1c1917",
+          "hoverColor": "#1c1917"
+        }
+      }
+    }
+  },
+  {
+    "id": "midnight",
+    "title": "Midnight glass",
+    "description": "Dark frosted surface with bright text.",
+    "category": "Appearance",
+    "config": {
+      "kind": "menu",
+      "items": [
+        {
+          "label": "Primary action",
+          "icon": "▶"
+        },
+        {
+          "label": "Settings",
+          "icon": "⚙",
+          "subMenu": [
+            {
+              "label": "Preferences",
+              "icon": "⚙"
+            }
+          ]
+        },
+        {
+          "label": "Delete",
+          "icon": "×",
+          "danger": true
+        }
+      ],
+      "options": {
+        "theme": "glass",
+        "colorScheme": "dark",
+        "radius": "12px",
+        "itemStyle": {
+          "background": "#201d1a",
+          "borderColor": "#ffffff",
+          "color": "#f6f3ee",
+          "hoverBackground": "#ffffff",
+          "hoverColor": "#f6f3ee"
+        }
+      }
+    }
+  },
+  {
+    "id": "ocean",
+    "title": "Ocean mist",
+    "description": "Cool blue tint over glass blur.",
+    "category": "Appearance",
+    "config": {
+      "kind": "menu",
+      "items": [
+        {
+          "label": "Primary action",
+          "icon": "▶"
+        },
+        {
+          "label": "Settings",
+          "icon": "⚙",
+          "subMenu": [
+            {
+              "label": "Preferences",
+              "icon": "⚙"
+            }
+          ]
+        },
+        {
+          "label": "Delete",
+          "icon": "×",
+          "danger": true
+        }
+      ],
+      "options": {
+        "theme": "glass",
+        "colorScheme": "light",
+        "radius": "16px",
+        "itemStyle": {
+          "background": "#dbeafe",
+          "borderColor": "#93c5fd",
+          "color": "#0c4a6e",
+          "hoverBackground": "#0284c7",
+          "hoverColor": "#0c4a6e"
+        }
+      }
+    }
+  },
+  {
+    "id": "rose",
+    "title": "Rose glass",
+    "description": "Warm rose frost with soft hover.",
+    "category": "Appearance",
+    "config": {
+      "kind": "menu",
+      "items": [
+        {
+          "label": "Primary action",
+          "icon": "▶"
+        },
+        {
+          "label": "Settings",
+          "icon": "⚙",
+          "subMenu": [
+            {
+              "label": "Preferences",
+              "icon": "⚙"
+            }
+          ]
+        },
+        {
+          "label": "Delete",
+          "icon": "×",
+          "danger": true
+        }
+      ],
+      "options": {
+        "theme": "glass",
+        "colorScheme": "light",
+        "radius": "14px",
+        "itemStyle": {
+          "background": "#ffe4e6",
+          "borderColor": "#fecdd3",
+          "color": "#9f1239",
+          "hoverBackground": "#e11d48",
+          "hoverColor": "#9f1239"
+        }
+      }
+    }
+  },
+  {
+    "id": "ink",
+    "title": "Ink panel",
+    "description": "Opaque high-contrast panel without glass blur.",
+    "category": "Appearance",
+    "config": {
+      "kind": "menu",
+      "items": [
+        {
+          "label": "Primary action",
+          "icon": "▶"
+        },
+        {
+          "label": "Settings",
+          "icon": "⚙",
+          "subMenu": [
+            {
+              "label": "Preferences",
+              "icon": "⚙"
+            }
+          ]
+        },
+        {
+          "label": "Delete",
+          "icon": "×",
+          "danger": true
+        }
+      ],
+      "options": {
+        "theme": "default",
+        "colorScheme": "light",
+        "radius": "6px",
+        "itemStyle": {
+          "bold": true,
+          "background": "#0f172a",
+          "color": "#f8fafc",
+          "borderColor": "#1e293b",
+          "hoverBackground": "#334155",
+          "hoverColor": "#f8fafc"
         }
       }
     }
@@ -1426,10 +1640,21 @@
         "label": "Quarterly report",
         "detail": "Updated today · Shared with your team",
         "icon": "▣",
-        "badge": { "text": "PDF" },
+        "badge": {
+          "text": "PDF"
+        },
         "inlineActions": [
-          { "name": "copy", "label": "Copy link", "icon": "⧉" },
-          { "name": "open", "label": "Open report", "icon": "↗", "closeOnActivate": true }
+          {
+            "name": "copy",
+            "label": "Copy link",
+            "icon": "⧉"
+          },
+          {
+            "name": "open",
+            "label": "Open report",
+            "icon": "↗",
+            "closeOnActivate": true
+          }
         ]
       }
     }
@@ -1448,275 +1673,592 @@
         "detail": "Pointer and keyboard accessible",
         "icon": "ⓘ",
         "inlineActions": [
-          { "name": "help", "label": "More information", "icon": "?", "closeOnActivate": true }
+          {
+            "name": "help",
+            "label": "More information",
+            "icon": "?",
+            "closeOnActivate": true
+          }
         ]
       }
     }
   },
   {
     "id": "toast",
-    "title": "Success with progress",
-    "description": "A success notification with title, subtitle and a countdown.",
+    "title": "Simple toast",
+    "description": "Icon row with a progress bar color independent from the level.",
     "category": "Notifications",
     "config": {
       "kind": "toast",
       "title": "Toast",
       "trigger": "Show toast",
-      "items": [{ "label": "Record saved.", "detail": "Your changes are available to the team.", "icon": "✓" }],
-      "options": { "level": "success", "progress": true, "duration": 6000, "position": "bottom-right", "closeLabel": "Dismiss notification" }
+      "items": [
+        {
+          "label": "Record saved.",
+          "icon": "✓"
+        }
+      ],
+      "options": {
+        "level": "success",
+        "progress": true,
+        "progressColor": "#0ea5e9",
+        "duration": 4000,
+        "position": "bottom-right",
+        "closeLabel": "Dismiss notification"
+      }
     }
   },
   {
     "id": "toast-info",
     "title": "Information",
-    "description": "A blue notification with an inline contextual action.",
+    "description": "Icon, subtitle and one action in a single row.",
     "category": "Notifications",
     "config": {
       "kind": "toast",
       "title": "Toast",
       "trigger": "Show information",
-      "items": [{
-        "label": "A new version is available",
-        "detail": "You can keep working while it downloads.",
-        "icon": "ⓘ",
-        "inlineActions": [{ "name": "details", "label": "View details", "icon": "↗" }]
-      }],
-      "options": { "level": "info", "progress": true, "duration": 8000, "position": "top-right" }
+      "items": [
+        {
+          "label": "A new version is available",
+          "detail": "Download in the background.",
+          "icon": "ⓘ",
+          "inlineActions": [
+            {
+              "name": "details",
+              "label": "View details",
+              "icon": "↗"
+            }
+          ]
+        }
+      ],
+      "options": {
+        "level": "info",
+        "progress": true,
+        "duration": 6000,
+        "position": "top-right"
+      }
     }
   },
   {
     "id": "toast-warning",
     "title": "Warning",
-    "description": "An amber warning with a longer countdown.",
+    "description": "A short warning row with an icon.",
     "category": "Notifications",
     "config": {
       "kind": "toast",
       "title": "Toast",
       "trigger": "Show warning",
-      "items": [{ "label": "Storage is almost full", "detail": "92% used. Archive older files to free up space.", "icon": "⚠", "badge": { "text": "92%" } }],
-      "options": { "level": "warning", "progress": true, "duration": 10000, "position": "top-right" }
+      "items": [
+        {
+          "label": "Storage is almost full",
+          "icon": "⚠"
+        }
+      ],
+      "options": {
+        "level": "warning",
+        "progress": true,
+        "duration": 6000,
+        "position": "top-right"
+      }
     }
   },
   {
     "id": "toast-error",
-    "title": "Persistent error",
-    "description": "An assertive red error that stays until dismissed.",
+    "title": "Error",
+    "description": "A persistent error row with a retry action.",
     "category": "Notifications",
     "config": {
       "kind": "toast",
       "title": "Toast",
       "trigger": "Show error",
-      "items": [{
-        "label": "Upload failed",
-        "detail": "Check your connection and try again.",
-        "icon": "!",
-        "inlineActions": [{ "name": "retry", "label": "Retry upload", "icon": "↻", "closeOnActivate": true }]
-      }],
-      "options": { "level": "error", "role": "alert", "duration": 0, "progress": true, "position": "top-right" }
+      "items": [
+        {
+          "label": "Upload failed",
+          "icon": "!",
+          "inlineActions": [
+            {
+              "name": "retry",
+              "label": "Retry",
+              "icon": "↻",
+              "closeOnActivate": true
+            }
+          ]
+        }
+      ],
+      "options": {
+        "level": "error",
+        "role": "alert",
+        "duration": 0,
+        "progress": true,
+        "position": "top-right"
+      }
     }
   },
   {
     "id": "snackbar",
     "title": "Undo action",
-    "description": "An archived record with a reversible action.",
+    "description": "A simple row with an icon and an Undo action.",
     "category": "Notifications",
     "config": {
       "kind": "snackbar",
       "title": "Snackbar",
       "trigger": "Show snackbar",
-      "items": [{ "label": "Draft archived.", "icon": "▣" }],
-      "options": { "duration": 8000, "progress": true, "position": "bottom-center", "action": { "label": "Undo" } }
+      "items": [
+        {
+          "label": "Draft archived.",
+          "icon": "▣"
+        }
+      ],
+      "options": {
+        "duration": 6000,
+        "progress": true,
+        "progressColor": "#a855f7",
+        "position": "bottom-center",
+        "action": {
+          "label": "Undo"
+        }
+      }
     }
   },
   {
     "id": "snackbar-upload",
     "title": "Upload completed",
-    "description": "A successful upload with details, a counter and a View action.",
+    "description": "Icon, short label and a View action.",
     "category": "Notifications",
     "config": {
       "kind": "snackbar",
       "title": "Snackbar",
       "trigger": "Show upload result",
-      "items": [{ "label": "Files uploaded", "detail": "All documents are ready to share.", "icon": "✓", "badge": { "text": 3 } }],
-      "options": { "level": "success", "duration": 10000, "progress": true, "action": { "label": "View" } }
+      "items": [
+        {
+          "label": "Files uploaded",
+          "icon": "✓"
+        }
+      ],
+      "options": {
+        "level": "success",
+        "duration": 6000,
+        "progress": true,
+        "action": {
+          "label": "View"
+        }
+      }
     }
   },
   {
     "id": "popover",
     "title": "Quick settings",
-    "description": "An anchored panel with a header, close icon and actions.",
+    "description": "Header with close X and one concrete setting row.",
     "category": "Anchored panels",
     "config": {
       "kind": "popover",
       "title": "Popover",
       "trigger": "Open popover",
       "items": [
-        { "label": "Quick settings", "icon": "⚙", "inlineActions": [{ "name": "close", "label": "Close popover", "icon": "×" }] },
-        { "type": "separator" },
-        { "label": "Notifications", "detail": "Manage the messages you receive.", "icon": "♧", "inlineActions": [{ "name": "configure", "label": "Configure notifications", "icon": "⚙" }] }
+        {
+          "label": "Quick settings",
+          "icon": "⚙",
+          "border": "bottom",
+          "inlineActions": [
+            {
+              "name": "close",
+              "label": "Close popover",
+              "icon": "×"
+            }
+          ]
+        },
+        {
+          "label": "Notifications",
+          "detail": "Email me about mentions",
+          "icon": "♧"
+        }
       ],
-      "options": { "label": "Popover preview", "offset": 8, "position": ["bottom-left", "top-left", "bottom-right", "top-right"] }
+      "options": {
+        "label": "Popover preview",
+        "offset": 8,
+        "position": [
+          "bottom-left",
+          "top-left",
+          "bottom-right",
+          "top-right"
+        ]
+      }
     }
   },
   {
     "id": "popover-share",
-    "title": "Share document",
-    "description": "A sharing panel with nested content and contextual actions.",
+    "title": "Share link",
+    "description": "Header with close X and a copy action.",
     "category": "Anchored panels",
     "config": {
       "kind": "popover",
       "title": "Popover",
       "trigger": "Open sharing panel",
       "items": [
-        { "label": "Share document", "icon": "↗", "inlineActions": [{ "name": "close", "label": "Close sharing panel", "icon": "×" }] },
-        { "type": "block", "items": [
-          { "label": "Team access", "detail": "Everyone in the workspace can view.", "icon": "♙", "badge": { "text": 8 } },
-          { "label": "Public link", "detail": "Only invited people can edit.", "icon": "⧉", "inlineActions": [{ "name": "copy", "label": "Copy sharing link", "icon": "⧉" }] }
-        ] },
-        { "label": "Invite people", "icon": "+", "inlineActions": [{ "name": "invite", "label": "Send invitation", "icon": "↗", "closeOnActivate": true }] }
+        {
+          "label": "Share link",
+          "icon": "↗",
+          "border": "bottom",
+          "inlineActions": [
+            {
+              "name": "close",
+              "label": "Close sharing panel",
+              "icon": "×"
+            }
+          ]
+        },
+        {
+          "label": "example.com/doc",
+          "icon": "⧉",
+          "inlineActions": [
+            {
+              "name": "copy",
+              "label": "Copy link",
+              "icon": "⧉",
+              "closeOnActivate": true
+            }
+          ]
+        }
       ],
-      "options": { "label": "Share document", "offset": 12 }
+      "options": {
+        "label": "Share document",
+        "offset": 8
+      }
     }
   },
   {
     "id": "hover-card",
     "title": "Profile preview",
-    "description": "A delayed profile card with availability and quick actions.",
+    "description": "One concrete profile row with a message action.",
     "category": "Anchored panels",
     "config": {
       "kind": "hover-card",
       "title": "Hover card",
       "trigger": "Hover for profile preview",
       "items": [
-        { "label": "Alex Morgan", "detail": "Product designer", "icon": "♙", "badge": { "text": "Online" } },
-        { "label": "Available this week", "detail": "Design systems and accessibility.", "inlineActions": [{ "name": "message", "label": "Send message", "icon": "✉" }, { "name": "profile", "label": "Open profile", "icon": "↗", "closeOnActivate": true }] }
+        {
+          "label": "Alex Morgan",
+          "detail": "Product designer",
+          "icon": "♙",
+          "inlineActions": [
+            {
+              "name": "message",
+              "label": "Send message",
+              "icon": "✉",
+              "closeOnActivate": true
+            }
+          ]
+        }
       ],
-      "options": { "label": "Profile preview", "openDelay": 180, "closeDelay": 140, "offset": 8 }
+      "options": {
+        "label": "Profile preview",
+        "openDelay": 180,
+        "closeDelay": 140,
+        "offset": 8
+      }
     }
   },
   {
     "id": "hover-card-document",
     "title": "Document preview",
-    "description": "File metadata and quick actions without opening a modal.",
+    "description": "One file row with an open action.",
     "category": "Anchored panels",
     "config": {
       "kind": "hover-card",
       "title": "Hover card",
       "trigger": "Hover for document preview",
       "items": [
-        { "label": "Quarterly report", "detail": "PDF · 2.4 MB · Updated today", "icon": "▣", "badge": { "text": "Final" } },
-        { "type": "separator" },
-        { "label": "Shared with the team", "inlineActions": [{ "name": "download", "label": "Download report", "icon": "↓" }, { "name": "open", "label": "Open document", "icon": "↗", "closeOnActivate": true }] }
+        {
+          "label": "Quarterly report",
+          "detail": "PDF · Updated today",
+          "icon": "▣",
+          "inlineActions": [
+            {
+              "name": "open",
+              "label": "Open document",
+              "icon": "↗",
+              "closeOnActivate": true
+            }
+          ]
+        }
       ],
-      "options": { "label": "Document preview", "openDelay": 300, "closeDelay": 200, "position": ["right", "left", "bottom"] }
+      "options": {
+        "label": "Document preview",
+        "openDelay": 300,
+        "closeDelay": 200,
+        "position": [
+          "right",
+          "left",
+          "bottom"
+        ]
+      }
     }
   },
   {
     "id": "dialog",
     "title": "Simple dialog",
-    "description": "A shared header row, body block and optional action footer.",
+    "description": "Header with close X, short body, Cancel footer.",
     "category": "Modal surfaces",
     "config": {
       "kind": "dialog",
       "title": "Dialog",
       "trigger": "Open dialog",
       "items": [
-        { "label": "Dialog example", "icon": "◇", "padding": "0.75rem 1rem", "border": "bottom", "inlineActions": [{ "name": "close", "label": "Dismiss dialog", "icon": "×" }] },
-        { "type": "block", "grow": true, "scroll": true, "items": [{ "label": "The page is inert while open." }] },
-        { "label": "Actions", "inlineActions": [{ "name": "close", "label": "Close dialog", "icon": "×" }] }
+        {
+          "label": "Dialog example",
+          "padding": "0.75rem 1rem",
+          "border": "bottom",
+          "inlineActions": [
+            {
+              "name": "close",
+              "label": "Close dialog",
+              "icon": "×"
+            }
+          ]
+        },
+        {
+          "type": "block",
+          "grow": true,
+          "scroll": true,
+          "items": [
+            {
+              "label": "The page is inert while open."
+            }
+          ]
+        },
+        {
+          "label": "",
+          "padding": "0.75rem 1rem",
+          "border": "top",
+          "inlineActions": [
+            {
+              "name": "close",
+              "label": "Cancel",
+              "icon": "×",
+              "showLabel": true
+            }
+          ]
+        }
       ],
-      "options": { "label": "Dialog example", "closeOnBackdrop": false, "closeOnEscape": true }
+      "options": {
+        "label": "Dialog example",
+        "closeOnBackdrop": false,
+        "closeOnEscape": true
+      }
     }
   },
   {
     "id": "dialog-editor",
-    "title": "Document actions",
-    "description": "A full modal with header icons, grouped details and footer actions.",
+    "title": "Confirm save",
+    "description": "Header with close X, short body, Cancel and Save.",
     "category": "Modal surfaces",
     "config": {
       "kind": "dialog",
       "title": "Dialog",
       "trigger": "Open document dialog",
       "items": [
-        { "label": "Document settings", "detail": "Quarterly report", "icon": "▣", "badge": { "text": "Draft" }, "inlineActions": [{ "name": "help", "label": "Document help", "icon": "?" }, { "name": "close", "label": "Close document dialog", "icon": "×" }] },
-        { "type": "separator" },
-        { "type": "block", "grow": true, "scroll": true, "items": [
-          { "type": "heading", "label": "Details" },
-          { "label": "Team workspace", "detail": "Visible to 8 collaborators.", "icon": "♙" },
-          { "label": "Version history", "detail": "Last edited a few minutes ago.", "icon": "↻", "inlineActions": [{ "name": "history", "label": "Show version history", "icon": "↗" }] }
-        ] },
-        { "type": "separator" },
-        { "label": "Unsaved changes", "icon": "•", "inlineActions": [{ "name": "preview", "label": "Preview changes", "icon": "◉" }, { "name": "save", "label": "Save document", "icon": "✓", "closeOnActivate": true }] }
+        {
+          "label": "Document settings",
+          "detail": "Save before closing",
+          "padding": "0.75rem 1rem",
+          "border": "bottom",
+          "inlineActions": [
+            {
+              "name": "close",
+              "label": "Close document dialog",
+              "icon": "×"
+            }
+          ]
+        },
+        {
+          "type": "block",
+          "grow": true,
+          "scroll": true,
+          "items": [
+            {
+              "label": "Save changes to this document?"
+            }
+          ]
+        },
+        {
+          "label": "",
+          "padding": "0.75rem 1rem",
+          "border": "top",
+          "inlineActions": [
+            {
+              "name": "close",
+              "label": "Cancel",
+              "icon": "×",
+              "showLabel": true
+            },
+            {
+              "name": "save",
+              "label": "Save",
+              "icon": "✓",
+              "showLabel": true,
+              "closeOnActivate": true
+            }
+          ]
+        }
       ],
-      "options": { "label": "Document settings", "closeOnBackdrop": false }
+      "options": {
+        "label": "Document settings",
+        "closeOnBackdrop": false
+      }
     }
   },
   {
     "id": "dialog-form",
-    "title": "Editable form composition",
-    "description": "A header, nested content rows, external HTML form and footer in one editable tree.",
+    "title": "Simple form",
+    "description": "Header with close X, basic HTML field, Cancel footer.",
     "category": "Modal surfaces",
     "config": {
       "kind": "dialog",
       "title": "Dialog",
       "trigger": "Open account form",
       "items": [
-        { "label": "Account settings", "icon": "♙", "inlineActions": [{ "name": "close", "label": "Close account form", "icon": "×" }] },
-        { "type": "block", "grow": true, "scroll": true, "items": [
-          { "label": "", "items": [
-            { "label": "Team workspace", "grow": true },
-            { "label": "Draft", "badge": { "text": "Private" } }
-          ] },
-          { "type": "block", "content": { "html": "<form><p><label>Display name <input name=\"displayName\" value=\"Alex\"></label></p><p><label>About <textarea name=\"about\" rows=\"4\">Workspace profile</textarea></label></p></form>" } }
-        ] },
-        { "label": "Local preview only", "inlineActions": [{ "name": "save", "label": "Save settings", "icon": "✓", "closeOnActivate": true }] }
+        {
+          "label": "Account settings",
+          "padding": "0.75rem 1rem",
+          "border": "bottom",
+          "inlineActions": [
+            {
+              "name": "close",
+              "label": "Close account form",
+              "icon": "×"
+            }
+          ]
+        },
+        {
+          "type": "block",
+          "grow": true,
+          "scroll": true,
+          "items": [
+            {
+              "label": "Team workspace",
+              "grow": true
+            },
+            {
+              "type": "block",
+              "content": {
+                "html": "<label>Display name <input name=\"displayName\" value=\"Alex\"></label>"
+              }
+            }
+          ]
+        },
+        {
+          "label": "",
+          "padding": "0.75rem 1rem",
+          "border": "top",
+          "inlineActions": [
+            {
+              "name": "close",
+              "label": "Cancel",
+              "icon": "×",
+              "showLabel": true
+            },
+            {
+              "name": "save",
+              "label": "Save",
+              "icon": "✓",
+              "showLabel": true,
+              "closeOnActivate": true
+            }
+          ]
+        }
       ],
-      "options": { "label": "Account settings", "closeOnBackdrop": false }
+      "options": {
+        "label": "Account settings",
+        "closeOnBackdrop": false
+      }
     }
   },
   {
     "id": "alert-dialog",
     "title": "Confirm action",
-    "description": "A safe confirmation prompt with editable supporting content.",
+    "description": "Title, short text, Cancel and Continue.",
     "category": "Modal surfaces",
     "config": {
       "kind": "alert-dialog",
       "title": "Alert dialog",
       "trigger": "Open confirmation",
       "items": [
-        { "label": "Confirm action", "icon": "◇" },
-        { "label": "This action will update the current record." },
-        { "type": "block", "grow": true, "scroll": true, "items": [
-          { "label": "Quarterly report", "detail": "The selected record will be updated.", "icon": "▣", "badge": { "text": "Draft" } }
-        ] },
-        { "label": "", "className": "jscm-alert-dialog-actions", "inlineActions": [
-          { "name": "cancel", "label": "Cancel", "icon": "×", "showLabel": true },
-          { "name": "confirm", "label": "Continue", "icon": "✓", "showLabel": true }
-        ] }
+        {
+          "label": "Confirm action",
+          "icon": "◇"
+        },
+        {
+          "label": "This action will update the current record."
+        },
+        {
+          "label": "",
+          "className": "jscm-alert-dialog-actions",
+          "inlineActions": [
+            {
+              "name": "cancel",
+              "label": "Cancel",
+              "icon": "×",
+              "showLabel": true
+            },
+            {
+              "name": "confirm",
+              "label": "Continue",
+              "icon": "✓",
+              "showLabel": true
+            }
+          ]
+        }
       ],
-      "options": { "title": "Confirm action", "description": "This action will update the current record.", "cancelLabel": "Cancel", "confirmLabel": "Continue" }
+      "options": {
+        "title": "Confirm action",
+        "description": "This action will update the current record.",
+        "cancelLabel": "Cancel",
+        "confirmLabel": "Continue"
+      }
     }
   },
   {
     "id": "alert-delete",
     "title": "Delete confirmation",
-    "description": "An irreversible action with explicit labels and a warning block.",
+    "description": "Title, warning text, Cancel and Delete.",
     "category": "Modal surfaces",
     "config": {
       "kind": "alert-dialog",
       "title": "Alert dialog",
       "trigger": "Confirm deletion",
       "items": [
-        { "label": "Delete these documents?", "icon": "⚠" },
-        { "label": "This cannot be undone. Cancel to keep your files." },
-        { "label": "3 documents selected", "icon": "⚠", "badge": { "text": "Permanent", "color": "#ffffff", "backgroundColor": "#b42318" } },
-        { "type": "block", "grow": true, "scroll": true, "items": [{ "label": "Report.pdf", "icon": "▣" }, { "label": "Notes.txt", "icon": "▣" }, { "label": "Budget.xlsx", "icon": "▣" }] },
-        { "label": "", "className": "jscm-alert-dialog-actions", "inlineActions": [
-          { "name": "cancel", "label": "Keep documents", "icon": "×", "showLabel": true },
-          { "name": "confirm", "label": "Delete documents", "icon": "✓", "showLabel": true }
-        ] }
+        {
+          "label": "Delete these documents?",
+          "icon": "⚠"
+        },
+        {
+          "label": "This cannot be undone. Cancel to keep your files."
+        },
+        {
+          "label": "",
+          "className": "jscm-alert-dialog-actions",
+          "inlineActions": [
+            {
+              "name": "cancel",
+              "label": "Cancel",
+              "icon": "×",
+              "showLabel": true
+            },
+            {
+              "name": "confirm",
+              "label": "Delete",
+              "icon": "✓",
+              "showLabel": true
+            }
+          ]
+        }
       ],
-      "options": { "title": "Delete these documents?", "description": "This cannot be undone. Cancel to keep your files.", "cancelLabel": "Keep documents", "confirmLabel": "Delete documents" }
+      "options": {
+        "title": "Delete these documents?",
+        "description": "This cannot be undone. Cancel to keep your files.",
+        "cancelLabel": "Cancel",
+        "confirmLabel": "Delete"
+      }
     }
   },
   {
@@ -1729,15 +2271,70 @@
       "title": "Drawer",
       "trigger": "Open right drawer",
       "items": [
-        { "label": "Right drawer", "icon": "☰", "inlineActions": [{ "name": "close", "label": "Close right drawer", "icon": "×" }] },
-        { "type": "block", "grow": true, "scroll": true, "items": [
-          { "type": "heading", "label": "Workspace" },
-          { "label": "Documents", "icon": "▣", "badge": { "text": 12 }, "inlineActions": [{ "name": "documents", "label": "Open documents", "icon": "↗" }] },
-          { "label": "Shared files", "detail": "Documents from your team.", "icon": "♙", "inlineActions": [{ "name": "shared", "label": "Open shared files", "icon": "↗" }] }
-        ] },
-        { "label": "Workspace actions", "inlineActions": [{ "name": "close", "label": "Dismiss workspace", "icon": "×" }] }
+        {
+          "label": "Right drawer",
+          "icon": "☰",
+          "inlineActions": [
+            {
+              "name": "close",
+              "label": "Close right drawer",
+              "icon": "×"
+            }
+          ]
+        },
+        {
+          "type": "block",
+          "grow": true,
+          "scroll": true,
+          "items": [
+            {
+              "type": "heading",
+              "label": "Workspace"
+            },
+            {
+              "label": "Documents",
+              "icon": "▣",
+              "badge": {
+                "text": 12
+              },
+              "inlineActions": [
+                {
+                  "name": "documents",
+                  "label": "Open documents",
+                  "icon": "↗"
+                }
+              ]
+            },
+            {
+              "label": "Shared files",
+              "detail": "Documents from your team.",
+              "icon": "♙",
+              "inlineActions": [
+                {
+                  "name": "shared",
+                  "label": "Open shared files",
+                  "icon": "↗"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "Workspace actions",
+          "inlineActions": [
+            {
+              "name": "close",
+              "label": "Dismiss workspace",
+              "icon": "×"
+            }
+          ]
+        }
       ],
-      "options": { "label": "Right drawer", "side": "right", "closeOnBackdrop": true }
+      "options": {
+        "label": "Right drawer",
+        "side": "right",
+        "closeOnBackdrop": true
+      }
     }
   },
   {
@@ -1750,13 +2347,55 @@
       "title": "Drawer",
       "trigger": "Open bottom drawer",
       "items": [
-        { "label": "Bottom drawer", "detail": "Choose an action for this document.", "icon": "▣", "inlineActions": [{ "name": "close", "label": "Close bottom drawer", "icon": "×" }] },
-        { "type": "block", "grow": true, "scroll": true, "items": [
-          { "label": "Share a copy", "icon": "↗", "inlineActions": [{ "name": "share", "label": "Share document", "icon": "↗", "closeOnActivate": true }] },
-          { "label": "Download", "icon": "↓", "inlineActions": [{ "name": "download", "label": "Download document", "icon": "↓", "closeOnActivate": true }] }
-        ] }
+        {
+          "label": "Bottom drawer",
+          "detail": "Choose an action for this document.",
+          "icon": "▣",
+          "inlineActions": [
+            {
+              "name": "close",
+              "label": "Close bottom drawer",
+              "icon": "×"
+            }
+          ]
+        },
+        {
+          "type": "block",
+          "grow": true,
+          "scroll": true,
+          "items": [
+            {
+              "label": "Share a copy",
+              "icon": "↗",
+              "inlineActions": [
+                {
+                  "name": "share",
+                  "label": "Share document",
+                  "icon": "↗",
+                  "closeOnActivate": true
+                }
+              ]
+            },
+            {
+              "label": "Download",
+              "icon": "↓",
+              "inlineActions": [
+                {
+                  "name": "download",
+                  "label": "Download document",
+                  "icon": "↓",
+                  "closeOnActivate": true
+                }
+              ]
+            }
+          ]
+        }
       ],
-      "options": { "label": "Bottom drawer", "side": "bottom", "closeOnBackdrop": true }
+      "options": {
+        "label": "Bottom drawer",
+        "side": "bottom",
+        "closeOnBackdrop": true
+      }
     }
   },
   {
@@ -1769,10 +2408,35 @@
       "title": "Lightbox",
       "trigger": "Open lightbox",
       "items": [
-        { "label": "Mountain landscape", "detail": "An original SVG illustration.", "icon": "◇", "inlineActions": [{ "name": "download", "label": "Download image", "icon": "↓" }, { "name": "close", "label": "Close gallery image", "icon": "×" }] },
-        { "type": "block", "content": { "html": "<img alt=\"Illustrated mountain landscape\" src=\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 420'%3E%3Crect width='640' height='420' fill='%231f4968'/%3E%3Ccircle cx='500' cy='90' r='48' fill='%23f5c46b'/%3E%3Cpath d='M0 320 180 130l120 130 90-100 250 260H0Z' fill='%2379a98b'/%3E%3C/svg%3E\">" } }
+        {
+          "label": "Mountain landscape",
+          "detail": "An original SVG illustration.",
+          "icon": "◇",
+          "inlineActions": [
+            {
+              "name": "download",
+              "label": "Download image",
+              "icon": "↓"
+            },
+            {
+              "name": "close",
+              "label": "Close gallery image",
+              "icon": "×"
+            }
+          ]
+        },
+        {
+          "type": "block",
+          "content": {
+            "html": "<img alt=\"Illustrated mountain landscape\" src=\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 420'%3E%3Crect width='640' height='420' fill='%231f4968'/%3E%3Ccircle cx='500' cy='90' r='48' fill='%23f5c46b'/%3E%3Cpath d='M0 320 180 130l120 130 90-100 250 260H0Z' fill='%2379a98b'/%3E%3C/svg%3E\">"
+          }
+        }
       ],
-      "options": { "label": "Image preview", "closeButton": false, "closeOnBackdrop": true }
+      "options": {
+        "label": "Image preview",
+        "closeButton": false,
+        "closeOnBackdrop": true
+      }
     }
   },
   {
@@ -1785,11 +2449,52 @@
       "title": "Lightbox",
       "trigger": "Preview presentation",
       "items": [
-        { "label": "Project overview", "detail": "Team presentation · Slide 1 of 8", "icon": "▣", "badge": { "text": "1 / 8" } },
-        { "type": "block", "content": { "html": "<img alt=\"Abstract presentation slide\" src=\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 360'%3E%3Crect width='640' height='360' fill='%232d2855'/%3E%3Crect x='48' y='60' width='300' height='24' rx='8' fill='%23c9c0ff'/%3E%3Crect x='48' y='110' width='220' height='12' rx='6' fill='%237a70b3'/%3E%3Ccircle cx='470' cy='205' r='88' fill='%236b5dd3'/%3E%3C/svg%3E\">" } },
-        { "label": "Navigate", "inlineActions": [{ "name": "previous", "label": "Previous slide", "icon": "‹", "disabled": true }, { "name": "next", "label": "Next slide", "icon": "›" }, { "name": "download", "label": "Download presentation", "icon": "↓" }, { "name": "close", "label": "Close presentation", "icon": "×" }] }
+        {
+          "label": "Project overview",
+          "detail": "Team presentation · Slide 1 of 8",
+          "icon": "▣",
+          "badge": {
+            "text": "1 / 8"
+          }
+        },
+        {
+          "type": "block",
+          "content": {
+            "html": "<img alt=\"Abstract presentation slide\" src=\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 360'%3E%3Crect width='640' height='360' fill='%232d2855'/%3E%3Crect x='48' y='60' width='300' height='24' rx='8' fill='%23c9c0ff'/%3E%3Crect x='48' y='110' width='220' height='12' rx='6' fill='%237a70b3'/%3E%3Ccircle cx='470' cy='205' r='88' fill='%236b5dd3'/%3E%3C/svg%3E\">"
+          }
+        },
+        {
+          "label": "Navigate",
+          "inlineActions": [
+            {
+              "name": "previous",
+              "label": "Previous slide",
+              "icon": "‹",
+              "disabled": true
+            },
+            {
+              "name": "next",
+              "label": "Next slide",
+              "icon": "›"
+            },
+            {
+              "name": "download",
+              "label": "Download presentation",
+              "icon": "↓"
+            },
+            {
+              "name": "close",
+              "label": "Close presentation",
+              "icon": "×"
+            }
+          ]
+        }
       ],
-      "options": { "label": "Presentation preview", "closeButton": false, "closeOnBackdrop": true }
+      "options": {
+        "label": "Presentation preview",
+        "closeButton": false,
+        "closeOnBackdrop": true
+      }
     }
   }
 ]

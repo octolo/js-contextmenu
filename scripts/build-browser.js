@@ -129,6 +129,18 @@ await esbuild.build({
 
 await esbuild.build({
   absWorkingDir: builder,
+  entryPoints: [resolve(builder, "presets/static-boot.js")],
+  outfile: resolve(builder, "browser/js-contextmenu-demo-boot.js"),
+  bundle: true,
+  minify: true,
+  format: "iife",
+  platform: "browser",
+  target: "es2022",
+  logLevel: "warning"
+});
+
+await esbuild.build({
+  absWorkingDir: builder,
   entryPoints: [resolve(builder, "presets/framework-preview-react.tsx")],
   outfile: resolve(builder, "browser/js-contextmenu-react-preview.js"),
   bundle: true,

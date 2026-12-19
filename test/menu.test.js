@@ -170,7 +170,10 @@ beforeEach(() => {
   globalThis.MouseEvent = FakeMouseEvent;
   globalThis.CustomEvent = FakeCustomEvent;
   globalThis.CSS = {
-    supports: (_property, value) => value !== "not-a-color" && value !== "not-a-radius"
+    supports: (_property, value) =>
+      value !== "not-a-color" &&
+      value !== "not-a-radius" &&
+      value !== "blur(not-a-blur)"
   };
   globalThis.window = { innerWidth: 1000, innerHeight: 800 };
 });
@@ -509,6 +512,14 @@ describe("context menu event bindings", () => {
     assert.equal(menu.element.style["--jscm-item-color"], undefined);
     menu.destroy();
 
+    const empty = createContextMenu({
+      itemStyle: { background: "", hoverBackground: "", color: "" }
+    });
+    assert.equal(empty.element.style["--jscm-custom-bg"], undefined);
+    assert.equal(empty.element.style["--jscm-item-hover-bg"], undefined);
+    assert.equal(empty.element.style["--jscm-item-color"], undefined);
+    empty.destroy();
+
     const count = fakeDocument.body.children.length;
     assert.throws(
       () => createContextMenu({ itemStyle: { hoverBackground: "not-a-color" } }),
@@ -517,6 +528,40 @@ describe("context menu event bindings", () => {
     assert.throws(
       () => createContextMenu({ itemStyle: { background: "not-a-color" } }),
       /Invalid CSS color/
+    );
+    assert.equal(fakeDocument.body.children.length, count);
+  });
+
+  it("applies surface opacity and blur without requiring a color", () => {
+    const menu = createContextMenu({
+      itemStyle: {
+        backgroundOpacity: 0.72,
+        backgroundBlur: "18px",
+        hoverBackgroundOpacity: 0.4
+      }
+    });
+    assert.equal(menu.element.style["--jscm-custom-bg"], undefined);
+    assert.equal(menu.element.style["--jscm-custom-bg-opacity"], "0.72");
+    assert.equal(
+      menu.element.style["--jscm-resolved-bg"],
+      "color-mix(in srgb, var(--jscm-custom-bg, var(--jscm-bg)) 72%, transparent)"
+    );
+    assert.equal(menu.element.style["--jscm-custom-bg-blur"], "18px");
+    assert.equal(menu.element.style["--jscm-item-hover-bg-opacity"], "0.4");
+    assert.match(
+      menu.element.style["--jscm-resolved-item-hover-bg"],
+      /color-mix\(in srgb, var\(--jscm-item-hover-bg, var\(--jscm-hover-bg\)\) 40%, transparent\)/
+    );
+    menu.destroy();
+
+    const count = fakeDocument.body.children.length;
+    assert.throws(
+      () => createContextMenu({ itemStyle: { backgroundOpacity: 1.5 } }),
+      /backgroundOpacity must be a finite number between 0 and 1/
+    );
+    assert.throws(
+      () => createContextMenu({ itemStyle: { backgroundBlur: "not-a-blur" } }),
+      /Invalid CSS blur length/
     );
     assert.equal(fakeDocument.body.children.length, count);
   });

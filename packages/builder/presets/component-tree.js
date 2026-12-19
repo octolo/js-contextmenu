@@ -1,7 +1,42 @@
+function appearanceFromOptions(options = {}) {
+  const appearance = {};
+  if (options.theme) appearance.theme = options.theme;
+  if (options.size) appearance.size = options.size;
+  if (options.radius) appearance.radius = options.radius;
+  if (options.wrapLabels !== undefined) appearance.wrapLabels = options.wrapLabels;
+  if (options.closeOnMouseLeave !== undefined) {
+    appearance.closeOnMouseLeave = options.closeOnMouseLeave;
+  }
+  if (options.padding) appearance.padding = options.padding;
+  if (options.margin) appearance.margin = options.margin;
+  if (options.itemStyle && Object.keys(options.itemStyle).length) {
+    appearance.style = { ...options.itemStyle };
+  }
+  return appearance;
+}
+
+function optionsFromAppearance(options = {}, appearance = {}) {
+  const next = { ...options };
+  for (const key of [
+    "theme", "size", "radius", "wrapLabels", "closeOnMouseLeave", "padding", "margin"
+  ]) {
+    if (appearance[key] === undefined) delete next[key];
+    else next[key] = appearance[key];
+  }
+  if (appearance.style && Object.keys(appearance.style).length) {
+    next.itemStyle = { ...appearance.style };
+  } else {
+    delete next.itemStyle;
+  }
+  return next;
+}
+
 function mountComponentPlayground(
   host, initialComponents, api, transformMenuItems = (_entry, items) => items
 ) {
   let components = initialComponents;
+  let currentFramework = "vanilla";
+  let frameworkPreview;
   const cursors = new Map();
   const active = new Map();
   const feedback = document.createElement("p");
@@ -15,9 +50,41 @@ function mountComponentPlayground(
   layouts.className = "demo-workspace-layouts";
   host.append(layouts, triggers, feedback, errorOutput);
 
+  function disposeFrameworkPreview() {
+    frameworkPreview?.destroy();
+    frameworkPreview = undefined;
+  }
+
   function disposeActive() {
+    disposeFrameworkPreview();
     for (const dispose of active.values()) dispose();
     active.clear();
+  }
+
+  function mountFrameworkMenu(entries) {
+    const previewApi = currentFramework === "react"
+      ? globalThis.JSContextMenuReactPreview
+      : globalThis.JSContextMenuVuePreview;
+    if (!previewApi || typeof previewApi.mountPreview !== "function") {
+      throw new TypeError(
+        `${currentFramework} preview bundle is unavailable`
+      );
+    }
+    const entry = entries[0];
+    const previewHost = document.createElement("div");
+    previewHost.className = "demo-framework-preview";
+    try {
+      frameworkPreview = previewApi.mountPreview(previewHost, {
+        items: entry.items,
+        options: entry.options,
+        openEvents: ["click"],
+        label: `Show ${entry.componentTitle}`
+      });
+    } catch (error) {
+      previewHost.remove();
+      throw error;
+    }
+    triggers.append(previewHost);
   }
 
   function createComponent(entry, trigger, clicked) {
@@ -61,11 +128,88 @@ function mountComponentPlayground(
     }
   }
 
+  function openEmbeddedTrigger(triggerConfig, label) {
+    const kind = triggerConfig.kind;
+    const triggerOptions = { ...(triggerConfig.options ?? {}) };
+    const contentItems = triggerConfig.items ?? [];
+    const row = contentItems[0] ?? { label };
+    if (kind === "toast") return api.createToast(row, triggerOptions);
+    if (kind === "snackbar") {
+      if (triggerOptions.action) {
+        triggerOptions.action = {
+          ...triggerOptions.action,
+          onAction: () => { feedback.textContent = `Action: ${label}`; }
+        };
+      }
+      return api.createSnackbar(row, triggerOptions);
+    }
+    const block = api.createContentBlock(
+      contentItems.length ? contentItems : [{ label }]
+    );
+    const factories = {
+      popover: () => api.createPopover(document.body, block, triggerOptions),
+      dialog: () => api.createDialog(block, triggerOptions),
+      drawer: () => api.createDrawer(block, triggerOptions),
+      "alert-dialog": () => api.createAlertDialog(document.body, {
+        ...triggerOptions, layout: block,
+        onConfirm: () => { feedback.textContent = `Confirmed: ${label}`; }
+      })
+    };
+    const factory = factories[kind];
+    if (!factory) throw new TypeError(`Unsupported trigger: ${kind}`);
+    const instance = factory();
+    if (["dialog", "drawer"].includes(kind)) instance.open();
+    return {
+      element: instance.element,
+      close: () => instance.close?.(),
+      destroy() {
+        instance.destroy();
+        block.destroy();
+      }
+    };
+  }
+
+  function attachItemTriggers(items) {
+    return items.map((item) => {
+      if (item.type === "heading" || item.type === "separator") return item;
+      if (item.type === "block") {
+        return {
+          ...item,
+          ...(item.items ? { items: attachItemTriggers(item.items) } : {})
+        };
+      }
+      const next = {
+        ...item,
+        ...(item.subMenu ? { subMenu: attachItemTriggers(item.subMenu) } : {}),
+        ...(item.items ? { items: attachItemTriggers(item.items) } : {})
+      };
+      if (!item.trigger) return next;
+      const trigger = item.trigger;
+      return {
+        ...next,
+        action: () => {
+          active.get(`trigger:${item.label}`)?.();
+          try {
+            const instance = openEmbeddedTrigger(trigger, item.label);
+            active.set(`trigger:${item.label}`, () => instance.destroy());
+            feedback.textContent = `Trigger · ${trigger.kind}: ${item.label}`;
+            errorOutput.textContent = "";
+          } catch (error) {
+            errorOutput.textContent =
+              error instanceof Error ? error.message : String(error);
+            console.error(error);
+          }
+        }
+      };
+    });
+  }
+
   function createMenu(entry, trigger, options) {
     const menu = api.createContextMenu(options);
     menu.element.dir = entry.direction ?? "ltr";
     const detach = menu.attach(
-      trigger, () => transformMenuItems(entry, entry.items, menu),
+      trigger,
+      () => transformMenuItems(entry, attachItemTriggers(entry.items), menu),
       { openEvents: ["click"], position: "anchor", offset: options.offset ?? 0 }
     );
     return {
@@ -110,6 +254,7 @@ function mountComponentPlayground(
   }
 
   function activate(event) {
+    if (event.target.closest(".demo-framework-preview")) return;
     const trigger = event.target.closest("[data-workspace-kind]");
     if (!trigger || !triggers.contains(trigger)) return;
     const kind = trigger.dataset.workspaceKind;
@@ -168,26 +313,41 @@ function mountComponentPlayground(
     return groups;
   }
 
-  function update(next) {
+  function update(next, framework = currentFramework) {
     disposeActive();
     components = next;
+    currentFramework = framework;
     layouts.replaceChildren();
     const groups = renderLayoutsAndGroupComponents();
     triggers.replaceChildren();
-    for (const [kind, entries] of groups) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.dataset.workspaceKind = kind;
-      button.textContent = `Show ${entries[0].componentTitle} (${entries.length})`;
-      triggers.append(button);
+    const useFrameworkMenu = currentFramework === "react"
+      || currentFramework === "vue";
+    try {
+      for (const [kind, entries] of groups) {
+        if (kind === "menu" && useFrameworkMenu) {
+          mountFrameworkMenu(entries);
+          continue;
+        }
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.workspaceKind = kind;
+        button.textContent = `Show ${entries[0].componentTitle} (${entries.length})`;
+        triggers.append(button);
+      }
+      errorOutput.textContent = "";
+    } catch (error) {
+      errorOutput.textContent =
+        error instanceof Error ? error.message : String(error);
+      console.error(error);
     }
     for (const kind of cursors.keys()) {
       if (!groups.has(kind)) cursors.delete(kind);
     }
     feedback.textContent = groups.size
-      ? "One trigger per type. Each click opens the next instance."
+      ? useFrameworkMenu && groups.has("menu")
+        ? `Live ${currentFramework} menu preview from the compiled package.`
+        : "One trigger per type. Each click opens the next instance."
       : components.length ? "" : "Add a component or layout in Builder to begin.";
-    errorOutput.textContent = "";
   }
 
   // Prepare native trigger listeners before the click reaches its target.
@@ -196,6 +356,9 @@ function mountComponentPlayground(
   update(components);
   return {
     update,
+    setFramework(framework) {
+      update(components, framework);
+    },
     destroy() {
       host.removeEventListener("click", activate, true);
       host.removeEventListener("pointerover", prepareHover, true);
@@ -214,9 +377,11 @@ function workspaceTooltipOptions(config) {
   return options;
 }
 
+const componentNotificationKeys = ["level", "progress", "progressColor"];
+
 function renderComponentTree({
-  editor, playground, controls, demoShell, presets, catalog, expandConfig,
-  writeCode, initialPreset, reset = false
+  editor, playground, demoShell, presets, catalog, expandConfig,
+  writeCode, initialPreset, reset = false, getFramework = () => "vanilla"
 }) {
   const layoutCatalog = [
     { id: "row", title: "Row", description: "Horizontal content layout." },
@@ -249,6 +414,9 @@ function renderComponentTree({
     throw new TypeError("Invalid saved preset tree");
   }
   const builders = new Map();
+  let pendingInsert;
+  const caps = globalThis.JSContextMenuComponentCapabilities;
+  if (!caps) throw new TypeError("Missing component capabilities");
   const api = globalThis.JSContextMenu;
   const preview = mountComponentPlayground(
     playground, [], api, (entry, items, menu) => {
@@ -281,9 +449,21 @@ function renderComponentTree({
   const picker = document.createElement("div");
   picker.className = "demo-component-catalog";
   picker.innerHTML = `
-    <label>Find a component, layout or preset
+    <div class="demo-component-catalog-pane demo-segmented-switch" role="group"
+      aria-label="Catalogue section" hidden>
+      <button type="button" data-catalog-pane="layouts" aria-pressed="false">
+        Layout
+      </button>
+      <button type="button" data-catalog-pane="components" aria-pressed="true">
+        Component
+      </button>
+      <button type="button" data-catalog-pane="triggers" aria-pressed="false">
+        Trigger
+      </button>
+    </div>
+    <label>Find a component or layout
       <input type="search" placeholder="Row, block, menu, toast…"
-        aria-label="Find a component, layout or preset" autofocus>
+        aria-label="Find a component or layout" autofocus>
     </label>
     <div class="demo-component-catalog-grid"></div>
     <p data-no-results hidden>No matching components.</p>`;
@@ -300,7 +480,10 @@ function renderComponentTree({
   catalogHeader.querySelector(".jscm-label").setAttribute("aria-level", "2");
   picker.prepend(catalogHeader);
   const search = picker.querySelector("input");
+  const searchLabel = picker.querySelector("label");
   const grid = picker.querySelector(".demo-component-catalog-grid");
+  const paneSwitch = picker.querySelector(".demo-component-catalog-pane");
+  let catalogPane = "components";
   const catalogDialog = api.createDialog(picker, {
     label: "Add component or layout", closeOnBackdrop: true, closeOnEscape: true,
     onOpenChange(open) {
@@ -309,10 +492,34 @@ function renderComponentTree({
   });
   catalogDialog.element.classList.add("demo-component-picker");
   catalogDialog.element.parentElement.dataset.demoControl = "";
-  addButton.addEventListener("click", () => {
+
+  function setCatalogPane(pane) {
+    catalogPane = pane;
+    for (const button of paneSwitch.querySelectorAll("[data-catalog-pane]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.catalogPane === pane));
+    }
+    filterCatalog();
+  }
+
+  paneSwitch.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-catalog-pane]");
+    if (!(button instanceof HTMLElement) || !button.dataset.catalogPane) return;
+    setCatalogPane(button.dataset.catalogPane);
+  });
+
+  function openCatalog(insert) {
+    pendingInsert = insert;
+    // Content surfaces default to Layout (Row / Block); menus keep Component.
+    catalogPane = insert && contentInsertMode(insert.capabilityKind)
+      ? "layouts"
+      : "components";
     search.value = "";
     filterCatalog();
     catalogDialog.open();
+  }
+
+  addButton.addEventListener("click", () => {
+    openCatalog(undefined);
   });
   catalogHeader.addEventListener("jscm:row-action", () => catalogDialog.close());
   let selectedEntry;
@@ -323,8 +530,6 @@ function renderComponentTree({
       ...entry,
       options: {
         theme: defaults.theme, size: defaults.size, radius: defaults.radius,
-        ...(["menu", "tooltip", "tooltip-discovery"].includes(entry.kind)
-          ? { wrapLabels: defaults.wrapLabels } : {}),
         ...entry.options,
         itemStyle: { ...defaults.itemStyle, ...entry.options.itemStyle },
         colorScheme: defaults.colorScheme
@@ -335,7 +540,7 @@ function renderComponentTree({
   function refresh() {
     localStorage.setItem(storageKey, JSON.stringify(entries));
     const next = definitions();
-    preview.update(next);
+    preview.update(next, getFramework());
     editor.querySelector("[data-workspace-empty]").hidden = entries.length > 0;
     writeCode({
       trigger: false,
@@ -345,42 +550,6 @@ function renderComponentTree({
       ].join("\n"),
       cleanup: ["playground.destroy();"]
     });
-  }
-
-  function showSettings(entry) {
-    selectedEntry = entry;
-    controls.hidden = false;
-    controls.innerHTML = `
-      <section class="demo-preset-settings demo-overlay-settings">
-        <h2></h2>
-        <label>Appearance and behavior
-          <textarea rows="10" aria-label="Component options JSON"></textarea>
-        </label>
-        <p role="alert"></p>
-        <button type="button">Apply component settings</button>
-      </section>`;
-    controls.querySelector("h2").textContent = `${entry.title} options`;
-    const textarea = controls.querySelector("textarea");
-    textarea.value = JSON.stringify(entry.options, null, 2);
-    controls.querySelector("button").addEventListener("click", () => {
-      try {
-        const options = JSON.parse(textarea.value);
-        if (!options || typeof options !== "object" || Array.isArray(options)) {
-          throw new TypeError("Component options must be a JSON object.");
-        }
-        if (Object.hasOwn(options, "colorScheme")) {
-          throw new TypeError("Use the header to change interface color mode.");
-        }
-        entry.options = options;
-        refresh();
-        controls.querySelector('[role="alert"]').textContent = "";
-      } catch (error) {
-        controls.querySelector('[role="alert"]').textContent =
-          error instanceof Error ? error.message : String(error);
-      }
-    });
-    const settingsButton = demoShell.settingsButton;
-    if (settingsButton.getAttribute("aria-expanded") !== "true") settingsButton.click();
   }
 
   function addEditor(entry) {
@@ -394,8 +563,21 @@ function renderComponentTree({
     const builder = globalThis.JSContextMenuBuilder.createContextMenuBuilder(
       host, entry.items, {
         ...demoShell.getBuilderOptions(), structureTitle: entry.title,
+        rootAppearance: appearanceFromOptions(entry.options),
         preview: false,
-        ...(entry.kind === "menu" ? {} : { contentMode: row ? "row" : "block" })
+        ...(entry.kind === "menu" ? {} : { contentMode: row ? "row" : "block" }),
+        onAdd(owner) {
+          const root = host.querySelector(".jscmb-root");
+          const node = owner === "root"
+            ? root
+            : host.querySelector(`[data-node-id="${CSS.escape(owner)}"]`);
+          openCatalog({
+            entryId: entry.id,
+            owner,
+            capabilityKind: node?.dataset.capabilityKind
+              ?? (entry.kind === "menu" ? "menu" : "action")
+          });
+        }
       }
     );
     builders.set(entry.id, builder);
@@ -414,13 +596,6 @@ function renderComponentTree({
         actions.className = "demo-component-actions";
         header.append(actions);
       }
-      const options = document.createElement("button");
-      options.type = "button";
-      options.className = "jscmb-icon";
-      options.dataset.componentOptions = "";
-      options.title = options.ariaLabel = "Component options";
-      options.textContent = "⚙";
-      options.addEventListener("click", () => showSettings(entry));
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "jscmb-icon";
@@ -432,17 +607,17 @@ function renderComponentTree({
         builders.delete(entry.id);
         host.remove();
         entries.splice(entries.indexOf(entry), 1);
-        if (selectedEntry === entry) {
-          selectedEntry = undefined;
-          controls.replaceChildren();
-          controls.hidden = true;
-        }
+        if (selectedEntry === entry) selectedEntry = entries[0];
         refresh();
       });
-      actions.append(options, remove);
+      actions.append(remove);
     }
+    host.addEventListener("pointerdown", () => {
+      selectedEntry = entry;
+    });
     host.addEventListener("contextmenubuilder:change", () => {
       entry.items = builder.getItems();
+      entry.options = optionsFromAppearance(entry.options, builder.getRootAppearance());
       decorateRoot();
       refresh();
     });
@@ -468,45 +643,238 @@ function renderComponentTree({
   }
 
   function addComponent(preset) {
+    pendingInsert = undefined;
     const entry = createEntry(preset);
     entries.push(entry);
     addEditor(entry);
+    selectedEntry = entry;
     catalogDialog.close();
     demoShell.showWorkspacePanel("builder");
     demoShell.showWorkspacePanel("playground");
     refresh();
   }
 
+  function targetEntryForInsert() {
+    if (pendingInsert) {
+      return entries.find((entry) => entry.id === pendingInsert.entryId);
+    }
+    return selectedEntry ?? entries[0];
+  }
+
+  function addItemType(kind) {
+    const entry = targetEntryForInsert();
+    const builder = entry && builders.get(entry.id);
+    if (!builder || !pendingInsert) return;
+    const owner = pendingInsert.owner;
+    pendingInsert = undefined;
+    catalogDialog.close();
+    builder.insertUnder(owner, kind);
+    entry.items = builder.getItems();
+    selectedEntry = entry;
+    refresh();
+  }
+
+  function addTriggerType(kind) {
+    const entry = targetEntryForInsert();
+    const builder = entry && builders.get(entry.id);
+    if (!builder || !pendingInsert) return;
+    const owner = pendingInsert.owner;
+    pendingInsert = undefined;
+    catalogDialog.close();
+    builder.setTrigger(owner, kind);
+    entry.items = builder.getItems();
+    selectedEntry = entry;
+    refresh();
+  }
+
+  function appendCatalogButton({ dataset, category, title, description, onClick }) {
+    const button = document.createElement("button");
+    button.type = "button";
+    Object.assign(button.dataset, dataset);
+    const kind = document.createElement("small");
+    kind.textContent = `${category} · ${title}`;
+    const heading = document.createElement("strong");
+    heading.textContent = title;
+    const detail = document.createElement("span");
+    detail.textContent = description;
+    button.append(kind, heading, detail);
+    button.addEventListener("click", onClick);
+    grid.append(button);
+  }
+
+  function workspacePresetFor(component) {
+    if (component.id === "row" || component.id === "block") {
+      const layout = rootPresets.find((preset) => preset.id === `layout-${component.id}`);
+      if (!layout) throw new TypeError(`Missing layout preset for ${component.id}`);
+      return {
+        ...layout,
+        title: component.title,
+        description: component.description
+      };
+    }
+    const exact = rootPresets.find((preset) => preset.id === component.id);
+    if (exact) {
+      return {
+        id: component.id,
+        title: component.title,
+        description: component.description,
+        config: exact.config
+      };
+    }
+    return {
+      id: component.id,
+      title: component.title,
+      description: component.description,
+      config: {
+        kind: component.id,
+        // Menus start empty — add actions/submenus via +. Other kinds need a row.
+        items: component.id === "menu" ? [] : [{ label: "Action", icon: "●" }],
+        options: {}
+      }
+    };
+  }
+
+  function contentInsertMode(kind) {
+    return kind !== "menu"
+      && kind !== "action"
+      && kind !== "checkbox"
+      && kind !== "radio";
+  }
+
+  // Row/block are layouts. In content surfaces, "action" is the Row primitive.
+  function isLayoutKind(id, contentMode) {
+    if (id === "block" || id === "row") return true;
+    return Boolean(contentMode && id === "action");
+  }
+
+  function syncCatalogPane(available) {
+    for (const button of paneSwitch.querySelectorAll("[data-catalog-pane]")) {
+      const pane = button.dataset.catalogPane;
+      const enabled = Boolean(available[pane]);
+      button.hidden = !enabled;
+      button.setAttribute("aria-pressed", String(enabled && pane === catalogPane));
+    }
+    if (!available[catalogPane]) {
+      catalogPane = ["components", "layouts", "triggers"].find((pane) => available[pane])
+        ?? "components";
+      for (const button of paneSwitch.querySelectorAll("[data-catalog-pane]")) {
+        button.setAttribute(
+          "aria-pressed",
+          String(button.dataset.catalogPane === catalogPane)
+        );
+      }
+    }
+    const paneCount = Object.values(available).filter(Boolean).length;
+    paneSwitch.hidden = paneCount < 2;
+  }
+
   function filterCatalog() {
     const query = search.value.trim().toLowerCase();
-    const defaults = new Set(rootCatalog.map(({ id }) =>
-      rootPresets.find(({ config }) => config.kind === id)?.id
-    ));
-    const ordered = [
-      ...rootPresets.filter(({ id }) => defaults.has(id)),
-      ...rootPresets.filter(({ id }) => !defaults.has(id))
-    ];
-    const matching = ordered.filter((preset) =>
-      `${preset.title} ${preset.description} ${preset.config.kind}`
-        .toLowerCase().includes(query)
-    );
     grid.replaceChildren();
-    for (const preset of matching) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.dataset.addPreset = preset.id;
-      const kind = document.createElement("small");
-      const component = rootCatalog.find(({ id }) => id === preset.config.kind);
-      kind.textContent = `${component.category} · ${component.title}`;
-      const title = document.createElement("strong");
-      title.textContent = preset.title;
-      const description = document.createElement("span");
-      description.textContent = preset.description;
-      button.append(kind, title, description);
-      button.addEventListener("click", () => addComponent(preset));
-      grid.append(button);
+    let matches = 0;
+    const available = { layouts: false, components: false, triggers: false };
+
+    if (pendingInsert) {
+      const capability = caps.capabilitiesFor(pendingInsert.capabilityKind);
+      const contentMode = contentInsertMode(pendingInsert.capabilityKind);
+      const layoutIds = capability.contains.filter((id) =>
+        isLayoutKind(id, contentMode) && caps.itemKindMeta[id]
+      );
+      const componentIds = capability.contains.filter((id) =>
+        !isLayoutKind(id, contentMode) && caps.itemKindMeta[id]
+      );
+      const triggerIds = capability.triggers.filter((id) => caps.triggerKindMeta[id]);
+      available.layouts = layoutIds.length > 0;
+      available.components = componentIds.length > 0;
+      available.triggers = triggerIds.length > 0;
+      syncCatalogPane(available);
+      if (catalogPane === "layouts") {
+        for (const id of layoutIds) {
+          const meta = caps.itemKindMeta[id];
+          const title = contentMode && id === "action" ? meta.contentTitle : meta.title;
+          const haystack = `${title} ${meta.description} ${id}`.toLowerCase();
+          if (query && !haystack.includes(query)) continue;
+          matches += 1;
+          appendCatalogButton({
+            dataset: { addItemType: id },
+            category: "Layout",
+            title,
+            description: meta.description,
+            onClick: () => addItemType(id)
+          });
+        }
+      } else if (catalogPane === "components") {
+        for (const id of componentIds) {
+          const meta = caps.itemKindMeta[id];
+          const haystack = `${meta.title} ${meta.description} ${id}`.toLowerCase();
+          if (query && !haystack.includes(query)) continue;
+          matches += 1;
+          appendCatalogButton({
+            dataset: { addItemType: id },
+            category: "Component",
+            title: meta.title,
+            description: meta.description,
+            onClick: () => addItemType(id)
+          });
+        }
+      } else {
+        for (const id of triggerIds) {
+          const meta = caps.triggerKindMeta[id];
+          const haystack = `${meta.title} ${meta.description} ${id}`.toLowerCase();
+          if (query && !haystack.includes(query)) continue;
+          matches += 1;
+          appendCatalogButton({
+            dataset: { addTriggerType: id },
+            category: "Trigger",
+            title: meta.title,
+            description: meta.description,
+            onClick: () => addTriggerType(id)
+          });
+        }
+      }
+    } else {
+      // One card per component/layout — not named presets (File, Long menu, …).
+      available.layouts = layoutCatalog.length > 0;
+      available.components = catalog.length > 0;
+      available.triggers = false;
+      syncCatalogPane(available);
+      const source = catalogPane === "layouts" ? layoutCatalog : catalog;
+      for (const component of source) {
+        const haystack = `${component.title} ${component.description} ${component.id}`
+          .toLowerCase();
+        if (query && !haystack.includes(query)) continue;
+        const preset = workspacePresetFor(component);
+        matches += 1;
+        appendCatalogButton({
+          dataset: { addPreset: preset.id },
+          category: component.category,
+          title: component.title,
+          description: component.description,
+          onClick: () => addComponent(preset)
+        });
+      }
     }
-    picker.querySelector("[data-no-results]").hidden = matching.length > 0;
+
+    const searchCopy = {
+      layouts: {
+        label: "Find a layout",
+        placeholder: pendingInsert ? "Row, block…" : "Row, block…"
+      },
+      components: {
+        label: "Find a component",
+        placeholder: pendingInsert
+          ? "Action, submenu, heading…"
+          : "Menu, toast, dialog…"
+      },
+      triggers: {
+        label: "Find a trigger",
+        placeholder: "Toast, snackbar, dialog…"
+      }
+    }[catalogPane];
+    searchLabel.firstChild.textContent = searchCopy.label;
+    search.placeholder = searchCopy.placeholder;
+    search.setAttribute("aria-label", searchCopy.label);
+    picker.querySelector("[data-no-results]").hidden = matches > 0;
   }
 
   function applyDefaults() {
@@ -522,16 +890,21 @@ function renderComponentTree({
   filterCatalog();
   for (const entry of entries) addEditor(entry);
   refresh();
-  return () => {
-    document.removeEventListener("jscm-demo:defaultschange", applyDefaults);
-    document.removeEventListener("jscm-demo:schemechange", applyDefaults);
-    for (const builder of builders.values()) builder.destroy();
-    catalogDialog.destroy();
-    catalogHeader.destroy();
-    picker.remove();
-    preview.destroy();
-    toolbar.remove();
-    editor.replaceChildren();
+  return {
+    setFramework(framework) {
+      preview.setFramework(framework);
+    },
+    destroy() {
+      document.removeEventListener("jscm-demo:defaultschange", applyDefaults);
+      document.removeEventListener("jscm-demo:schemechange", applyDefaults);
+      for (const builder of builders.values()) builder.destroy();
+      catalogDialog.destroy();
+      catalogHeader.destroy();
+      picker.remove();
+      preview.destroy();
+      toolbar.remove();
+      editor.replaceChildren();
+    }
   };
 }
 
