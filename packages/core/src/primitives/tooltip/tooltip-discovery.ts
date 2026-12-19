@@ -162,6 +162,7 @@ export function createTooltipDiscovery(
   let focusedTarget: HTMLElement | undefined;
   let sharedPointer = false;
   let sharedFocus = false;
+  let suppressedInstance: HTMLElement | undefined;
   const instances = new Map<HTMLElement, TooltipView>();
   const pendingInstances = new Map<HTMLElement, ReturnType<typeof setTimeout>>();
 
@@ -258,9 +259,7 @@ export function createTooltipDiscovery(
       : null;
     if (!button) return;
     if (button.hasAttribute("data-jso-tooltip-close")) {
-      const shouldRestoreFocus = button === doc.activeElement;
-      closeInstance(tooltip.target);
-      if (shouldRestoreFocus && tooltip.target.isConnected) tooltip.target.focus();
+      closeInstance(tooltip.target, button === doc.activeElement);
       return;
     }
   }
@@ -303,7 +302,17 @@ export function createTooltipDiscovery(
     sharedFocus = false;
   }
 
-  function closeInstance(target: HTMLElement): void {
+  function releaseInstanceSuppression(target: HTMLElement): void {
+    if (
+      suppressedInstance === target &&
+      pointerTarget !== target &&
+      focusedTarget !== target
+    ) {
+      suppressedInstance = undefined;
+    }
+  }
+
+  function closeInstance(target: HTMLElement, restoreFocus = false): void {
     const timer = pendingInstances.get(target);
     if (timer !== undefined) clearTimeout(timer);
     pendingInstances.delete(target);
@@ -315,6 +324,9 @@ export function createTooltipDiscovery(
     destroyContent(instance.content);
     removeToken(target, "aria-controls", instance.element.id);
     instances.delete(target);
+    suppressedInstance = target;
+    if (restoreFocus && target.isConnected) target.focus();
+    releaseInstanceSuppression(target);
   }
 
   function createShared(target: HTMLElement): TooltipView {
@@ -388,7 +400,11 @@ export function createTooltipDiscovery(
   }
 
   function activateInstance(target: HTMLElement): void {
-    if (instances.has(target) || pendingInstances.has(target)) return;
+    if (
+      suppressedInstance === target ||
+      instances.has(target) ||
+      pendingInstances.has(target)
+    ) return;
     const timer = setTimeout(() => {
       pendingInstances.delete(target);
       if (destroyed || (pointerTarget !== target && focusedTarget !== target)) return;
@@ -449,6 +465,7 @@ export function createTooltipDiscovery(
       pointerTarget = undefined;
     }
     if (focusedTarget !== target) cancelPendingInstance(target);
+    releaseInstanceSuppression(target);
     dismissSharedIfInactive();
   }
 
@@ -469,6 +486,7 @@ export function createTooltipDiscovery(
       focusedTarget = undefined;
     }
     if (pointerTarget !== target) cancelPendingInstance(target);
+    releaseInstanceSuppression(target);
     dismissSharedIfInactive();
   }
 
@@ -517,6 +535,7 @@ export function createTooltipDiscovery(
       pendingInstances.clear();
       hideShared();
       for (const target of [...instances.keys()]) closeInstance(target);
+      suppressedInstance = undefined;
       shared?.element.remove();
       if (shared) destroyContent(shared.content);
       shared = undefined;

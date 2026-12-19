@@ -510,6 +510,7 @@ test("instance tooltips stay open and emit named icon actions", async ({ page })
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Close tooltip" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator("#tooltip-target")).toBeFocused();
   await expect(page.locator("#tooltip-target")).not.toHaveAttribute("aria-controls", /jso-tooltip/);
   await page.evaluate(() => window.discovery.destroy());
 });
